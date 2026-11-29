@@ -47,33 +47,45 @@ export type HomeVideoFeed = {
 export type HomeVideoFeedData = Pick<HomeVideoFeed, 'live' | 'sermon' | 'notices'> & {
   /**
    * 영상 정보(라이브 여부)를 유튜브가 만든 뒤 이 응답을 만들 때까지 지난 ms — 서버 시계로 잰다.
-   * Next Data Cache 의 옛 응답이나 서버가 대신 준 마지막 성공분이면 커진다. 라이브 만료는 이 값으로만 판단한다(isLiveStale).
+   * Next Data Cache 의 옛 응답이나 서버가 대신 준 마지막 성공분이면 커진다. 라이브 만료는 이 값과 liveAgeMs 로 판단한다(isLiveStale).
    */
   staleMs: number;
+  /** 라이브가 시작된 뒤 이 응답을 만들 때까지 지난 ms — 서버 시계로 잰다. 라이브가 없거나 시작 시각을 모르면 null */
+  liveAgeMs: number | null;
 };
 
-/** 라이브 정보를 믿는 최대 나이 — 넘으면 끝났을지 모르니 «ON AIR» 를 내린다. 설교·광고는 지난 것이어도 보여 준다. */
+/** 라이브 정보를 그대로 믿는 최대 나이 — 이 안이면 끝난 라이브는 다음 확인(1분)에 바로 내려간다. 설교·광고는 지난 것이어도 보여 준다. */
 export const LIVE_MAX_AGE = 10 * 60_000;
 
-/** 서버가 잰 나이(staleMs) + 받은 뒤 화면에서 흐른 시간이 LIVE_MAX_AGE 를 넘었나. staleMs 는 서버 시계로만 잰다. elapsedMs 는 브라우저가 직접 받은 데이터면 기기 시계로만 재지만, 서버가 미리 채운 데이터는 서버 시각과 기기 시각을 섞는다(useHomeVideoFeed 의 «알고 둔 한계» ②). */
-export const isLiveStale = (staleMs: number, elapsedMs: number): boolean =>
-  staleMs + elapsedMs > LIVE_MAX_AGE;
+/**
+ * 정보를 새로 받지 못할 때(유튜브 오류 · 쿼터) 라이브를 두는 최대 방송 길이 — 주일예배 라이브는 4~5시간씩 간다(2026-11-29 사용자).
+ * 방송 중인 라이브를 숨기는 것보다, 유튜브가 막힌 동안 끝난 라이브를 조금 더 두는 편이 낫다(누르면 다시보기로 간다).
+ */
+export const LIVE_MAX_LENGTH = 8 * 60 * 60_000;
+
+/**
+ * 라이브를 내릴까 — 정보 나이(staleMs) + 받은 뒤 화면에서 흐른 시간이 10분을 넘었고, 라이브가 시작된 지 8시간이 넘었을 때
+ * (시작 시각을 모르면 10분만 본다). 두 나이는 서버 시계로 잰다. elapsedMs 는 브라우저가 직접 받은 데이터면 기기 시계로만 재지만,
+ * 서버가 미리 채운 데이터는 서버 시각과 기기 시각을 섞는다(useHomeVideoFeed 의 «알고 둔 한계» ②).
+ */
+export const isLiveStale = (
+  { staleMs, liveAgeMs }: Pick<HomeVideoFeedData, 'staleMs' | 'liveAgeMs'>,
+  elapsedMs: number
+): boolean =>
+  staleMs + elapsedMs > LIVE_MAX_AGE &&
+  (liveAgeMs == null || liveAgeMs + elapsedMs > LIVE_MAX_LENGTH);
 
 /**
  * 미리 그린 홈에 넣는 피드(ADR 0024) — 시각 값을 빼서, 영상이 같으면 언제 다시 만들어도 같은 값이 되게 한다.
  * 홈은 60초마다 다시 만들어지는데, 내용이 같으면 Vercel 이 ISR 쓰기를 세지 않는다(시각이 들어 있으면 매번 «바뀐 홈» 이 된다).
- * 화면은 미리 그린 피드의 나이를 모르므로 라이브를 믿을지는 여기서 정하고(10분 넘었으면 뺀다), 화면은 붙자마자 한 번 다시 받는다.
+ * 화면은 미리 그린 피드의 나이를 모르므로 라이브를 믿을지는 여기서 정하고(isLiveStale), 화면은 붙자마자 한 번 다시 받는다.
  */
-export const toShellFeed = ({
-  live,
-  sermon,
-  notices,
-  staleMs,
-}: HomeVideoFeedData): HomeVideoFeedData => ({
-  live: isLiveStale(staleMs, 0) ? null : live,
-  sermon,
-  notices,
+export const toShellFeed = (data: HomeVideoFeedData): HomeVideoFeedData => ({
+  live: isLiveStale(data, 0) ? null : data.live,
+  sermon: data.sermon,
+  notices: data.notices,
   staleMs: 0,
+  liveAgeMs: null,
 });
 
 const SEP = ' | ';

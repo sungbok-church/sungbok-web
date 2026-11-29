@@ -102,7 +102,7 @@ const playlistIds = async (playlistId: string, max: number) => {
 
 // 피드와, 그 안 영상 정보를 유튜브가 만든 시각(라이브 만료 판단에 쓴다).
 const fetchFeed = async (): Promise<{
-  data: Omit<HomeVideoFeedData, 'staleMs'>;
+  data: Omit<HomeVideoFeedData, 'staleMs' | 'liveAgeMs'>;
   fetchedAt: number;
 }> => {
   const [uploadIds, noticeIds] = await Promise.all([
@@ -127,18 +127,21 @@ const fetchFeed = async (): Promise<{
 };
 
 // 응답에 영상 정보의 나이(staleMs)를 싣는다. Data Cache 는 다시 받기가 실패하면 옛 응답을 조용히 계속 내주는데,
-// 라이브를 믿을지(끝난 라이브가 «ON AIR» 로 남지 않게)는 화면 훅이 이 값 하나로 판단한다 — 서버는 지우지 않는다.
-const withAge = ({
-  data,
-  fetchedAt,
-}: Awaited<ReturnType<typeof fetchFeed>>): HomeVideoFeedData => ({
-  ...data,
-  staleMs: Math.max(0, Date.now() - fetchedAt),
-});
+// 라이브를 믿을지는 화면 훅이 이 값과 아래 liveAgeMs 로 판단한다(isLiveStale) — 서버는 지우지 않는다.
+// 라이브가 시작된 뒤 지난 시간(liveAgeMs)도 싣는다 — 정보를 새로 받지 못할 때 라이브를 얼마나 둘지 화면이 정한다.
+const withAge = ({ data, fetchedAt }: Awaited<ReturnType<typeof fetchFeed>>): HomeVideoFeedData => {
+  const now = Date.now();
+  const start = data.live?.liveStart ? Date.parse(data.live.liveStart) : NaN;
+  return {
+    ...data,
+    staleMs: Math.max(0, now - fetchedAt),
+    liveAgeMs: Number.isNaN(start) ? null : Math.max(0, now - start),
+  };
+};
 
 // Data Cache 는 200 만 저장한다 — 유튜브가 403/5xx·어긋난 모양을 내는 동안은 마지막 성공분으로 버틴다(stale-while-error).
 // 마지막 성공분은 10분까지만, 유튜브 실패일 때만 대신 쓴다 — 우리 코드 버그는 가리지 않고, 그 뒤로는 실패를
-// 그대로 알린다. 대신 줄 때도 staleMs 는 원래 응답 시각부터 세므로 라이브 만료가 밀리지 않는다.
+// 그대로 알린다(라이브를 둘지는 화면이 정한다). 대신 줄 때도 staleMs · liveAgeMs 는 원래 시각부터 세므로 라이브 만료가 밀리지 않는다.
 const LAST_GOOD_MAX_AGE = 10 * 60_000;
 let lastGood: { feed: Awaited<ReturnType<typeof fetchFeed>>; at: number } | null = null;
 

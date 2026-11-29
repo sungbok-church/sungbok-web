@@ -22,6 +22,7 @@ describe('GET /api/home-video', () => {
       sermon: null,
       notices: [],
       staleMs: 0,
+      liveAgeMs: null,
     });
     const r = await GET();
     expect(r.status).toBe(200);
@@ -42,6 +43,7 @@ describe('GET /api/home-video', () => {
       sermon: null,
       notices: [],
       staleMs: 0,
+      liveAgeMs: null,
     });
     const r = await GET();
     expect(r.headers.get('Vercel-CDN-Cache-Control')).toBe('max-age=30');
@@ -60,6 +62,7 @@ describe('GET /api/home-video', () => {
       sermon: null,
       notices: [],
       staleMs: 0,
+      liveAgeMs: null,
     });
     await GET();
     expect(connection).toHaveBeenCalled();

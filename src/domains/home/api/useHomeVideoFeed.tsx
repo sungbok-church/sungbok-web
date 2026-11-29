@@ -26,14 +26,15 @@ type FeedState = {
   error: unknown;
 };
 
-// 라이브는 영상 정보 나이(서버가 잰 staleMs) + 받은 뒤 흐른 시간(마지막 확인 시각까지)이 10분을 넘으면 내린다 —
-// 쿼터 소진 등으로 실패가 이어질 때 끝난 라이브가 «ON AIR» 로 남지 않게. 설교·광고는 지난 것이어도 그대로 둔다.
+// 라이브는 영상 정보 나이(서버가 잰 staleMs) + 받은 뒤 흐른 시간(마지막 확인 시각까지)이 10분을 넘고, 라이브가 시작된 지
+// 8시간이 넘으면 내린다(isLiveStale) — 유튜브가 막혀도 방송 중인 라이브는 두고, 끝난 라이브가 «ON AIR» 로 끝없이 남지는 않게.
+// 설교·광고는 지난 것이어도 그대로 둔다.
 // 지금 시각(Date.now) 대신 react-query 가 기록한 시각을 써서, 서버 HTML 과 첫 화면이 같은 판단을 한다(하이드레이션 어긋남 없음).
 // 알고 둔 한계: 오래 묵은 미리 그린 홈은 첫 화면에 끝난 라이브가 보일 수 있다 — 미리 그린 피드는 마운트 즉시
 // 다시 받으므로 1초 안에 바로잡힌다(첫 화면에서 기기 시계로 숨기면 방송 중 라이브가 깜빡인다).
 const toFeed = (q: FeedState): HomeVideoFeed => {
   const lastCheckedAt = Math.max(q.dataUpdatedAt, q.errorUpdatedAt);
-  const liveExpired = !!q.data && isLiveStale(q.data.staleMs, lastCheckedAt - q.dataUpdatedAt);
+  const liveExpired = !!q.data && isLiveStale(q.data, lastCheckedAt - q.dataUpdatedAt);
   return q.data
     ? {
         status: 'ready',

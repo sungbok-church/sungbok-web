@@ -5,6 +5,7 @@ import {
   isLiveStale,
   isoDurationToSeconds,
   LIVE_MAX_AGE,
+  LIVE_MAX_LENGTH,
   liveServiceName,
   parseSermonTitle,
   pickLatestSermon,
@@ -126,12 +127,25 @@ describe('helpers', () => {
 });
 
 describe('isLiveStale', () => {
-  it('영상 정보 나이(서버가 잰 것) + 그 뒤 흐른 시간이 10분을 넘으면 라이브를 믿지 않는다', () => {
-    expect(LIVE_MAX_AGE).toBe(10 * 60_000);
-    expect(isLiveStale(9 * 60_000, 0)).toBe(false);
-    expect(isLiveStale(9 * 60_000, 2 * 60_000)).toBe(true); // 서버 대신 응답 9분 + 화면 실패 2분 = 11분
-    expect(isLiveStale(0, 11 * 60_000)).toBe(true);
-    expect(isLiveStale(LIVE_MAX_AGE, 0)).toBe(false); // 딱 10분은 아직
+  const MIN = 60_000;
+  const HOUR = 60 * MIN;
+  it('영상 정보 나이(서버가 잰 것) + 그 뒤 흐른 시간이 10분을 넘지 않으면 라이브를 믿는다', () => {
+    expect(LIVE_MAX_AGE).toBe(10 * MIN);
+    expect(isLiveStale({ staleMs: 9 * MIN, liveAgeMs: null }, 0)).toBe(false);
+    expect(isLiveStale({ staleMs: LIVE_MAX_AGE, liveAgeMs: null }, 0)).toBe(false); // 딱 10분은 아직
+  });
+  it('시작 시각을 모르면 10분 넘은 정보의 라이브는 믿지 않는다', () => {
+    expect(isLiveStale({ staleMs: 9 * MIN, liveAgeMs: null }, 2 * MIN)).toBe(true); // 서버 9분 + 화면 2분
+    expect(isLiveStale({ staleMs: 0, liveAgeMs: null }, 11 * MIN)).toBe(true);
+  });
+  it('정보를 새로 받지 못해도 시작 뒤 8시간 안이면 라이브를 둔다 — 주일예배 라이브는 4~5시간 간다', () => {
+    expect(LIVE_MAX_LENGTH).toBe(8 * HOUR);
+    expect(isLiveStale({ staleMs: 2 * HOUR, liveAgeMs: 4 * HOUR }, 0)).toBe(false);
+    expect(isLiveStale({ staleMs: 2 * HOUR, liveAgeMs: 7 * HOUR }, 50 * MIN)).toBe(false);
+    expect(isLiveStale({ staleMs: 2 * HOUR, liveAgeMs: 7 * HOUR }, 61 * MIN)).toBe(true); // 8시간 넘음
+  });
+  it('새 정보면 8시간 넘은 라이브도 믿는다 — 길이 제한은 정보를 받지 못할 때만', () => {
+    expect(isLiveStale({ staleMs: MIN, liveAgeMs: 9 * HOUR }, 0)).toBe(false);
   });
 });
 
@@ -141,18 +155,21 @@ describe('toShellFeed — 미리 그린 홈에 넣는 피드(ADR 0024)', () => {
   const notices = [v({ id: 'N' })];
 
   it('시각 값을 빼서, 영상이 같으면 언제 다시 만들어도 같은 값이다 — 같은 내용이면 Vercel 이 ISR 쓰기를 세지 않는다', () => {
-    const a = toShellFeed({ live, sermon, notices, staleMs: 3_000 });
-    const b = toShellFeed({ live, sermon, notices, staleMs: 61_000 });
+    const a = toShellFeed({ live, sermon, notices, staleMs: 3_000, liveAgeMs: 60_000 });
+    const b = toShellFeed({ live, sermon, notices, staleMs: 61_000, liveAgeMs: 120_000 });
     expect(a).toEqual(b);
-    expect(a).toEqual({ live, sermon, notices, staleMs: 0 });
+    expect(a).toEqual({ live, sermon, notices, staleMs: 0, liveAgeMs: null });
   });
 
-  it('영상 정보가 이미 10분 넘었으면 라이브를 빼고 넣는다 — 화면은 미리 그린 피드의 나이를 모른다', () => {
-    expect(toShellFeed({ live, sermon, notices, staleMs: 11 * 60_000 })).toEqual({
-      live: null,
-      sermon,
-      notices,
-      staleMs: 0,
-    });
+  it('믿지 못할 라이브는 빼고 넣는다 — 화면은 미리 그린 피드의 나이를 모른다', () => {
+    expect(
+      toShellFeed({ live, sermon, notices, staleMs: 11 * 60_000, liveAgeMs: 9 * 3_600_000 })
+    ).toEqual({ live: null, sermon, notices, staleMs: 0, liveAgeMs: null });
+  });
+
+  it('정보가 오래됐어도 시작 뒤 8시간 안의 라이브는 넣는다', () => {
+    expect(
+      toShellFeed({ live, sermon, notices, staleMs: 2 * 3_600_000, liveAgeMs: 4 * 3_600_000 }).live
+    ).toEqual(live);
   });
 });
