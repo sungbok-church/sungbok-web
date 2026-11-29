@@ -19,4 +19,5 @@ export const LABELS = {
   watchOnYoutube: '유튜브에서 보기',
   unmute: '소리 켜기',
   mute: '소리 끄기',
+  watchNow: '지금 보기',
 } as const;

@@ -22,9 +22,12 @@ import { Suspense } from 'react';
 const HomeVideoFallback = () => (
   <div role="status" aria-label="영상 정보 준비 중">
     <Section>
-      <div className="bg-b1-border/40 aspect-[21/9] rounded-3xl" aria-hidden />
       <div
-        className="bg-b1-surface border-b1-border relative mx-auto -mt-10 h-28 max-w-[640px] rounded-2xl border md:mr-10 md:ml-auto"
+        className="bg-b1-border/40 aspect-video rounded-2xl lg:aspect-[21/9] lg:rounded-3xl"
+        aria-hidden
+      />
+      <div
+        className="bg-b1-surface border-b1-border relative mt-3 h-40 rounded-2xl border sm:h-28 lg:-mt-10 lg:mr-10 lg:ml-auto lg:max-w-[640px]"
         aria-hidden
       />
     </Section>

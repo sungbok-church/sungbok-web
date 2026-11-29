@@ -168,6 +168,10 @@
     /* 고정 헤더 보정의 단일 기준 — 네이티브 앵커 이동과 Lenis anchors(_provider.tsx) 가 모두 이 값을 읽는다 */
     scroll-padding-top: 80px;
   }
+  /* 홈 라이브 알림 띠(헤더 밑 48px — LiveStage 의 LiveBar)가 붙어 있는 동안은 그만큼 더 뺀다 */
+  html[data-live-bar] {
+    scroll-padding-top: 128px;
+  }
 
   * {
     @apply border-border outline-ring/50;

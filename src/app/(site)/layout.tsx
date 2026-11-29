@@ -14,6 +14,8 @@ export default async function SiteLayout({ children }: Readonly<{ children: Reac
     <AppProvider>
       <SiteNavProvider nav={nav}>
         <Header />
+        {/* 홈 라이브 알림 띠가 그려지는 자리(LiveStage 의 LiveBar — portal). 키보드 · 화면 낭독 순서가 헤더 다음이 되게 여기 둔다 */}
+        <div id="live-bar-slot" />
         {/* 본문이 짧아도 푸터가 바닥에 붙도록 남는 높이를 main 이 차지한다(body = flex-col min-h-dvh) */}
         <main className="flex-1">{children}</main>
         <Footer />
