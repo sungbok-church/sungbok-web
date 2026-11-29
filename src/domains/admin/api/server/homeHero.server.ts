@@ -12,6 +12,8 @@ export type AdminHomeHero = {
   id: string;
   kind: 'PHOTO' | 'YOUTUBE';
   videoId: string | null;
+  /** 청년 예배 영상(홈 LP 턴테이블) — 늘 있다 */
+  youthVideoId: string;
   photo: FileItem[];
   updatedAt: string;
   updatedBy: string | null;
@@ -23,7 +25,7 @@ export const loadAdminHomeHero = async (
   const { data } = await client
     .from('home_hero')
     .select(
-      'id, kind, youtube_video_id, updated_at, updated_by, photo:file_lists(files(path, kind, width, height, bytes, original_name, alt, sort, variants))'
+      'id, kind, youtube_video_id, youth_video_id, updated_at, updated_by, photo:file_lists(files(path, kind, width, height, bytes, original_name, alt, sort, variants))'
     )
     .maybeSingle();
   if (!data) return null;
@@ -31,6 +33,7 @@ export const loadAdminHomeHero = async (
     id: data.id,
     kind: data.kind,
     videoId: data.youtube_video_id,
+    youthVideoId: data.youth_video_id,
     photo: toFileItems(
       (data.photo as { files: Parameters<typeof toFileItems>[0] } | null)?.files ?? []
     ),

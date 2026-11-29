@@ -34,12 +34,13 @@ import { useForm, useStore } from '@tanstack/react-form';
 import { useRef, useState } from 'react';
 
 type Kind = 'PHOTO' | 'YOUTUBE';
-type Values = { kind: Kind; photo: FileItem[]; video: string };
+type Values = { kind: Kind; photo: FileItem[]; video: string; youthVideo: string };
 
 const formSchema = homeHeroSaveSchema;
 
 /**
  * 홈 히어로 설정(설계 6.12) — 종류(사진 · 유튜브) · 대표 사진(어느 종류에서나 꼭 — 대체 텍스트 · 폭별 파일) · 유튜브 주소.
+ * 같은 설정 줄의 청년 예배 영상(홈 LP 턴테이블, 늘 있다)도 아래 카드에서 고친다(2026-11-29 사용자 결정).
  * 설정이라 저장하면 바로 공개된다. 미리보기는 홈 히어로 그대로(스크롤하면 사진 띠로 내려앉는 것까지).
  */
 export const HomeHeroForm = ({
@@ -107,6 +108,8 @@ export const HomeHeroForm = ({
                 form.setFieldValue('kind', saved.kind);
               if (saved.photo) form.setFieldValue('photo', saved.photo);
               if (typeof saved.video === 'string') form.setFieldValue('video', saved.video);
+              if (typeof saved.youthVideo === 'string')
+                form.setFieldValue('youthVideo', saved.youthVideo);
             })
           }
         />
@@ -171,6 +174,24 @@ export const HomeHeroForm = ({
                 )}
               </form.Field>
             )}
+          </FieldGroup>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent>
+          <FieldGroup>
+            <form.Field name="youthVideo">
+              {field => (
+                <TextField
+                  field={field}
+                  id="hero-youth-video"
+                  label="청년 예배 영상"
+                  required
+                  max={200}
+                />
+              )}
+            </form.Field>
           </FieldGroup>
         </CardContent>
       </Card>

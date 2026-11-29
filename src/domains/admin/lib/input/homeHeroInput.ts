@@ -15,17 +15,25 @@ export const homeHeroSaveSchema = z
       .refine(fs => fs.every(f => f.kind === 'IMAGE'), '대표 사진은 그림 파일입니다.'),
     /** 유튜브 주소나 영상 id — 사진이면 무시한다 */
     video: z.string().trim().max(200),
+    /** 청년 예배 영상(홈 LP 턴테이블)의 유튜브 주소나 id — 늘 있어야 한다 */
+    youthVideo: z.string().trim().max(200),
     /** 화면이 열었을 때의 수정 시각(동시 수정 막기) */
     updatedAt: z.string().min(1),
   })
   .transform((v, ctx) => {
-    if (v.kind === 'PHOTO') return { ...v, videoId: null };
-    const videoId = parseYoutubeVideoId(v.video);
-    if (!videoId) {
+    // 두 칸을 모두 본 뒤 틀린 칸마다 오류를 단다 — 하나씩 고치며 여러 번 저장하지 않게
+    const videoId = v.kind === 'PHOTO' ? null : parseYoutubeVideoId(v.video);
+    const youthVideoId = parseYoutubeVideoId(v.youthVideo);
+    if (v.kind === 'YOUTUBE' && !videoId)
       ctx.addIssue({ code: 'custom', path: ['video'], message: '유튜브 주소를 넣어 주세요.' });
-      return z.NEVER;
-    }
-    return { ...v, videoId };
+    if (!youthVideoId)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['youthVideo'],
+        message: '청년 예배 영상의 유튜브 주소를 넣어 주세요.',
+      });
+    if ((v.kind === 'YOUTUBE' && !videoId) || !youthVideoId) return z.NEVER;
+    return { ...v, videoId: videoId ?? null, youthVideoId };
   });
 
 export type HomeHeroSaveInput = z.input<typeof homeHeroSaveSchema>;

@@ -11,7 +11,12 @@ import { cacheLife, cacheTag } from 'next/cache';
 
 import mainExterior from '@/assets/images/main/main01.webp';
 
-import { type HomeHeroData, type HomeHeroRow, rowToHomeHero } from './homeHero';
+import {
+  type HomeHeroData,
+  type HomeHeroRow,
+  rowToHomeHero,
+  YOUTH_VIDEO_DEFAULT_ID,
+} from './homeHero';
 import { HOME_HERO_TAG } from './homeTags';
 
 /** 장애 대비 — DB 를 한 번도 읽지 못했을 때만 */
@@ -20,6 +25,7 @@ export const HOME_HERO_FALLBACK: HomeHeroData = {
   photo: mainExterior,
   alt: '성복교회 전경',
   videoId: null,
+  youthVideoId: YOUTH_VIDEO_DEFAULT_ID,
 };
 
 const readHomeHero = async (): Promise<HomeHeroData | null> => {
@@ -29,7 +35,7 @@ const readHomeHero = async (): Promise<HomeHeroData | null> => {
   const { data, error } = await client
     .from('home_hero')
     .select(
-      'kind, youtube_video_id, photo:file_lists(files(path, kind, width, height, alt, sort, variants))'
+      'kind, youtube_video_id, youth_video_id, photo:file_lists(files(path, kind, width, height, alt, sort, variants))'
     )
     .maybeSingle();
   if (error) throw new Error(`홈 히어로를 읽지 못했습니다: ${error.message}`);

@@ -89,6 +89,7 @@ export const FIELD_LABELS: Record<string, string> = {
   role: '직함',
   greeting: '인사말',
   youtube_video_id: '유튜브 영상',
+  youth_video_id: '청년 예배 영상',
   intent: '종류',
   phone: '연락처',
   visit_date: '방문 예정일',

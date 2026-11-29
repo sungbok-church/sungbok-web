@@ -50,6 +50,7 @@ describe('saveHomeHero', () => {
       kind: 'YOUTUBE',
       photo: [photo],
       video: 'https://youtu.be/K-_StsRioZE',
+      youthVideo: 'https://www.youtube.com/watch?v=abcDEF12345',
       updatedAt: 't1',
     });
     expect(m.write).toHaveBeenCalledWith(expect.anything(), 'home-hero', [
@@ -59,25 +60,48 @@ describe('saveHomeHero', () => {
       kind: 'YOUTUBE',
       photo_list_id: '0190a0b0-0000-7000-8000-0000000000e1',
       youtube_video_id: 'K-_StsRioZE',
+      youth_video_id: 'abcDEF12345',
     });
     expect(res).toMatchObject({ ok: true, data: { updatedAt: 't2' } });
     expect(m.updateTag).toHaveBeenCalledWith('home-hero');
   });
   it('사진으로 바꾸면 영상 id 를 비운다', async () => {
-    await saveHomeHero({ kind: 'PHOTO', photo: [photo], video: 'K-_StsRioZE', updatedAt: 't1' });
-    expect(m.versioned.mock.calls[0][4]).toMatchObject({ kind: 'PHOTO', youtube_video_id: null });
+    await saveHomeHero({
+      kind: 'PHOTO',
+      photo: [photo],
+      video: 'K-_StsRioZE',
+      youthVideo: 'HYruCseVKZo',
+      updatedAt: 't1',
+    });
+    expect(m.versioned.mock.calls[0][4]).toMatchObject({
+      kind: 'PHOTO',
+      youtube_video_id: null,
+      youth_video_id: 'HYruCseVKZo', // 사진으로 바꿔도 청년 예배 영상은 저장한다
+    });
   });
   it('수정 권한이 없으면 · 히어로 줄이 없으면 거절', async () => {
     m.allowed = false;
     expect(
-      await saveHomeHero({ kind: 'PHOTO', photo: [photo], video: '', updatedAt: 't1' })
+      await saveHomeHero({
+        kind: 'PHOTO',
+        photo: [photo],
+        video: '',
+        youthVideo: 'HYruCseVKZo',
+        updatedAt: 't1',
+      })
     ).toMatchObject({
       error: { code: 'NO_PERMISSION' },
     });
     m.allowed = true;
     m.row = null;
     expect(
-      await saveHomeHero({ kind: 'PHOTO', photo: [photo], video: '', updatedAt: 't1' })
+      await saveHomeHero({
+        kind: 'PHOTO',
+        photo: [photo],
+        video: '',
+        youthVideo: 'HYruCseVKZo',
+        updatedAt: 't1',
+      })
     ).toMatchObject({
       error: { code: 'NOT_FOUND' },
     });

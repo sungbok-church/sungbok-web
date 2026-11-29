@@ -11,7 +11,7 @@ import {
   toPreviewResource,
   toPreviewSermon,
 } from '@/domains/admin/lib/preview';
-import type { HomeHeroData } from '@/domains/home/api/homeHero';
+import { type HomeHeroData, YOUTH_VIDEO_DEFAULT_ID } from '@/domains/home/api/homeHero';
 import { HomeLead } from '@/domains/home/components/widgets/HomeLead';
 import { WorshipTimes } from '@/domains/home/components/widgets/WorshipTimes';
 import { toDepartmentPage } from '@/domains/next-generation/api/departmentPage';
@@ -37,6 +37,8 @@ const Preview = ({ payload }: { payload: PreviewPayload }) => {
       photo,
       alt: v.photo?.alt || '성복교회',
       videoId,
+      // 미리보기는 히어로 · 예배 시간까지만 그린다 — LP 턴테이블은 없어 쓰이지 않는다
+      youthVideoId: YOUTH_VIDEO_DEFAULT_ID,
     };
     // 홈처럼 히어로 다음 섹션까지 — 스크롤하면 카드로 줄어들어 사진 띠에 내려앉는 것까지 본다
     return (

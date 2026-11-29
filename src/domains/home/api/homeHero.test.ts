@@ -18,6 +18,7 @@ describe('rowToHomeHero — DB 의 홈 히어로 → 화면 값', () => {
     const hero = rowToHomeHero(B, {
       kind: 'PHOTO',
       youtube_video_id: null,
+      youth_video_id: 'HYruCseVKZo',
       photo: { files: [file] },
     });
     expect(hero).toMatchObject({
@@ -31,13 +32,28 @@ describe('rowToHomeHero — DB 의 홈 히어로 → 화면 값', () => {
     const hero = rowToHomeHero(B, {
       kind: 'YOUTUBE',
       youtube_video_id: 'K-_StsRioZE',
+      youth_video_id: 'HYruCseVKZo',
       photo: { files: [{ ...file, alt: null }] },
     });
     expect(hero).toMatchObject({ kind: 'youtube', videoId: 'K-_StsRioZE', alt: '성복교회 전경' });
   });
   it('대표 사진이 없으면(읽을 수 없는 행) null — 화면은 레포의 장애 대비 사진', () => {
     expect(
-      rowToHomeHero(B, { kind: 'PHOTO', youtube_video_id: null, photo: { files: [] } })
+      rowToHomeHero(B, {
+        kind: 'PHOTO',
+        youtube_video_id: null,
+        youth_video_id: 'HYruCseVKZo',
+        photo: { files: [] },
+      })
     ).toBeNull();
+  });
+  it('청년 예배 영상(LP) id 를 함께 싣는다 — 홈 LP 턴테이블이 이 영상을 재생한다(관리자 홈 히어로 화면에서 고친다)', () => {
+    const hero = rowToHomeHero(B, {
+      kind: 'PHOTO',
+      youtube_video_id: null,
+      youth_video_id: 'abcDEF12345',
+      photo: { files: [file] },
+    });
+    expect(hero?.youthVideoId).toBe('abcDEF12345');
   });
 });

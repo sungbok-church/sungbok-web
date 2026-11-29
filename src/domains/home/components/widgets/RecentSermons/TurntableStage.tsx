@@ -3,8 +3,9 @@
 import { ArrowUpRight, Volume2, VolumeX } from 'lucide-react';
 import { YoutubeIcon } from '@/shared/components/brand/YoutubeIcon';
 import { Photo } from '@/shared/components/features/Photo';
+import { YoutubeThumb } from '@/shared/components/features/YoutubeThumb';
 import Link from 'next/link';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import allLiveLogo from '@/assets/icons/allLive-team-logo.png';
 import { useAudioFocus } from '@/shared/lib/audioFocus';
@@ -13,7 +14,8 @@ import { useNearViewport } from '@/shared/lib/hooks/useNearViewport';
 import { usePageLoaded } from '@/shared/lib/hooks/usePageLoaded';
 import { usePrefersReducedMotion } from '@/shared/lib/hooks/usePrefersReducedMotion';
 
-import { POSTER, YOUTH, YOUTH_CHANNEL_HREF, YOUTH_VIDEO_EMBED } from './data';
+import { YOUTH, YOUTH_CHANNEL_HREF } from './data';
+import { youthEmbed, youthPoster } from './youthEmbed';
 import { useTurntable } from './useTurntable';
 import { WaveRing } from './WaveRing';
 
@@ -22,6 +24,8 @@ type Wave = 'bars';
 type Reflect = 'soft' | 'gloss';
 
 interface Props {
+  /** 청년 예배 영상 id — 관리자 «홈 히어로» 화면에서 고른다(home_hero.youth_video_id) */
+  videoId: string;
   endW: number;
   endH: number;
   endRadiusPx: number;
@@ -43,25 +47,10 @@ const COVER_D = 360;
 // 대가: 트리거 전에는 px 로 적은 홈 간격 · 라벨 링도 디스크와 함께 줄어 예전보다 조금 촘촘하다(어두운 저대비 무늬라 거의
 // 안 보인다 — 트리거 때는 같다). 그림자는 모양이 달라 보여 묶음 밖에 따로 둔다.
 const DISC_BASE = 66;
-// 한 화면 앞에서 멈춘 채 붙이는 임베드 — 재생은 섹션이 화면에 들어왔을 때 playVideo 명령으로 건다(화면 밖 영상 스트림 없음).
-// 준비 신호가 끝내 없으면(gaveUp) 명령이 닿는지 모르므로, 화면에 들어온 뒤 자동재생 주소로 다시 붙인다(예전 동작).
-// 주소 글자 바꾸기가 아니라 파라미터로 고친다 — data.ts 의 주소가 바뀌어도 멈춘 채 붙는 것이 깨지지 않게.
-const CUED_EMBED = (() => {
-  const u = new URL(YOUTH_VIDEO_EMBED);
-  u.searchParams.set('autoplay', '0');
-  return u.toString();
-})();
-// 동작 줄이기면 자동재생하지 않고 유튜브 기본 화면(영상 썸네일 · 재생 단추 · 조작 막대)을 그대로 보인다 — 누르면 소리와 함께 재생.
-// (자동재생 금지 — DESIGN.md §3. 예전에는 임베드를 아예 붙이지 않고 대체 사진만 보여 영상이 무엇인지 알 수 없었다 — 2026-11-29 사용자)
-const REDUCED_EMBED = (() => {
-  const u = new URL(YOUTH_VIDEO_EMBED);
-  u.searchParams.set('autoplay', '0');
-  u.searchParams.set('mute', '0');
-  u.searchParams.set('controls', '1');
-  u.searchParams.delete('loop');
-  u.searchParams.delete('playlist');
-  return u.toString();
-})();
+// 임베드 주소(youthEmbed): 한 화면 앞에서는 멈춘 채(cued) 붙이고 섹션이 화면에 들어오면 playVideo 명령으로 재생한다(화면 밖
+// 영상 스트림 없음). 준비 신호가 끝내 없으면(gaveUp) 화면에 보일 때 자동재생 주소(auto)로 다시 붙인다(예전 동작). 동작 줄이기면
+// 유튜브 기본 화면(manual — 썸네일 · 재생 단추 · 조작 막대)을 그대로 보여 누르면 재생한다(DESIGN.md §3 — 예전에는 임베드 없이
+// 대체 사진만 보여 영상이 무엇인지 알 수 없었다, 2026-11-29 사용자).
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const cl = (x: number) => Math.min(1, Math.max(0, x));
 
@@ -99,6 +88,7 @@ const targetVelOf = (q: number) => (q < SPIN_START ? 0 : q < 0.24 ? 280 : q < 0.
  * 임계서 검은 원이 화면을 덮는 애플식 반전.
  */
 export const TurntableStage = ({
+  videoId,
   endW,
   endH,
   endRadiusPx,
@@ -111,6 +101,7 @@ export const TurntableStage = ({
   reflect = 'soft',
 }: Props) => {
   const { ref, q: scrollQ } = useTurntable();
+  const embedSrc = useMemo(() => youthEmbed(videoId), [videoId]);
   // 유튜브 임베드(플레이어 코드 약 1MB·요청 수십 개)는 첫 로딩에서 빼고, 섹션 한 화면 앞에서 멈춘 채 붙인다 — 도착하면
   // 준비된 플레이어에 재생만 건다(화면에 들어올 때 붙이면 플레이어 준비를 사용자가 기다렸다).
   // 미리 붙이기는 페이지 첫 로딩이 끝난 뒤에만(새로고침 직후 첫 화면과 회선을 다투지 않게). 화면 안이면 바로 붙인다.
@@ -122,7 +113,7 @@ export const TurntableStage = ({
   const nearAhead = useNearViewport(ref, '100% 0px');
   const pageLoaded = usePageLoaded();
   const near = seen || (nearAhead && pageLoaded);
-  // 동작 줄이기면 자동재생하지 않는다(DESIGN.md §3) — 대신 유튜브 기본 화면을 붙여 사용자가 눌러 재생한다(REDUCED_EMBED,
+  // 동작 줄이기면 자동재생하지 않는다(DESIGN.md §3) — 대신 유튜브 기본 화면을 붙여 사용자가 눌러 재생한다(youthEmbed → manual,
   // LiveStage · 광고 릴과 같은 방식). 포스터 · 준비 신호 · 소리 단추는 자동재생 때만 쓴다.
   const reduced = usePrefersReducedMotion();
   const playing = near && !reduced;
@@ -518,7 +509,7 @@ export const TurntableStage = ({
           >
             {manual && (
               <iframe
-                src={REDUCED_EMBED}
+                src={embedSrc.manual}
                 title="청년 예배 영상 (YouTube)"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
@@ -528,7 +519,7 @@ export const TurntableStage = ({
             {playing && (
               <iframe
                 ref={iframeRef}
-                src={`${autoSrc ? YOUTH_VIDEO_EMBED : CUED_EMBED}&enablejsapi=1`}
+                src={`${autoSrc ? embedSrc.auto : embedSrc.cued}&enablejsapi=1`}
                 title="청년 예배"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 className="pointer-events-none absolute inset-0 h-full w-full border-0"
@@ -543,7 +534,13 @@ export const TurntableStage = ({
               className="pointer-events-none absolute inset-0 transition-opacity duration-700"
               style={{ opacity: (playing && posterFaded) || manual ? 0 : 1 }}
             >
-              <Photo src={POSTER} alt="" fill sizes="80vmin" className="object-cover" />
+              <YoutubeThumb
+                src={youthPoster(videoId)}
+                alt=""
+                fill
+                sizes="80vmin"
+                className="object-cover"
+              />
             </div>
           </div>
           {/* 동작 줄이기(유튜브 기본 화면)면 유튜브가 제목 · 조작 막대를 그리므로 겹쳐 가리지 않게 뺀다.

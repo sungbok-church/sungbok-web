@@ -67,7 +67,13 @@ export default async function Home() {
             숨겨져 있으면 화면 근처 감지가 안 걸려 턴테이블 유튜브 임베드·회전 루프도 시작하지 않는다. */}
         <div className="hidden md:block">
           {/* 청년 예배 영상 — LP 턴테이블 */}
-          <TurntableStage endW={80} endH={45} endRadiusPx={16} darkHex="#0b0b0d" />
+          <TurntableStage
+            videoId={hero.youthVideoId}
+            endW={80}
+            endH={45}
+            endRadiusPx={16}
+            darkHex="#0b0b0d"
+          />
           {/* 다음세대 — LP 어둠 연속 → 여명. 밤하늘 별자리 + 커서 추종 카드 */}
           <NextGeneration />
         </div>

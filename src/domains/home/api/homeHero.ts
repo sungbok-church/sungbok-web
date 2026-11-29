@@ -10,7 +10,12 @@ export type HomeHeroData = {
   alt: string;
   /** 유튜브일 때만 */
   videoId: string | null;
+  /** 청년 예배 영상(홈 LP 턴테이블) — 같은 설정 줄에 둔다(관리자 «홈 히어로» 화면, 2026-11-29 사용자 결정). 늘 있다 */
+  youthVideoId: string;
 };
+
+/** 청년 예배 영상의 처음 값 — DB 칸의 기본값과 같다(«옳은 길 따르라 의의 길을 | 2025 드림리바이벌 LIVE», AllLive 올리브워십) */
+export const YOUTH_VIDEO_DEFAULT_ID = 'HYruCseVKZo';
 
 type FileRow = {
   path: string;
@@ -25,6 +30,7 @@ type FileRow = {
 export type HomeHeroRow = {
   kind: 'PHOTO' | 'YOUTUBE';
   youtube_video_id: string | null;
+  youth_video_id: string;
   photo: { files: FileRow[] } | null;
 };
 
@@ -41,5 +47,6 @@ export const rowToHomeHero = (baseUrl: string, row: HomeHeroRow): HomeHeroData |
     photo,
     alt: file.alt || '성복교회 전경',
     videoId: youtube ? row.youtube_video_id : null,
+    youthVideoId: row.youth_video_id,
   };
 };

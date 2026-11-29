@@ -57,6 +57,7 @@ const homeHeroScreen = async () => {
           kind: hero.kind,
           photo: hero.photo,
           video: hero.videoId ? `https://youtu.be/${hero.videoId}` : '',
+          youthVideo: `https://youtu.be/${hero.youthVideoId}`,
         }}
       />
     </>

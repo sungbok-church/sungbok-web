@@ -16,9 +16,7 @@ import worship from '@/assets/images/main/worship.webp';
  * 보여주기 위해 유튜브 임베드 대신 파일 소스를 쓴다. 교체 시 이 상수만 바꾸면 됨.
  */
 export const STANDIN_VIDEO = 'https://mdn.github.io/shared-assets/videos/flower.mp4';
-/** 현재 홈에 박혀 있는 유튜브 임베드(참고용) */
-export const YOUTH_VIDEO_EMBED =
-  'https://www.youtube.com/embed/HYruCseVKZo?autoplay=1&mute=1&controls=0&loop=1&playlist=HYruCseVKZo&modestbranding=1&rel=0&showinfo=0&iv_load_policy=3&playsinline=1';
+// 청년 예배 영상은 관리자 «홈 히어로» 화면에서 고른다(home_hero.youth_video_id → TurntableStage videoId). 주소는 youthEmbed.ts.
 
 /** 설교 아카이브 라우트 */
 export const ARCHIVE_HREF = '/worship/sunday';

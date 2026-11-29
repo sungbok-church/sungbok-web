@@ -12,7 +12,13 @@ const photo = {
   originalName: 'a.webp',
   alt: '성복교회 전경',
 };
-const valid = { kind: 'PHOTO', photo: [photo], video: '', updatedAt: 't1' };
+const valid = {
+  kind: 'PHOTO',
+  photo: [photo],
+  video: '',
+  youthVideo: 'https://youtu.be/HYruCseVKZo',
+  updatedAt: 't1',
+};
 
 describe('homeHeroSaveSchema', () => {
   it('사진 — 대표 사진 한 장(영상 칸은 비운다)', () => {
@@ -44,5 +50,25 @@ describe('homeHeroSaveSchema', () => {
     expect(homeHeroSaveSchema.safeParse({ ...valid, photo: [photo, photo] }).success).toBe(false);
     const other = { ...photo, path: photo.path.replace('home-hero/', 'album/') };
     expect(homeHeroSaveSchema.safeParse({ ...valid, photo: [other] }).success).toBe(false);
+  });
+  it('청년 예배 영상(LP) — 주소나 id 를 영상 id 로, 비우거나 틀리면 칸 오류(LP 는 늘 영상이 있다)', () => {
+    expect(homeHeroSaveSchema.parse(valid).youthVideoId).toBe('HYruCseVKZo');
+    expect(homeHeroSaveSchema.parse({ ...valid, youthVideo: 'abcDEF12345' }).youthVideoId).toBe(
+      'abcDEF12345'
+    );
+    const r = homeHeroSaveSchema.safeParse({ ...valid, youthVideo: '' });
+    expect(r.error?.issues[0]).toMatchObject({
+      path: ['youthVideo'],
+      message: '청년 예배 영상의 유튜브 주소를 넣어 주세요.',
+    });
+  });
+  it('두 영상 칸이 모두 틀리면 오류를 둘 다 단다(위 칸부터)', () => {
+    const r = homeHeroSaveSchema.safeParse({
+      ...valid,
+      kind: 'YOUTUBE',
+      video: '아무 글',
+      youthVideo: '',
+    });
+    expect(r.error?.issues.map(i => i.path[0])).toEqual(['video', 'youthVideo']);
   });
 });
