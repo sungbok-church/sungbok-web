@@ -20,7 +20,6 @@ const DATA: HomeVideoFeedData = {
   },
   notices: [],
   staleMs: 0,
-  liveAgeMs: null,
 };
 
 const fetchMock = vi.fn();
@@ -83,7 +82,7 @@ describe('useHomeVideoQuery — 브라우저에서 60초마다 다시 확인', (
     return Wrapper;
   };
 
-  it('시작 시각을 모르는 라이브는 마지막 성공 뒤 10분 넘게 실패가 이어지면 라이브만 내린다', async () => {
+  it('마지막 성공 뒤 10분 넘게 실패가 이어지면 라이브만 내린다 — 끝난 라이브가 계속 «ON AIR» 로 남지 않게', async () => {
     const client = new QueryClient();
     client.setQueryData(
       HOME_VIDEO_QUERY_KEY,
@@ -124,34 +123,7 @@ describe('useHomeVideoQuery — 브라우저에서 60초마다 다시 확인', (
     await waitFor(() => expect(result.current.live).toBeNull());
   });
 
-  it('정보를 새로 받지 못해도 라이브가 시작된 지 8시간 안이면 그대로 둔다 — 주일예배 라이브는 몇 시간씩 간다', async () => {
-    const client = new QueryClient();
-    client.setQueryData(
-      HOME_VIDEO_QUERY_KEY,
-      { ...DATA, live: LIVE, staleMs: 2 * 3_600_000, liveAgeMs: 3 * 3_600_000 },
-      { updatedAt: Date.now() - 30 * 60_000 }
-    );
-    fetchMock.mockResolvedValue({ ok: false, status: 429, json: async () => ({}) } as Response);
-    const { result } = renderHook(() => useHomeVideoQuery(), { wrapper: withClient(client) });
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    await new Promise(r => setTimeout(r, 50));
-    expect(result.current.live?.id).toBe('live1');
-  });
-
-  it('정보를 새로 받지 못하고 라이브가 시작된 지 8시간이 넘으면 내린다', async () => {
-    const client = new QueryClient();
-    client.setQueryData(
-      HOME_VIDEO_QUERY_KEY,
-      { ...DATA, live: LIVE, staleMs: 2 * 3_600_000, liveAgeMs: 7.9 * 3_600_000 },
-      { updatedAt: Date.now() - 10 * 60_000 }
-    );
-    fetchMock.mockResolvedValue({ ok: false, status: 429, json: async () => ({}) } as Response);
-    const { result } = renderHook(() => useHomeVideoQuery(), { wrapper: withClient(client) });
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    await waitFor(() => expect(result.current.live).toBeNull());
-  });
-
-  it('시작 시각을 모르고 서버가 그린 피드의 영상 정보가 이미 10분 넘었으면 첫 화면부터 라이브를 숨기고 곧바로 다시 받는다', async () => {
+  it('서버가 그린 피드의 영상 정보가 이미 10분 넘었으면 첫 화면부터 라이브를 숨기고 곧바로 다시 받는다', async () => {
     const initial = { ...DATA, live: LIVE, staleMs: 11 * 60_000 };
     fetchMock.mockResolvedValue({
       ok: true,
@@ -166,7 +138,7 @@ describe('useHomeVideoQuery — 브라우저에서 60초마다 다시 확인', (
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('화면에 내보내는 값에는 staleMs · liveAgeMs 를 싣지 않는다', async () => {
+  it('화면에 내보내는 값에는 staleMs 를 싣지 않는다', async () => {
     fetchMock.mockResolvedValue({
       ok: true,
       status: 200,
@@ -175,7 +147,6 @@ describe('useHomeVideoQuery — 브라우저에서 60초마다 다시 확인', (
     const { result } = renderHook(() => useHomeVideoQuery(), { wrapper: makeWrapper() });
     await waitFor(() => expect(result.current.status).toBe('ready'));
     expect(result.current).not.toHaveProperty('staleMs');
-    expect(result.current).not.toHaveProperty('liveAgeMs');
   });
 
   it('500 → error', async () => {

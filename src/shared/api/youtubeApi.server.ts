@@ -63,13 +63,13 @@ const reasonOf = async (r: Response): Promise<string | undefined> => {
 };
 
 // 유튜브가 응답 없이 멈추면 우리 API·페이지 재생성도 함께 멈춘다 — 10초에 끊고 일시 장애(503)로 돌려준다.
-// 단, Next 가 낡은 캐시 항목을 뒤에서 새로 받을 때는 이 제한(signal)을 떼고 부른다(Next 동작). 그 경우 방문자는
-// 캐시된 응답을 바로 받으므로 화면이 멈추지는 않는다.
+// (revalidate 를 0보다 크게 주면 Next Data Cache 가 낡은 항목을 뒤에서 새로 받을 때 이 제한을 떼고 부른다 — 지금은
+// 부르는 곳 모두 0이다.)
 const TIMEOUT_MS = 10_000;
 
 /**
- * 유튜브 응답과 그 응답을 유튜브가 만든 시각(Date 헤더)을 함께 준다. Next Data Cache 는 다시 받기가 실패하면
- * 옛 응답을 조용히 계속 내주므로, 이 시각으로 «캐시에 남은 옛 응답»인지 알 수 있다(예: 끝난 라이브 걸러내기).
+ * 유튜브 응답과 그 응답을 유튜브가 만든 시각(Date 헤더)을 함께 준다. 호출부가 이 응답을 캐시에 두거나
+ * 마지막 성공분으로 대신 줄 때, 이 시각으로 정보의 나이를 잰다(예: 끝난 라이브 걸러내기 — 홈 영상 피드의 staleMs).
  * 키는 주소가 아닌 헤더로 보낸다 — 주소에 넣으면 캐시 파일·로그에 그대로 남는다(Next 는 authorization·cookie
  * 헤더가 있을 때만 캐시를 건너뛰므로 이 헤더는 캐시에 영향이 없다).
  */
@@ -116,7 +116,7 @@ export const youtubeGet = async <S extends z.ZodType>(
   schema: S
 ): Promise<z.output<S>> => (await youtubeGetDated(path, params, revalidate, schema)).data;
 
-// 같은 경고는 서버 인스턴스당 한 번 — Data Cache 의 같은 응답을 요청마다 다시 검사하므로 그대로 찍으면 로그가 불어난다.
+// 같은 경고는 서버 인스턴스당 한 번 — 같은 응답(같은 영상의 어긋난 모양)을 받을 때마다 다시 검사하므로 그대로 찍으면 로그가 불어난다.
 const warned = new Set<string>();
 
 /**

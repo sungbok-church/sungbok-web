@@ -46,6 +46,7 @@ const fromPlain = (e: SettledError): Error => {
  * 실패를 담은 캐시의 수명 — 잠깐의 실패(망 끊김 · 5xx · 속도 제한, 우리 API 의 503)는 5초, 쿼터 소진 · 그 밖은 1분 뒤 다시 해 본다.
  * 만료(expire)는 두지 않는다 — 페이지의 만료는 그 안 캐시 중 가장 짧은 것을 따르는데, 만료가 지난 페이지는 직전 페이지 없이
  * 요청이 새로 그려질 때까지 기다리고, 그때도 실패하면 오류 화면이 된다(쿼터가 바닥난 날 배포한 뒤 조용한 시간마다).
+ * 예외: 페이지에 닿지 않는 안쪽 캐시(홈 영상 피드 — homeVideoFeed.server)는 호출부가 만료를 더한다(바깥 캐시가 만료를 직접 적는다).
  * stale 30초 이상이어야 미리 그리기에서 빠지지 않는다(cacheLife 문서 «Prerendering behavior»).
  */
 export const failureCacheLife = (settled: Extract<Settled<unknown>, { ok: false }>) =>

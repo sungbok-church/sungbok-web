@@ -1,3 +1,4 @@
+import { cacheLife } from 'next/cache';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NOTICE_PLAYLIST_ID, UPLOADS_PLAYLIST_ID } from '@/domains/home/data/homeVideo';
@@ -82,16 +83,38 @@ afterEach(() => {
 });
 
 describe('fetchHomeVideoFeed', () => {
-  it('유튜브를 3회 부른다 — 키(헤더) 포함 · Data Cache 60초', async () => {
+  it('유튜브를 3회 부른다 — 키(헤더) 포함 · 호출마다 캐시하지 않는다(Data Cache 는 기한이 지나도 옛 응답을 먼저 준다)', async () => {
     await fetchHomeVideoFeed();
     expect(fetchMock).toHaveBeenCalledTimes(3);
     for (const [, init] of fetchMock.mock.calls) {
       expect(init.headers).toHaveProperty('X-goog-api-key');
-      expect(init.next).toEqual({ revalidate: 60 });
+      expect(init.next).toEqual({ revalidate: 0 });
     }
   });
 
-  it('영상 정보를 유튜브가 만든 뒤 지난 시간(staleMs)을 싣는다 — 라이브 만료는 화면이 이 값과 liveAgeMs 로 판단한다', async () => {
+  it('피드 전체를 서버 캐시 하나에 둔다 — 60초마다 새로 받고, 2분 넘게 묵었으면 옛 값을 주지 않고 새 값을 기다린다', async () => {
+    vi.mocked(cacheLife).mockClear();
+    await fetchHomeVideoFeed();
+    expect(vi.mocked(cacheLife)).toHaveBeenCalledWith({ stale: 30, revalidate: 60, expire: 120 });
+  });
+
+  it('담아 둔 실패는 기한이 지나면 내주지 않고 그 자리에서 다시 해 본다 — 일시 장애는 5초', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(cacheLife).mockClear();
+    fetchMock.mockResolvedValue({ ok: false, status: 503, json: async () => ({}) } as Response);
+    await fetchHomeVideoFeed().catch(() => {});
+    expect(vi.mocked(cacheLife)).toHaveBeenCalledWith({ stale: 30, revalidate: 5, expire: 5 });
+  });
+
+  it('그 밖의 실패(키 오류 · 쿼터)는 1분 — 마찬가지로 기한이 지난 실패는 내주지 않는다', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(cacheLife).mockClear();
+    fetchMock.mockResolvedValue({ ok: false, status: 403, json: async () => ({}) } as Response);
+    await fetchHomeVideoFeed().catch(() => {});
+    expect(vi.mocked(cacheLife)).toHaveBeenCalledWith({ stale: 30, revalidate: 60, expire: 60 });
+  });
+
+  it('영상 정보를 유튜브가 만든 뒤 지난 시간(staleMs)을 싣는다 — 라이브 만료는 화면이 이 값 하나로 판단한다', async () => {
     const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-09T01:00:00Z'));
     const base = fetchMock.getMockImplementation()!;
     fetchMock.mockImplementation(async (input: string, init: unknown) => {
@@ -104,14 +127,6 @@ describe('fetchHomeVideoFeed', () => {
     expect(feed.staleMs).toBe(11 * 60_000);
     expect(feed).not.toHaveProperty('servedAt'); // 만든 시각은 싣지 않는다 — 미리 그린 홈이 매번 달라져 ISR 쓰기가 생긴다
     expect(feed.live?.id).toBe('L'); // 서버는 라이브를 지우지 않는다 — 판단은 화면 한 곳에서
-    now.mockRestore();
-  });
-
-  it('라이브가 시작된 뒤 지난 시간(liveAgeMs)을 서버 시계로 싣는다 — 정보를 새로 받지 못할 때 화면이 라이브를 얼마나 둘지 정한다', async () => {
-    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-10-11T03:30:00Z'));
-    const feed = await fetchHomeVideoFeed();
-    expect(feed.live?.liveStart).toBe('2026-10-11T01:00:00Z');
-    expect(feed.liveAgeMs).toBe(150 * 60_000);
     now.mockRestore();
   });
 
@@ -186,7 +201,7 @@ describe('fetchHomeVideoFeed', () => {
   });
 });
 
-// Data Cache 는 200 만 저장한다 — 유튜브가 실패하는 동안은 마지막 성공분으로 버틴다.
+// 유튜브가 실패하는 동안은 이 서버가 기억한 마지막 성공분으로 버틴다.
 // 모듈 스코프 상태를 테스트마다 초기화하기 위해 resetModules + 동적 import.
 describe('fetchHomeVideoFeed — stale-while-error', () => {
   const fresh = async () => {
@@ -203,7 +218,7 @@ describe('fetchHomeVideoFeed — stale-while-error', () => {
     await expect(fn()).resolves.toMatchObject({ live, sermon, notices }); // staleMs 는 흐른 만큼 늘어난다
   });
 
-  it('마지막 성공분은 10분까지만 대신 쓴다 — 그 뒤로는 실패를 그대로 알린다(라이브를 둘지는 화면이 정한다)', async () => {
+  it('마지막 성공분은 10분까지만 대신 쓴다 — 끝난 라이브가 몇 시간씩 «ON AIR» 로 남지 않게', async () => {
     const now = vi.spyOn(Date, 'now');
     now.mockReturnValue(1_000_000);
     const fn = await fresh();
@@ -259,7 +274,9 @@ describe('fetchHomeVideoFeed — stale-while-error', () => {
       const fn = await fresh();
       await fn();
       broken = true;
-      await expect(fn()).rejects.toBeInstanceOf(TypeError);
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      // 서버 캐시 안의 실패는 값으로 담겼다 다시 던져져 종류는 Error 로 바뀐다(원인은 settle 이 로그에 남긴다) — 응답은 똑같이 502
+      await expect(fn()).rejects.toThrow('bug');
     } finally {
       vi.doUnmock('./homeVideoFeed'); // 실패해도 다음 테스트에 가짜가 남지 않게
     }
