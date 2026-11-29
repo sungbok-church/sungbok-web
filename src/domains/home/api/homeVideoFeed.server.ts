@@ -24,7 +24,6 @@ import { failureCacheLife, settle, unwrap } from '@/shared/api/settled.server';
 import {
   pickThumbnail,
   youtubeGet,
-  youtubeGetDated,
   YoutubeApiError,
   YoutubeNetworkError,
   YoutubeShapeError,
@@ -82,16 +81,16 @@ const toVideo = (v: VideoItem): HomeVideo => ({
   liveStart: v.liveStreamingDetails?.actualStartTime ?? null,
 });
 
-// 영상 정보(라이브 여부 포함)와 그 응답을 유튜브가 만든 시각 — 화면은 이 시각부터 잰 나이(staleMs)로 라이브를 믿을지 정한다.
+// 영상 정보(라이브 여부 포함)
 const videosById = async (ids: string[]) => {
-  if (ids.length === 0) return { videos: new Map<string, HomeVideo>(), fetchedAt: Date.now() };
-  const { data, fetchedAt } = await youtubeGetDated(
+  if (ids.length === 0) return new Map<string, HomeVideo>();
+  const data = await youtubeGet(
     'videos',
     { part: 'snippet,contentDetails,liveStreamingDetails', id: ids.join(','), maxResults: '50' },
     NO_CACHE,
     videosSchema
   );
-  return { videos: new Map(data.items.map(v => [v.id, toVideo(v)])), fetchedAt };
+  return new Map(data.items.map(v => [v.id, toVideo(v)]));
 };
 
 const playlistIds = async (playlistId: string, max: number) => {
@@ -104,16 +103,12 @@ const playlistIds = async (playlistId: string, max: number) => {
   return r.items.map(i => i.contentDetails.videoId);
 };
 
-// 피드와, 그 안 영상 정보를 유튜브가 만든 시각(라이브 만료 판단에 쓴다).
-const fetchFeed = async (): Promise<{
-  data: Omit<HomeVideoFeedData, 'staleMs'>;
-  fetchedAt: number;
-}> => {
+const fetchFeed = async (): Promise<HomeVideoFeedData> => {
   const [uploadIds, noticeIds] = await Promise.all([
     playlistIds(UPLOADS_PLAYLIST_ID, 15),
     playlistIds(NOTICE_PLAYLIST_ID, 10),
   ]);
-  const { videos: all, fetchedAt } = await videosById([...new Set([...uploadIds, ...noticeIds])]);
+  const all = await videosById([...new Set([...uploadIds, ...noticeIds])]);
   const uploads = uploadIds.map(id => all.get(id)).filter((v): v is HomeVideo => !!v);
   const notices = noticeIds.map(id => all.get(id)).filter((v): v is HomeVideo => !!v);
   // 설명은 설교 고르기(pickLatestSermon)에만 쓰고 화면엔 안 쓴다 — 응답·미리 채우기(페이지)에 실려 무거워지지 않게 비운다.
@@ -121,12 +116,9 @@ const fetchFeed = async (): Promise<{
   const live = pickLive(uploads);
   const sermon = pickLatestSermon(uploads, SERMON_PREACHER);
   return {
-    data: {
-      live: live && lean(live),
-      sermon: sermon && lean(sermon),
-      notices: notices.map(lean),
-    },
-    fetchedAt,
+    live: live && lean(live),
+    sermon: sermon && lean(sermon),
+    notices: notices.map(lean),
   };
 };
 
@@ -148,27 +140,17 @@ const cachedFeed = async () => {
   return settled;
 };
 
-// 응답에 영상 정보의 나이(staleMs)를 싣는다 — 보통 2분 안이지만, 서버가 대신 준 마지막 성공분이면 커진다.
-// 라이브를 믿을지(끝난 라이브가 «ON AIR» 로 남지 않게)는 화면 훅이 이 값 하나로 판단한다 — 서버는 지우지 않는다.
-const withAge = ({
-  data,
-  fetchedAt,
-}: Awaited<ReturnType<typeof fetchFeed>>): HomeVideoFeedData => ({
-  ...data,
-  staleMs: Math.max(0, Date.now() - fetchedAt),
-});
-
 // 유튜브가 403/5xx·어긋난 모양을 내는 동안은 마지막 성공분(이 서버가 기억한 것)으로 버틴다(stale-while-error).
 // 마지막 성공분은 10분까지만, 유튜브 실패일 때만 대신 쓴다 — 우리 코드 버그는 가리지 않고, 그 뒤로는 실패를
-// 그대로 알린다. 대신 줄 때도 staleMs 는 원래 응답 시각부터 세므로 라이브 만료가 밀리지 않는다.
+// 그대로 알린다(장애를 오래 가리지 않게 — 그 뒤로도 화면은 마지막으로 받은 값을 들고 있다).
 const LAST_GOOD_MAX_AGE = 10 * 60_000;
-let lastGood: { feed: Awaited<ReturnType<typeof fetchFeed>>; at: number } | null = null;
+let lastGood: { feed: HomeVideoFeedData; at: number } | null = null;
 
 export const fetchHomeVideoFeed = async (): Promise<HomeVideoFeedData> => {
   try {
     const feed = unwrap(await cachedFeed());
     lastGood = { feed, at: Date.now() };
-    return withAge(feed);
+    return feed;
   } catch (e) {
     // 응답 모양 오류도 유튜브 쪽 문제다 — 홈 영상을 비우지 않고 버틴다(우리 코드 버그만 그대로 드러낸다)
     const youtubeFailure =
@@ -176,7 +158,7 @@ export const fetchHomeVideoFeed = async (): Promise<HomeVideoFeedData> => {
       e instanceof YoutubeNetworkError ||
       e instanceof YoutubeShapeError;
     if (youtubeFailure && lastGood && Date.now() - lastGood.at <= LAST_GOOD_MAX_AGE) {
-      return withAge(lastGood.feed);
+      return lastGood.feed;
     }
     throw e;
   }

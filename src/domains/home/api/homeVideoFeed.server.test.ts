@@ -114,20 +114,15 @@ describe('fetchHomeVideoFeed', () => {
     expect(vi.mocked(cacheLife)).toHaveBeenCalledWith({ stale: 30, revalidate: 60, expire: 60 });
   });
 
-  it('영상 정보를 유튜브가 만든 뒤 지난 시간(staleMs)을 싣는다 — 라이브 만료는 화면이 이 값 하나로 판단한다', async () => {
-    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-09T01:00:00Z'));
-    const base = fetchMock.getMockImplementation()!;
-    fetchMock.mockImplementation(async (input: string, init: unknown) => {
-      const r = await base(input, init);
-      return new URL(input).pathname.endsWith('/videos') // 캐시에 남은 11분 된 응답
-        ? { ...r, headers: new Headers({ date: 'Mon, 09 Nov 2026 00:49:00 GMT' }) }
-        : r;
-    });
-    const feed = await fetchHomeVideoFeed();
-    expect(feed.staleMs).toBe(11 * 60_000);
-    expect(feed).not.toHaveProperty('servedAt'); // 만든 시각은 싣지 않는다 — 미리 그린 홈이 매번 달라져 ISR 쓰기가 생긴다
-    expect(feed.live?.id).toBe('L'); // 서버는 라이브를 지우지 않는다 — 판단은 화면 한 곳에서
+  it('응답에는 시각 값이 없다 — 영상이 같으면 언제 만들어도 같은 피드라 미리 그린 홈도 같다(ISR 쓰기 없음)', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-29T01:00:00Z'));
+    const a = await fetchHomeVideoFeed();
+    now.mockReturnValue(Date.parse('2026-11-29T05:00:00Z'));
+    const b = await fetchHomeVideoFeed();
     now.mockRestore();
+    expect(a).toEqual(b);
+    expect(Object.keys(a).sort()).toEqual(['live', 'notices', 'sermon']);
+    expect(a.live?.id).toBe('L');
   });
 
   it('모양이 어긋난 항목 하나는 빼고 나머지로 피드를 만든다 — 영상 하나 때문에 홈 영상 전체가 비지 않게', async () => {
@@ -215,10 +210,10 @@ describe('fetchHomeVideoFeed — stale-while-error', () => {
     const fn = await fresh();
     const { live, sermon, notices } = await fn();
     fail();
-    await expect(fn()).resolves.toMatchObject({ live, sermon, notices }); // staleMs 는 흐른 만큼 늘어난다
+    await expect(fn()).resolves.toEqual({ live, sermon, notices });
   });
 
-  it('마지막 성공분은 10분까지만 대신 쓴다 — 끝난 라이브가 몇 시간씩 «ON AIR» 로 남지 않게', async () => {
+  it('마지막 성공분은 10분까지만 대신 쓴다 — 그 뒤로는 실패를 그대로 알린다(장애를 오래 가리지 않게)', async () => {
     const now = vi.spyOn(Date, 'now');
     now.mockReturnValue(1_000_000);
     const fn = await fresh();
@@ -228,26 +223,6 @@ describe('fetchHomeVideoFeed — stale-while-error', () => {
     await expect(fn()).resolves.toBeTruthy(); // 9분 — 아직 대신 쓴다
     now.mockReturnValue(1_000_000 + 11 * 60_000);
     await expect(fn()).rejects.toThrow('503'); // 11분 — 실패를 그대로 알린다
-    now.mockRestore();
-  });
-
-  it('마지막 성공분을 대신 줄 때 staleMs 는 원래 응답 시각부터 센다 — 대신 줄수록 나이가 늘어 라이브 만료가 밀리지 않게', async () => {
-    const now = vi.spyOn(Date, 'now');
-    now.mockReturnValue(Date.parse('2026-11-09T01:00:00Z'));
-    const fn = await fresh();
-    const base = fetchMock.getMockImplementation()!;
-    fetchMock.mockImplementation(async (input: string, init: unknown) => {
-      const r = await base(input, init);
-      return new URL(input).pathname.endsWith('/videos') // 9분 된 캐시 응답
-        ? { ...r, headers: new Headers({ date: 'Mon, 09 Nov 2026 00:51:00 GMT' }) }
-        : r;
-    });
-    expect((await fn()).staleMs).toBe(9 * 60_000);
-    fail();
-    now.mockReturnValue(Date.parse('2026-11-09T01:03:00Z'));
-    const fallback = await fn();
-    expect(fallback.staleMs).toBe(12 * 60_000);
-    expect(fallback.sermon?.id).toBe('acts64');
     now.mockRestore();
   });
 

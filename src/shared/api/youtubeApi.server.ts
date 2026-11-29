@@ -68,17 +68,16 @@ const reasonOf = async (r: Response): Promise<string | undefined> => {
 const TIMEOUT_MS = 10_000;
 
 /**
- * 유튜브 응답과 그 응답을 유튜브가 만든 시각(Date 헤더)을 함께 준다. 호출부가 이 응답을 캐시에 두거나
- * 마지막 성공분으로 대신 줄 때, 이 시각으로 정보의 나이를 잰다(예: 끝난 라이브 걸러내기 — 홈 영상 피드의 staleMs).
+ * 유튜브 응답을 스키마로 검사해 준다.
  * 키는 주소가 아닌 헤더로 보낸다 — 주소에 넣으면 캐시 파일·로그에 그대로 남는다(Next 는 authorization·cookie
  * 헤더가 있을 때만 캐시를 건너뛰므로 이 헤더는 캐시에 영향이 없다).
  */
-export const youtubeGetDated = async <S extends z.ZodType>(
+export const youtubeGet = async <S extends z.ZodType>(
   path: string,
   params: Record<string, string>,
   revalidate: number,
   schema: S
-): Promise<{ data: z.output<S>; fetchedAt: number }> => {
+): Promise<z.output<S>> => {
   const u = new URL(API + path);
   Object.entries(params).forEach(([k, v]) => u.searchParams.set(k, v));
   let r: Response;
@@ -104,17 +103,8 @@ export const youtubeGetDated = async <S extends z.ZodType>(
   // 타입만 붙이지 않고 실제 모양을 검사한다 — 어긋나면 화면이 조용히 깨지는 대신 여기서 이유와 함께 실패한다.
   const parsed = schema.safeParse(body);
   if (!parsed.success) throw new YoutubeShapeError(path, describeIssues(parsed.error.issues));
-  const data = parsed.data;
-  const date = Date.parse(r.headers?.get('date') ?? '');
-  return { data, fetchedAt: Number.isNaN(date) ? Date.now() : date };
+  return parsed.data;
 };
-
-export const youtubeGet = async <S extends z.ZodType>(
-  path: string,
-  params: Record<string, string>,
-  revalidate: number,
-  schema: S
-): Promise<z.output<S>> => (await youtubeGetDated(path, params, revalidate, schema)).data;
 
 // 같은 경고는 서버 인스턴스당 한 번 — 같은 응답(같은 영상의 어긋난 모양)을 받을 때마다 다시 검사하므로 그대로 찍으면 로그가 불어난다.
 const warned = new Set<string>();

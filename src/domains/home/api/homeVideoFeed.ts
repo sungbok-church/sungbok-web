@@ -43,38 +43,13 @@ export type HomeVideoFeed = {
   error: string | null;
 };
 
-/** 서버(`/api/home-video`)가 돌려주는 본문 — 상태·에러는 클라이언트 훅이 붙인다 */
-export type HomeVideoFeedData = Pick<HomeVideoFeed, 'live' | 'sermon' | 'notices'> & {
-  /**
-   * 영상 정보(라이브 여부)를 유튜브가 만든 뒤 이 응답을 만들 때까지 지난 ms — 서버 시계로 잰다.
-   * 피드 캐시가 2분에 만료되므로 보통 2분 안이고, 서버가 대신 준 마지막 성공분이면 커진다. 라이브 만료는 이 값으로만 판단한다(isLiveStale).
-   */
-  staleMs: number;
-};
-
-/** 라이브 정보를 믿는 최대 나이 — 넘으면 끝났을지 모르니 «ON AIR» 를 내린다. 설교·광고는 지난 것이어도 보여 준다. */
-export const LIVE_MAX_AGE = 10 * 60_000;
-
-/** 서버가 잰 나이(staleMs) + 받은 뒤 화면에서 흐른 시간이 LIVE_MAX_AGE 를 넘었나. staleMs 는 서버 시계로만 잰다. elapsedMs 는 react-query 가 기록한 시각(기기 시계)으로 잰다. 미리 그린 피드는 받은 시각이 0이라 흐른 시간이 매우 커서, 다시 받지 못한 채 실패만 기록되면 라이브를 내린다(useHomeVideoFeed «알고 둔 한계»). */
-export const isLiveStale = (staleMs: number, elapsedMs: number): boolean =>
-  staleMs + elapsedMs > LIVE_MAX_AGE;
-
 /**
- * 미리 그린 홈에 넣는 피드(ADR 0024) — 시각 값을 빼서, 영상이 같으면 언제 다시 만들어도 같은 값이 되게 한다.
- * 홈은 60초마다 다시 만들어지는데, 내용이 같으면 Vercel 이 ISR 쓰기를 세지 않는다(시각이 들어 있으면 매번 «바뀐 홈» 이 된다).
- * 화면은 미리 그린 피드의 나이를 모르므로 라이브를 믿을지는 여기서 정하고(10분 넘었으면 뺀다), 화면은 붙자마자 한 번 다시 받는다.
+ * 서버(`/api/home-video`)가 돌려주는 본문 — 상태·에러는 클라이언트 훅이 붙인다. 시각 값은 싣지 않는다: 영상이 같으면
+ * 언제 다시 만들어도 같은 값이라, 60초마다 다시 만드는 미리 그린 홈이 «바뀐 홈» 이 되지 않는다(Vercel ISR 쓰기 없음, ADR 0024).
+ * 라이브는 유튜브가 마지막으로 알려 준 대로 보인다 — 정보는 서버 캐시에서 늘 2분 안이고(그보다 묵은 값은 주지 않는다),
+ * 유튜브가 막힌 동안에는 마지막으로 받은 그대로 둔다(방송 중인 라이브를 숨기지 않게, 2026-11-29 사용자 결정).
  */
-export const toShellFeed = ({
-  live,
-  sermon,
-  notices,
-  staleMs,
-}: HomeVideoFeedData): HomeVideoFeedData => ({
-  live: isLiveStale(staleMs, 0) ? null : live,
-  sermon,
-  notices,
-  staleMs: 0,
-});
+export type HomeVideoFeedData = Pick<HomeVideoFeed, 'live' | 'sermon' | 'notices'>;
 
 const SEP = ' | ';
 

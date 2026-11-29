@@ -72,7 +72,7 @@ export const LiveStage = () => {
       ytRef.current?.playVideo();
     }
   }, [seen]);
-  // 라이브가 내려가면(끝남·10분 넘게 확인 못 함) 소리 주인도 내려놓는다 — 라이브가 다시 떴을 때
+  // 라이브가 내려가면(끝남) 소리 주인도 내려놓는다 — 라이브가 다시 떴을 때
   // 사용자가 누르지 않았는데 onReady 에서 소리가 켜지지 않게. 영상만 바뀌는 라이브→라이브는 그대로 둔다.
   const releaseAudio = audio.release; // 고정 참조(useCallback) — 렌더마다 다시 돌지 않게
   useEffect(() => {

@@ -5,7 +5,6 @@ import {
   pickThumbnail,
   validItems,
   youtubeGet,
-  youtubeGetDated,
   YoutubeApiError,
   YoutubeNetworkError,
   YoutubeShapeError,
@@ -80,18 +79,6 @@ describe('youtubeGet', () => {
     fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({}) });
     await youtubeGet('videos', {}, 60, z.unknown());
     expect(fetchMock.mock.calls[0][1].headers).toEqual({ 'X-goog-api-key': '' });
-  });
-
-  it('youtubeGetDated 는 유튜브가 원래 응답한 시각(Date 헤더)을 함께 준다 — 캐시에서 꺼낸 옛 응답인지 알 수 있게', async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      status: 200,
-      headers: new Headers({ date: 'Mon, 09 Nov 2026 01:00:00 GMT' }),
-      json: async () => ({ items: [] }),
-    });
-    const r = await youtubeGetDated('videos', {}, 60, z.unknown());
-    expect(r.fetchedAt).toBe(Date.parse('Mon, 09 Nov 2026 01:00:00 GMT'));
-    expect(r.data).toEqual({ items: [] });
   });
 
   it('유튜브에 닿지 못하면(망 오류) YoutubeNetworkError — 우리 코드 버그(TypeError)와 구분한다', async () => {

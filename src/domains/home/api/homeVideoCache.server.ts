@@ -3,7 +3,7 @@
 // 60초마다 다시 확인하고 만료는 사실상 없다(1년) — 유튜브가 막혀도 마지막 피드로 그린 홈을 계속 보여 준다.
 // 만료를 직접 적는 까닭: 적지 않으면 안의 피드 캐시(fetchHomeVideoFeed — 2분 만료)를 물려받는데, 5분보다 짧은 만료는
 // 미리 그리기에서 빠지거나 빌드 오류가 된다(Next «use cache» 동작). 미리 그린 홈이 묵어도 화면은 붙자마자 새로 받는다.
-// 시각 값은 빼고 담는다(toShellFeed) — 영상이 같으면 다시 만든 홈도 같아 Vercel 의 ISR 쓰기가 생기지 않는다.
+// 피드에는 시각 값이 없다 — 영상이 같으면 다시 만든 홈도 같아 Vercel 의 ISR 쓰기가 생기지 않는다.
 // 페이지를 연 뒤에는 useHomeVideoFeed 가 지금처럼 60초마다 `/api/home-video` 를 다시 확인한다.
 
 import 'server-only'; // 화면(클라이언트) 코드가 가져다 쓰면 빌드가 실패한다 — 키·쿼터는 서버에만
@@ -12,7 +12,7 @@ import { cacheLife, cacheTag } from 'next/cache';
 
 import { failureCacheLife, settle, type Settled, unwrap } from '@/shared/api/settled.server';
 
-import { toShellFeed, type HomeVideoFeedData } from './homeVideoFeed';
+import type { HomeVideoFeedData } from './homeVideoFeed';
 import { fetchHomeVideoFeed } from './homeVideoFeed.server';
 
 const SHELL_EXPIRE = 365 * 24 * 60 * 60;
@@ -21,7 +21,7 @@ const SHELL_EXPIRE = 365 * 24 * 60 * 60;
 const cachedFeed = async (): Promise<Settled<HomeVideoFeedData>> => {
   'use cache';
   cacheTag('home-video');
-  const settled = await settle(async () => toShellFeed(await fetchHomeVideoFeed()));
+  const settled = await settle(fetchHomeVideoFeed);
   // stale 30초 미만이면 미리 그리기에서 빠진다(cacheLife 문서 «Prerendering behavior») — 그러면 요청마다 그리게 된다
   cacheLife({
     ...(settled.ok ? { stale: 30, revalidate: 60 } : failureCacheLife(settled)),

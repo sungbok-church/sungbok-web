@@ -19,7 +19,6 @@ const DATA: HomeVideoFeedData = {
     liveStart: null,
   },
   notices: [],
-  staleMs: 0,
 };
 
 const fetchMock = vi.fn();
@@ -82,71 +81,46 @@ describe('useHomeVideoQuery — 브라우저에서 60초마다 다시 확인', (
     return Wrapper;
   };
 
-  it('마지막 성공 뒤 10분 넘게 실패가 이어지면 라이브만 내린다 — 끝난 라이브가 계속 «ON AIR» 로 남지 않게', async () => {
+  it('실패가 오래 이어져도 라이브는 마지막으로 받은 그대로 둔다 — 방송 중인 라이브를 숨기지 않게(끝났으면 다음 성공 확인에서 내려간다)', async () => {
     const client = new QueryClient();
     client.setQueryData(
       HOME_VIDEO_QUERY_KEY,
       { ...DATA, live: LIVE },
-      { updatedAt: Date.now() - 11 * 60_000 }
-    );
-    fetchMock.mockResolvedValue({ ok: false, status: 429, json: async () => ({}) } as Response);
-    const { result } = renderHook(() => useHomeVideoQuery(), { wrapper: withClient(client) });
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    await waitFor(() => expect(result.current.live).toBeNull());
-    expect(result.current.sermon).toEqual(DATA.sermon); // 설교·광고는 그대로
-  });
-
-  it('실패해도 10분이 안 됐으면 라이브를 그대로 둔다', async () => {
-    const client = new QueryClient();
-    client.setQueryData(
-      HOME_VIDEO_QUERY_KEY,
-      { ...DATA, live: LIVE },
-      { updatedAt: Date.now() - 2 * 60_000 }
+      { updatedAt: Date.now() - 3 * 60 * 60_000 }
     );
     fetchMock.mockResolvedValue({ ok: false, status: 429, json: async () => ({}) } as Response);
     const { result } = renderHook(() => useHomeVideoQuery(), { wrapper: withClient(client) });
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     await new Promise(r => setTimeout(r, 50));
     expect(result.current.live?.id).toBe('live1');
+    expect(result.current.sermon).toEqual(DATA.sermon);
+    expect(result.current.status).toBe('ready'); // 받은 값이 있으면 실패해도 «준비됨» — 빈 화면이 되지 않게
+    expect(result.current.error).toBeNull();
   });
 
-  it('서버가 대신 준 응답의 나이(staleMs)도 더한다 — 서버 9분 + 화면 2분이면 내린다(10분+10분으로 늘지 않게)', async () => {
-    const client = new QueryClient();
-    client.setQueryData(
-      HOME_VIDEO_QUERY_KEY,
-      { ...DATA, live: LIVE, staleMs: 9 * 60_000 },
-      { updatedAt: Date.now() - 2 * 60_000 }
-    );
-    fetchMock.mockResolvedValue({ ok: false, status: 429, json: async () => ({}) } as Response);
-    const { result } = renderHook(() => useHomeVideoQuery(), { wrapper: withClient(client) });
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    await waitFor(() => expect(result.current.live).toBeNull());
-  });
-
-  it('서버가 그린 피드의 영상 정보가 이미 10분 넘었으면 첫 화면부터 라이브를 숨기고 곧바로 다시 받는다', async () => {
-    const initial = { ...DATA, live: LIVE, staleMs: 11 * 60_000 };
+  it('서버가 그린 피드의 라이브는 첫 화면부터 보이고, 붙자마자 다시 받아 바로잡는다(60초 기다리지 않음)', async () => {
     fetchMock.mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => ({ ok: true, data: { ...DATA, live: LIVE, staleMs: 0 } }),
+      json: async () => ({ ok: true, data: DATA }), // 그사이 라이브가 끝났다
     } as Response);
-    const { result } = renderHook(() => useHomeVideoQuery(initial), {
+    const { result } = renderHook(() => useHomeVideoQuery({ ...DATA, live: LIVE }), {
       wrapper: withClient(new QueryClient()),
     });
-    expect(result.current.live).toBeNull(); // 서버 HTML 과 같은 판단 — 하이드레이션 어긋남 없음
-    await waitFor(() => expect(result.current.live?.id).toBe('live1')); // 60초 기다리지 않고 바로 확인
+    expect(result.current.live?.id).toBe('live1'); // 서버 HTML 과 같은 판단 — 하이드레이션 어긋남 없음
+    await waitFor(() => expect(result.current.live).toBeNull());
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('화면에 내보내는 값에는 staleMs 를 싣지 않는다', async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ ok: true, data: DATA }),
-    } as Response);
-    const { result } = renderHook(() => useHomeVideoQuery(), { wrapper: makeWrapper() });
-    await waitFor(() => expect(result.current.status).toBe('ready'));
-    expect(result.current).not.toHaveProperty('staleMs');
+  it('서버가 그린 피드로 시작해 첫 확인이 실패해도 라이브를 내리지 않는다', async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 429, json: async () => ({}) } as Response);
+    const { result } = renderHook(() => useHomeVideoQuery({ ...DATA, live: LIVE }), {
+      wrapper: withClient(new QueryClient()),
+    });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    await new Promise(r => setTimeout(r, 50));
+    expect(result.current.live?.id).toBe('live1');
+    expect(result.current.status).toBe('ready');
   });
 
   it('500 → error', async () => {
