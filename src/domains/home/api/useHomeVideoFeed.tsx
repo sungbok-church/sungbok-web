@@ -28,6 +28,8 @@ const toFeed = (q: FeedState): HomeVideoFeed =>
         status: 'ready',
         live: q.data.live,
         sermon: q.data.sermon,
+        // 예전 응답(배포가 바뀌는 사이 CDN 에 남은 것)에는 없을 수 있다
+        sermonLink: q.data.sermonLink ?? null,
         notices: q.data.notices,
         error: null,
       }
@@ -35,6 +37,7 @@ const toFeed = (q: FeedState): HomeVideoFeed =>
         status: q.isError ? 'error' : 'loading',
         live: null,
         sermon: null,
+        sermonLink: null,
         notices: [],
         error: q.error ? String(q.error) : null,
       };

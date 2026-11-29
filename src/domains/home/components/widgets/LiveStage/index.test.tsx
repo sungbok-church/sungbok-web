@@ -1,30 +1,33 @@
 import { cleanup, render, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
+import type { SermonLinkData } from '@/domains/home/api/homeVideoFeed';
 
 const { state, createPlayer, destroy, release } = vi.hoisted(() => ({
-  state: { near: false },
+  state: { near: false, feed: null as null | Record<string, unknown> },
   createPlayer: vi.fn(),
   destroy: vi.fn(),
   release: vi.fn(),
 }));
 vi.mock('@/domains/home/api/useHomeVideoFeed', () => ({
-  useHomeVideoFeed: () => ({
-    status: 'ready',
-    error: null,
-    notices: [],
-    sermon: null,
-    live: {
-      id: 'live-video',
-      title: '라이브',
-      thumbnail: '/live.webp',
-      description: '',
-      publishedAt: '2026-11-13T10:00:00Z',
-      durationSec: null,
-      broadcast: 'live',
-      liveStart: '2026-11-13T10:00:00Z',
+  useHomeVideoFeed: () =>
+    state.feed ?? {
+      status: 'ready',
+      error: null,
+      notices: [],
+      sermon: null,
+      live: {
+        id: 'live-video',
+        title: '라이브',
+        thumbnail: '/live.webp',
+        description: '',
+        publishedAt: '2026-11-13T10:00:00Z',
+        durationSec: null,
+        broadcast: 'live',
+        liveStart: '2026-11-13T10:00:00Z',
+      },
+      sermonLink: null,
     },
-  }),
 }));
 vi.mock('@/shared/lib/hooks/useNearViewport', () => ({ useNearViewport: () => state.near }));
 vi.mock('@/shared/lib/youtubePlayer', () => ({ createPlayer }));
@@ -43,6 +46,7 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   state.near = false;
+  state.feed = null;
 });
 
 it('라이브 정보는 처음부터 표시하되 화면에서 먼 동안은 iframe을 만들지 않는다', () => {
@@ -92,4 +96,59 @@ it('넓은 화면용으로 헤더 안 자리(#header-live-slot)에 작은 «LIVE
   unmount();
   bar.remove();
   header.remove();
+});
+
+const SERMON = {
+  id: 'acts64',
+  title: '사도행전 강해 64 | 예상을 깨는 성령님의 뜻 | 사도행전 13:1-3 | 이요셉 목사',
+  thumbnail: 'https://i.ytimg.com/vi/acts64/maxresdefault.jpg',
+  description: '',
+  publishedAt: '2026-11-29T02:00:00Z',
+  durationSec: 2452,
+  broadcast: 'none',
+  liveStart: null,
+};
+const sermonFeed = (sermonLink: SermonLinkData | null) => ({
+  status: 'ready',
+  error: null,
+  notices: [],
+  live: null,
+  sermon: SERMON,
+  sermonLink,
+});
+
+it('최신 설교 썸네일을 누르면 사이트의 그 설교 페이지로 간다(같은 창)', () => {
+  state.feed = sermonFeed({ href: '/worship/sunday/acts64', external: false });
+  const { getByRole } = render(<LiveStage />);
+  const link = getByRole('link', { name: '예상을 깨는 성령님의 뜻 설교 보기' });
+  expect(link.getAttribute('href')).toBe('/worship/sunday/acts64');
+  expect(link.getAttribute('target')).toBeNull();
+});
+
+it('예배 페이지 목록에 아직 없는 설교면 썸네일이 유튜브(새 창)로 간다 — 카드 링크와 같은 곳이라 탭 · 낭독에서는 빠진다', () => {
+  state.feed = sermonFeed({ href: 'https://www.youtube.com/watch?v=acts64', external: true });
+  const { container, getAllByRole } = render(<LiveStage />);
+  const stage = container.querySelector('a[aria-hidden="true"]');
+  expect(stage?.getAttribute('href')).toBe('https://www.youtube.com/watch?v=acts64');
+  expect(stage?.getAttribute('target')).toBe('_blank');
+  expect(stage?.getAttribute('rel')).toContain('noopener');
+  expect(stage?.getAttribute('tabindex')).toBe('-1');
+  expect(getAllByRole('link')).not.toContain(stage);
+});
+
+it('주소를 모르면(예전 응답) 썸네일은 링크가 아니다', () => {
+  state.feed = sermonFeed(null);
+  const { container, queryByRole } = render(<LiveStage />);
+  expect(queryByRole('link', { name: /설교 보기/ })).toBeNull();
+  expect(container.querySelector('a[aria-hidden="true"]')).toBeNull();
+});
+
+it('라이브 중에는 설교 주소가 있어도 무대를 덮지 않는다(영상 · 소리 단추를 가로채지 않게)', () => {
+  state.feed = {
+    ...sermonFeed({ href: '/worship/sunday/acts64', external: false }),
+    live: { ...SERMON, id: 'live-video', broadcast: 'live', liveStart: '2026-11-29T02:00:00Z' },
+  };
+  const { container, queryByRole } = render(<LiveStage />);
+  expect(queryByRole('link', { name: /설교 보기/ })).toBeNull();
+  expect(container.querySelector('a[href="/worship/sunday/acts64"]')).toBeNull();
 });

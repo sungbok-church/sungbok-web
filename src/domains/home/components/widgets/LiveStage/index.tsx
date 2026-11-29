@@ -12,6 +12,7 @@ import { ArrowUpRight, Volume2, VolumeX } from 'lucide-react';
 import { YoutubeIcon } from '@/shared/components/brand/YoutubeIcon';
 import { Photo } from '@/shared/components/features/Photo';
 import { YoutubeThumb } from '@/shared/components/features/YoutubeThumb';
+import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -21,6 +22,7 @@ import {
   liveServiceName,
   parseSermonTitle,
   watchHref,
+  type SermonLinkData,
 } from '@/domains/home/api/homeVideoFeed';
 import { useHomeVideoFeed } from '@/domains/home/api/useHomeVideoFeed';
 import { Section } from '@/domains/home/components/features/Section';
@@ -105,6 +107,28 @@ const LiveAlert = ({ service }: { service: string }) => {
           headerSlot
         )}
     </>
+  );
+};
+
+/**
+ * 무대 전체를 덮는 링크(최신 설교 썸네일) — 사이트 안이면 같은 창(next/link), 유튜브면 새 창.
+ * 유튜브면 아래 카드의 «유튜브에서 보기» 와 같은 곳이라 누르는 자리로만 둔다(키보드 · 화면 낭독기는 카드 하나로)
+ */
+const SermonStageLink = ({ link, label }: { link: SermonLinkData; label: string }) => {
+  const className =
+    // 포커스 표시는 흰 선 + 어두운 선을 겹친다 — 바탕이 사진이라 밝은 썸네일 위에서도 보이게. 모서리는 무대와 같게
+    'absolute inset-0 rounded-2xl lg:rounded-3xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white focus-visible:ring-4 focus-visible:ring-black/60 focus-visible:ring-inset';
+  return link.external ? (
+    <a
+      href={link.href}
+      target="_blank"
+      rel="noopener noreferrer"
+      tabIndex={-1}
+      aria-hidden
+      className={className}
+    />
+  ) : (
+    <Link href={link.href} aria-label={label} className={className} />
   );
 };
 
@@ -235,9 +259,14 @@ export const LiveStage = () => {
                 />
               )}
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-black/45 via-transparent to-transparent" />
+              {/* 최신 설교 썸네일을 누르면 그 설교를 볼 곳으로 — 예배 페이지 목록에 있으면 사이트의 설교 페이지(같은 창), 아직 없으면
+                  유튜브(새 창). 아래 카드의 «유튜브에서 보기» 는 그대로 유튜브(2026-11-29 사용자 결정) */}
+              {!isLive && video && feed.sermonLink && (
+                <SermonStageLink link={feed.sermonLink} label={`${title} 설교 보기`} />
+              )}
               {video && (
                 // «LIVE» 만 — 예배 이름은 알림 띠 · 카드에 있다. 바탕은 어둡게(/60 — 흰 영상 위에서도 흰 글씨 대비 4.5:1 이상)
-                <div className="text-caption absolute top-2.5 left-2.5 flex items-center gap-2 rounded-full bg-black/60 px-2.5 py-1 font-medium text-white backdrop-blur lg:top-6 lg:left-6 lg:px-3.5 lg:py-1.5">
+                <div className="text-caption pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-2 rounded-full bg-black/60 px-2.5 py-1 font-medium text-white backdrop-blur lg:top-6 lg:left-6 lg:px-3.5 lg:py-1.5">
                   {isLive && <span className="bg-b1-sunday h-2 w-2 rounded-full" aria-hidden />}
                   {isLive ? <span lang="en">{LABELS.onAir}</span> : LABELS.latestSermon}
                 </div>

@@ -16,6 +16,9 @@ const SERMON: HomeVideo = {
   liveStart: null,
 };
 
+// 최신 설교를 볼 곳 — 로컬에서는 예배 페이지 목록이 없을 수 있어 유튜브로 둔다(운영은 sermonLinkFor 가 정한다)
+const SERMON_LINK = { href: 'https://www.youtube.com/watch?v=ItPqFCyRppI', external: true };
+
 const notice = (
   id: string,
   title: string,
@@ -71,6 +74,6 @@ const LIVE: HomeVideo = {
 };
 
 export const HOME_VIDEO_MOCKS = {
-  live: { live: LIVE, sermon: SERMON, notices: NOTICES },
-  sermon: { live: null, sermon: SERMON, notices: NOTICES },
+  live: { live: LIVE, sermon: SERMON, sermonLink: SERMON_LINK, notices: NOTICES },
+  sermon: { live: null, sermon: SERMON, sermonLink: SERMON_LINK, notices: NOTICES },
 } satisfies Record<'live' | 'sermon', HomeVideoFeedData>;

@@ -18,6 +18,7 @@ const DATA: HomeVideoFeedData = {
     broadcast: 'none',
     liveStart: null,
   },
+  sermonLink: { href: '/worship/sunday/acts64', external: false },
   notices: [],
 };
 

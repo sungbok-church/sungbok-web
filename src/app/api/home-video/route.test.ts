@@ -20,6 +20,7 @@ describe('GET /api/home-video', () => {
     vi.mocked(fetchHomeVideoFeed).mockResolvedValue({
       live: null,
       sermon: null,
+      sermonLink: null,
       notices: [],
     });
     const r = await GET();
@@ -39,6 +40,7 @@ describe('GET /api/home-video', () => {
     vi.mocked(fetchHomeVideoFeed).mockResolvedValue({
       live: null,
       sermon: null,
+      sermonLink: null,
       notices: [],
     });
     const r = await GET();
@@ -56,6 +58,7 @@ describe('GET /api/home-video', () => {
     vi.mocked(fetchHomeVideoFeed).mockResolvedValue({
       live: null,
       sermon: null,
+      sermonLink: null,
       notices: [],
     });
     await GET();
@@ -88,7 +91,12 @@ describe('GET /api/home-video — 로컬에서 라이브 화면 보기(HOME_VIDE
   it('모르는 값이면 진짜 피드를 준다', async () => {
     vi.stubEnv('NODE_ENV', 'development');
     vi.stubEnv('HOME_VIDEO_MOCK', 'foo');
-    vi.mocked(fetchHomeVideoFeed).mockResolvedValue({ live: null, sermon: null, notices: [] });
+    vi.mocked(fetchHomeVideoFeed).mockResolvedValue({
+      live: null,
+      sermon: null,
+      sermonLink: null,
+      notices: [],
+    });
     await GET();
     expect(fetchHomeVideoFeed).toHaveBeenCalledOnce();
   });
@@ -96,7 +104,12 @@ describe('GET /api/home-video — 로컬에서 라이브 화면 보기(HOME_VIDE
   it('운영(production)에서는 값이 있어도 무시하고 진짜 피드를 준다', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('HOME_VIDEO_MOCK', 'live');
-    vi.mocked(fetchHomeVideoFeed).mockResolvedValue({ live: null, sermon: null, notices: [] });
+    vi.mocked(fetchHomeVideoFeed).mockResolvedValue({
+      live: null,
+      sermon: null,
+      sermonLink: null,
+      notices: [],
+    });
     const body = await (await GET()).json();
     expect(body.data.live).toBeNull();
     expect(fetchHomeVideoFeed).toHaveBeenCalledOnce();

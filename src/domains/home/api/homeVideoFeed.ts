@@ -32,12 +32,19 @@ export type ParsedSermon = {
 
 export type FeedStatus = 'loading' | 'ready' | 'error';
 
+export type SermonLinkData = { href: string; external: boolean };
+
 export type HomeVideoFeed = {
   status: FeedStatus;
   /** 지금 진행 중인 라이브(설교자 무관). 없으면 null */
   live: HomeVideo | null;
   /** 이요셉 담임목사 최신 설교(VOD). 없으면 null */
   sermon: HomeVideo | null;
+  /**
+   * 최신 설교를 볼 곳 — 예배 페이지 목록에 있으면 사이트의 그 설교 페이지(같은 창), 아직 없으면 유튜브(새 창).
+   * 홈의 최신 설교 썸네일이 이리로 간다. 모르면(설교가 없음 · 예전 응답) null — 썸네일은 링크가 아니다.
+   */
+  sermonLink: SermonLinkData | null;
   /** 광고 재생목록 — 목록 순서 그대로 */
   notices: HomeVideo[];
   error: string | null;
@@ -50,7 +57,7 @@ export type HomeVideoFeed = {
  * 주지 않는다). 유튜브가 실패하면 서버는 마지막 성공분을 10분까지 대신 주고(내용은 약 12분까지 묵는다), 화면은 막힌 동안
  * 마지막으로 받은 그대로 둔다(방송 중인 라이브를 숨기지 않게, 2026-11-29 사용자 결정).
  */
-export type HomeVideoFeedData = Pick<HomeVideoFeed, 'live' | 'sermon' | 'notices'>;
+export type HomeVideoFeedData = Pick<HomeVideoFeed, 'live' | 'sermon' | 'sermonLink' | 'notices'>;
 
 const SEP = ' | ';
 

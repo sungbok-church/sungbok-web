@@ -3,6 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NOTICE_PLAYLIST_ID, UPLOADS_PLAYLIST_ID } from '@/domains/home/data/homeVideo';
 
+vi.mock('@/domains/worship-video/api/sermonLink.server', () => ({
+  sermonLinkFor: vi.fn(async (id: string) => ({
+    videoId: id,
+    href: `/worship/sunday/${id}`,
+    external: false,
+  })),
+}));
+
 import { fetchHomeVideoFeed } from './homeVideoFeed.server';
 
 const playlistItem = (videoId: string) => ({ contentDetails: { videoId } });
@@ -121,7 +129,7 @@ describe('fetchHomeVideoFeed', () => {
     const b = await fetchHomeVideoFeed();
     now.mockRestore();
     expect(a).toEqual(b);
-    expect(Object.keys(a).sort()).toEqual(['live', 'notices', 'sermon']);
+    expect(Object.keys(a).sort()).toEqual(['live', 'notices', 'sermon', 'sermonLink']);
     expect(a.live?.id).toBe('L');
   });
 
@@ -185,6 +193,25 @@ describe('fetchHomeVideoFeed', () => {
     expect(feed.notices.map(v => v.id)).toEqual(['n2', 'n1', 'acts63']);
   });
 
+  it('최신 설교의 이동 주소를 함께 싣는다 — 예배 페이지 목록에 있으면 그 설교 페이지(sermonLinkFor)', async () => {
+    const feed = await fetchHomeVideoFeed();
+    expect(feed.sermonLink).toEqual({ href: '/worship/sunday/acts64', external: false });
+  });
+
+  it('최신 설교가 없으면 이동 주소도 없다(찾지 않는다)', async () => {
+    const { sermonLinkFor } = await import('@/domains/worship-video/api/sermonLink.server');
+    vi.mocked(sermonLinkFor).mockClear();
+    fetchMock.mockImplementation(async (input: string) => {
+      const u = new URL(input);
+      if (u.pathname.endsWith('/playlistItems')) return ok({ items: [playlistItem('n1')] });
+      return ok({ items: [videoItem('n1')] });
+    });
+    const feed = await fetchHomeVideoFeed();
+    expect(feed.sermon).toBeNull();
+    expect(feed.sermonLink).toBeNull();
+    expect(sermonLinkFor).not.toHaveBeenCalled();
+  });
+
   it('videos 응답에 없는 id 는 빠지고, 라이브는 durationSec null, 썸네일은 maxres 우선', async () => {
     const feed = await fetchHomeVideoFeed();
     expect(feed.notices.some(v => v.id === 'gone')).toBe(false);
@@ -208,9 +235,9 @@ describe('fetchHomeVideoFeed — stale-while-error', () => {
 
   it('성공 뒤 실패 → 이전 성공 데이터를 돌려준다', async () => {
     const fn = await fresh();
-    const { live, sermon, notices } = await fn();
+    const { live, sermon, sermonLink, notices } = await fn();
     fail();
-    await expect(fn()).resolves.toEqual({ live, sermon, notices });
+    await expect(fn()).resolves.toEqual({ live, sermon, sermonLink, notices });
   });
 
   it('마지막 성공분은 10분까지만 대신 쓴다 — 그 뒤로는 실패를 그대로 알린다(장애를 오래 가리지 않게)', async () => {

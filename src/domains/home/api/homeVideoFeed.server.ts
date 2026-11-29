@@ -21,6 +21,7 @@ import {
 } from './homeVideoFeed';
 
 import { failureCacheLife, settle, unwrap } from '@/shared/api/settled.server';
+import { sermonLinkFor } from '@/domains/worship-video/api/sermonLink.server';
 import {
   pickThumbnail,
   youtubeGet,
@@ -115,9 +116,13 @@ const fetchFeed = async (): Promise<HomeVideoFeedData> => {
   const lean = (v: HomeVideo) => ({ ...v, description: '' });
   const live = pickLive(uploads);
   const sermon = pickLatestSermon(uploads, SERMON_PREACHER);
+  // 최신 설교를 볼 곳 — 예배 페이지 목록(받아 둔 DB 사본, 서버 캐시)에 있으면 그 설교 페이지, 없으면 유튜브. 이 피드 캐시
+  // 안에서 정하므로 1분에 한 번까지만 찾는다. 목록을 못 받으면 sermonLinkFor 가 첫 예배 페이지 주소를 준다(그 페이지가 직접 확인).
+  const link = sermon ? await sermonLinkFor(sermon.id) : null;
   return {
     live: live && lean(live),
     sermon: sermon && lean(sermon),
+    sermonLink: link && { href: link.href, external: link.external },
     notices: notices.map(lean),
   };
 };

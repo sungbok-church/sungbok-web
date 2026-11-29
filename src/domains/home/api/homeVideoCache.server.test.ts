@@ -7,7 +7,7 @@ import type { HomeVideoFeedData } from './homeVideoFeed';
 import { fetchHomeVideoFeed } from './homeVideoFeed.server';
 import { loadHomeVideoFeed } from './homeVideoCache.server';
 
-const DATA: HomeVideoFeedData = { live: null, sermon: null, notices: [] };
+const DATA: HomeVideoFeedData = { live: null, sermon: null, sermonLink: null, notices: [] };
 
 describe('loadHomeVideoFeed — 홈을 미리 그릴 때 쓰는 영상 피드(서버 캐시, ADR 0024)', () => {
   it('서버에서 받은 피드를 준다', async () => {
@@ -19,7 +19,11 @@ describe('loadHomeVideoFeed — 홈을 미리 그릴 때 쓰는 영상 피드(�
     vi.mocked(fetchHomeVideoFeed).mockResolvedValue(DATA);
     vi.mocked(cacheLife).mockClear();
     await loadHomeVideoFeed();
-    expect(vi.mocked(cacheLife)).toHaveBeenCalledWith({ stale: 30, revalidate: 60, expire: 31_536_000 });
+    expect(vi.mocked(cacheLife)).toHaveBeenCalledWith({
+      stale: 30,
+      revalidate: 60,
+      expire: 31_536_000,
+    });
     expect(vi.mocked(cacheTag)).toHaveBeenCalledWith('home-video');
   });
 
@@ -34,6 +38,10 @@ describe('loadHomeVideoFeed — 홈을 미리 그릴 때 쓰는 영상 피드(�
     vi.mocked(fetchHomeVideoFeed).mockRejectedValue(new Error('videos 403'));
     vi.mocked(cacheLife).mockClear();
     await loadHomeVideoFeed().catch(() => {});
-    expect(vi.mocked(cacheLife)).toHaveBeenCalledWith({ stale: 30, revalidate: 60, expire: 31_536_000 });
+    expect(vi.mocked(cacheLife)).toHaveBeenCalledWith({
+      stale: 30,
+      revalidate: 60,
+      expire: 31_536_000,
+    });
   });
 });
