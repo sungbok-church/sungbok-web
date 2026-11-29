@@ -527,21 +527,24 @@ export const TurntableStage = ({
                 aria-hidden
               />
             )}
-            {/* 멈춘 화면·재생 시작 직후 컨트롤 노출 구간을 가리는 포스터 — 재생을 건 뒤 페이드아웃 */}
+            {/* 멈춘 화면·재생 시작 직후 컨트롤 노출 구간을 가리는 포스터 — 재생을 건 뒤 페이드아웃. 동작 줄이기면 쓰지 않으므로(유튜브
+                기본 화면이 썸네일을 보인다) 그리지도 받지도 않는다 */}
             {/* next/image 지연 로딩 — 첫 로딩에서 빠지고, 브라우저가 화면 근처에서 폭에 맞는 크기로 먼저 받아 임베드보다 앞선다 */}
-            <div
-              aria-hidden
-              className="pointer-events-none absolute inset-0 transition-opacity duration-700"
-              style={{ opacity: (playing && posterFaded) || manual ? 0 : 1 }}
-            >
-              <YoutubeThumb
-                src={youthPoster(videoId)}
-                alt=""
-                fill
-                sizes="80vmin"
-                className="object-cover"
-              />
-            </div>
+            {!reduced && (
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-0 transition-opacity duration-700 motion-reduce:transition-none"
+                style={{ opacity: playing && posterFaded ? 0 : 1 }}
+              >
+                <YoutubeThumb
+                  src={youthPoster(videoId)}
+                  alt=""
+                  fill
+                  sizes="80vmin"
+                  className="object-cover"
+                />
+              </div>
+            )}
           </div>
           {/* 동작 줄이기(유튜브 기본 화면)면 유튜브가 제목 · 조작 막대를 그리므로 겹쳐 가리지 않게 뺀다.
               자리는 보이는 모양(잘라낸 안쪽)의 왼쪽 아래 */}

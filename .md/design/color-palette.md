@@ -41,7 +41,7 @@ CSS 변수 정의 위치: [src/app/globals.css](../../src/app/globals.css) 의 `
 | `--color-b1-accent2` | `#5B7FE0` | 보조 악센트. 미디엄 인디고로 메인↔중성 사이 톤 다리(bridge) 역할 | ~3.7:1 (AA Large) |
 | `--color-b1-accent-soft` | `#E8F0FE` | 소프트 틴트 배경. 카드 강조·선택 상태·정보 영역 배경 | — |
 | `--color-b1-glow` | `#D2EBFF` | 서브페이지 머리 글로우 고리(HeaderGlow)의 최고점. 배경 장식 전용, 텍스트·UI 색으로 쓰지 않음 | — |
-| `--color-b1-sunday` | `#DC2626` | 주일(주일예배) 강조 포인트. '주일' 워드마크·도트에만 사용 | ~4.5:1 (AA) |
+| `--color-b1-sunday` | `#DC2626` | 주일(주일예배) 강조 포인트. '주일' 워드마크·도트, 그리고 홈 라이브 «LIVE» 표시 점(어느 예배의 라이브든 — 2026-11-29 사용자 결정)에만 사용 | ~4.5:1 (AA) |
 
 ### 플레이스홀더 (Placeholder)
 

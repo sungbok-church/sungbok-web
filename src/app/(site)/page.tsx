@@ -67,7 +67,9 @@ export default async function Home() {
             숨겨져 있으면 화면 근처 감지가 안 걸려 턴테이블 유튜브 임베드·회전 루프도 시작하지 않는다. */}
         <div className="hidden md:block">
           {/* 청년 예배 영상 — LP 턴테이블 */}
+          {/* 같은 화면이 새 데이터(다른 영상)를 받으면(refresh 등) 새로 그린다 — 플레이어 준비 상태가 앞 영상 것으로 남지 않게 */}
           <TurntableStage
+            key={hero.youthVideoId}
             videoId={hero.youthVideoId}
             endW={80}
             endH={45}
