@@ -1,10 +1,11 @@
 'use client';
 // 라이브 스테이지 — 유튜브 채널 실데이터(/api/home-video)로 채운다(2026-11-29 사용자 선택 — 시안 A).
 //   · 라이브 중: 모든 크기에서 영상을 16:9 그대로(잘리지 않게 — 예배 화면 아래 자막이 잘리거나 가려지지 않게) 두고 제목 카드는
-//     영상 밑에 겹치지 않게 둔다. 헤더 밑에 알림 띠(LiveBar)를 붙인다 — 라이브 자리가 첫 화면에서 한참 아래라 하는지 모르기 쉬워서.
+//     영상 밑에 겹치지 않게 둔다. 라이브 중임을 알린다(LiveAlert — 폰 · 태블릿은 헤더 밑 띠, PC 는 헤더 안 작은 단추) — 라이브
+//     자리가 첫 화면에서 한참 아래라 하는지 모르기 쉬워서.
 //   · 라이브 없음(담임목사 최신 설교 썸네일 정지 + 카드 버튼 → 유튜브 새 탭 재생): 넓은 화면(1024px 이상)은 21:9 띠 + 겹친
 //     레이어드 카드, 그보다 좁으면 16:9 + 밑에 카드.
-//   · «라이브 중» 표시는 왼쪽 위, 소리 단추는 오른쪽 위(아래 자막을 가리지 않게). 1024px 미만(폰 · 태블릿 — 헤더가 메뉴 단추로
+//   · «LIVE» 표시는 왼쪽 위, 소리 단추는 오른쪽 위(아래 자막을 가리지 않게). 1024px 미만(폰 · 태블릿 — 헤더가 메뉴 단추로
 //     바뀌는 폭)은 둘 다 작게, 소리는 아이콘 단추 하나로.
 // 라이브: 무음 자동재생 + 소리 켜기(홈 단일 소리 규칙).
 import { ArrowUpRight, Volume2, VolumeX } from 'lucide-react';
@@ -35,17 +36,21 @@ import { cn } from '@/shared/lib/utils';
 const LIVE_ANCHOR = 'home-live';
 
 /**
- * 라이브 중일 때 헤더(높이 64px, 고정) 바로 밑에 붙는 알림 띠 — 내려도 따라오고, 누르면 라이브 자리로 간다. 글은 헤더와 같은 폭에 맞춘다.
- * 사이트 틀이 헤더 바로 뒤에 둔 자리(#live-bar-slot)에 그린다(portal) — 무대를 감싼 Reveal 의 transform · 홈 본문의 z-0 이
- * fixed 위치와 겹침 순서를 가두지 않게, 키보드 · 화면 낭독 순서는 헤더 다음이 되게(자리가 없으면 body 끝).
- * 휴대폰 메뉴(z-60 · 70)보다는 아래다. 서버 HTML 에는 없고 브라우저에 붙은 뒤 그린다(하이드레이션 어긋남 없음).
- * 붙어 있는 동안 <html data-live-bar> 를 걸어 앵커 이동 보정(scroll-padding-top)을 띠 높이만큼 늘린다(globals.css) —
- * 라이브 중 «이번 주 예배 시간» 등으로 옮겨 가도 제목이 띠 밑에 묻히지 않게.
+ * 라이브 중임을 알리는 링크 둘 — 누르면 라이브 자리로 간다. 서버 HTML 에는 없고 브라우저에 붙은 뒤 그린다(하이드레이션 어긋남 없음).
+ *   · 1024px 미만(폰 · 태블릿): 헤더(높이 64px, 고정) 바로 밑에 붙는 알림 띠 — 내려도 따라온다. 사이트 틀이 헤더 바로 뒤에 둔 자리
+ *     (#live-bar-slot)에 그린다(portal) — 무대를 감싼 Reveal 의 transform · 홈 본문의 z-0 이 fixed 위치와 겹침 순서를 가두지 않게,
+ *     키보드 · 화면 낭독 순서는 헤더 다음이 되게(자리가 없으면 body 끝). 휴대폰 메뉴(z-60 · 70)보다는 아래다.
+ *   · 1024px 이상(PC): 띠는 화면을 가려 거슬린다(2026-11-29 사용자) — 헤더 오른쪽 끝 자리(#header-live-slot, DockNav)에 작은 단추.
+ * 띠가 붙어 있는 동안 <html data-live-bar> 를 걸어 1024px 미만의 앵커 이동 보정(scroll-padding-top)을 띠 높이만큼 늘린다
+ * (globals.css) — 라이브 중 «이번 주 예배 시간» 등으로 옮겨 가도 제목이 띠 밑에 묻히지 않게.
  */
-const LiveBar = ({ service }: { service: string }) => {
+const LiveAlert = ({ service }: { service: string }) => {
   const isClient = useIsClient();
-  // 제목에서 예배 이름을 못 뽑으면(liveServiceName 이 '라이브' 를 준다) «라이브 중 · 라이브» 대신 «라이브 중» 만
-  const label = service === LABELS.liveSection ? LABELS.onAir : `${LABELS.onAir} · ${service}`;
+  // 제목에서 예배 이름을 못 뽑으면(liveServiceName 이 '라이브' 를 준다) «LIVE · 라이브» 대신 «LIVE» 만
+  const named = service !== LABELS.liveSection;
+  // 링크 이름은 보이는 글 그대로(덩어리 사이에 화면 낭독용 쉼표만 숨겨 넣는다). «LIVE» 는 영어로 읽게(lang) — 한국어로
+  // 읽으면 글자마다 «엘 아이 브이 이» 로 읽힐 수 있다.
+  const live = <span lang="en">{LABELS.onAir}</span>;
   useEffect(() => {
     const root = document.documentElement;
     root.setAttribute('data-live-bar', '');
@@ -53,28 +58,53 @@ const LiveBar = ({ service }: { service: string }) => {
   }, []);
   if (!isClient) return null;
   // 브라우저에 붙은 뒤에만 여기 온다(isClient) — 그리는 중에 DOM 을 읽어도 서버 HTML 과 어긋나지 않는다
-  const slot = document.getElementById('live-bar-slot') ?? document.body;
-  return createPortal(
-    <a
-      href={`#${LIVE_ANCHOR}`}
-      // 보이는 글은 두 덩어리(왼쪽 · 오른쪽)라 이어 읽으면 붙는다 — 화면 낭독용 이름은 끊어 준다
-      aria-label={`${label}, ${LABELS.watchNow}`}
-      className="bg-b1-text text-body-sm fixed inset-x-0 top-16 z-40 font-semibold text-white no-underline focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none focus-visible:ring-inset"
-    >
-      <span className="mx-auto flex min-h-12 max-w-[1320px] items-center justify-between gap-3 px-6 md:px-[clamp(24px,4vw,56px)]">
-        <span className="flex min-w-0 items-center gap-2">
-          <span
-            className="bg-b1-sunday h-2 w-2 shrink-0 rounded-full motion-safe:animate-pulse"
-            aria-hidden
-          />
-          <span className="truncate">{label}</span>
-        </span>
-        <span className="shrink-0 font-medium text-white/75">
-          {LABELS.watchNow} <span aria-hidden>›</span>
-        </span>
-      </span>
-    </a>,
-    slot
+  const barSlot = document.getElementById('live-bar-slot') ?? document.body;
+  const headerSlot = document.getElementById('header-live-slot');
+  const dot = (
+    <span
+      className="bg-b1-sunday h-2 w-2 shrink-0 rounded-full motion-safe:animate-pulse"
+      aria-hidden
+    />
+  );
+  return (
+    <>
+      {createPortal(
+        <a
+          href={`#${LIVE_ANCHOR}`}
+          className="bg-b1-text text-body-sm fixed inset-x-0 top-16 z-40 font-semibold text-white no-underline focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none focus-visible:ring-inset lg:hidden"
+        >
+          <span className="mx-auto flex min-h-12 max-w-[1320px] items-center justify-between gap-3 px-6 md:px-[clamp(24px,4vw,56px)]">
+            <span className="flex min-w-0 items-center gap-2">
+              {dot}
+              <span className="truncate">
+                {live}
+                {named && ` · ${service}`}
+              </span>
+            </span>
+            <span className="sr-only">, </span>
+            <span className="shrink-0 font-medium text-white/75">
+              {LABELS.watchNow} <span aria-hidden>›</span>
+            </span>
+          </span>
+        </a>,
+        barSlot
+      )}
+      {headerSlot &&
+        createPortal(
+          <a
+            href={`#${LIVE_ANCHOR}`}
+            className="border-b1-border bg-b1-surface text-b1-text text-caption hover:border-b1-text/30 inline-flex h-9 items-center gap-2 rounded-full border px-3.5 font-semibold no-underline transition-colors"
+          >
+            {dot}
+            {live}
+            <span className="sr-only">
+              {named && ` · ${service}`}, {LABELS.watchNow}
+            </span>
+            <span aria-hidden>›</span>
+          </a>,
+          headerSlot
+        )}
+    </>
   );
 };
 
@@ -161,18 +191,19 @@ export const LiveStage = () => {
   return (
     <Section>
       <h2 className="sr-only">{LABELS.liveSection}</h2>
-      {isLive && video && <LiveBar service={liveServiceName(video.title)} />}
-      {/* 알림 띠로 오면 헤더 · 띠 밑 16px 에 무대가 온다 — 보정은 전역 scroll-padding-top(라이브 중 data-live-bar 로 128px).
+      {isLive && video && <LiveAlert service={liveServiceName(video.title)} />}
+      {/* 알림(띠 · 헤더 단추)으로 오면 헤더(폰 · 태블릿은 띠까지) 밑 16px 에 무대가 온다 — 보정은 전역 scroll-padding-top(1024px 미만
+          라이브 중에는 data-live-bar 로 128px).
           앵커는 Reveal(나타날 때 16px 아래에서 올라온다) 바깥에 둔다 — 나타나기 전 · 뒤 멈추는 자리가 같게 */}
       <div id={LIVE_ANCHOR}>
         <Reveal>
-          {/* 넓은 화면의 라이브는 영상 높이가 화면(헤더 · 띠 · 틈 128px + 아래 32px 을 뺀 높이)을 넘지 않게 폭을 줄여 가운데 둔다 —
+          {/* 넓은 화면의 라이브는 영상 높이가 화면(헤더 · 틈 80px + 아래 32px 을 뺀 높이)을 넘지 않게 폭을 줄여 가운데 둔다 —
             노트북(1440×900 등)에서 영상 아래 자막 자리가 화면 밖으로 밀리지 않게 */}
           <div
             ref={stageRef}
             className={cn(
               'relative',
-              isLive && 'lg:mx-auto lg:max-w-[min(100%,calc((100svh-160px)*16/9))]'
+              isLive && 'lg:mx-auto lg:max-w-[min(100%,calc((100svh-112px)*16/9))]'
             )}
           >
             <div
@@ -205,10 +236,10 @@ export const LiveStage = () => {
               )}
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-black/45 via-transparent to-transparent" />
               {video && (
-                // «라이브 중» 만 — 예배 이름은 알림 띠 · 카드에 있다. 바탕은 어둡게(/60 — 흰 영상 위에서도 흰 글씨 대비 4.5:1 이상)
+                // «LIVE» 만 — 예배 이름은 알림 띠 · 카드에 있다. 바탕은 어둡게(/60 — 흰 영상 위에서도 흰 글씨 대비 4.5:1 이상)
                 <div className="text-caption absolute top-2.5 left-2.5 flex items-center gap-2 rounded-full bg-black/60 px-2.5 py-1 font-medium text-white backdrop-blur lg:top-6 lg:left-6 lg:px-3.5 lg:py-1.5">
                   {isLive && <span className="bg-b1-sunday h-2 w-2 rounded-full" aria-hidden />}
-                  {isLive ? LABELS.onAir : LABELS.latestSermon}
+                  {isLive ? <span lang="en">{LABELS.onAir}</span> : LABELS.latestSermon}
                 </div>
               )}
               {isLive && (

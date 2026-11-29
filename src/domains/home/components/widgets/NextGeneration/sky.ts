@@ -73,6 +73,22 @@ export function nebula(seed: number, colors: string[], count = colors.length): B
   }));
 }
 
-/** translate3d 시차 표현식 (CSS 변수 기반, 리렌더 없이 매끄럽게) */
-export const px = (f: number) =>
-  `translate3d(calc(var(--px,0) * ${f}px), calc(var(--py,0) * ${f}px), 0)`;
+/** 반짝임을 묶는 위상 — 먼 별(티끌 · 은하수 · 먼 별 · 여명 잔별)은 별마다 따로 반짝이는 대신 층마다 이 6묶음으로 나눠 반짝인다.
+ * 애니메이션이 별마다 합성 레이어를 만들어 수백 개가 되던 것을 줄인다(2026-11-29). 별은 공간에 고루 흩어져 있어 여전히 제각각처럼 보인다. */
+export const TWINKLE_PHASES = [
+  { dur: 3.2, delay: 0 },
+  { dur: 3.9, delay: -1.3 },
+  { dur: 4.6, delay: -2.6 },
+  { dur: 5.3, delay: -0.8 },
+  { dur: 3.6, delay: -2.0 },
+  { dur: 4.3, delay: -3.4 },
+] as const;
+
+/** 별을 i % 묶음 수 로 나눈다(같은 시드면 늘 같은 묶음) */
+export const phaseGroups = <T>(
+  items: readonly T[],
+  n: number = TWINKLE_PHASES.length
+): [T, number][][] =>
+  Array.from({ length: n }, (_, k) =>
+    items.flatMap((it, i) => (i % n === k ? [[it, i] as [T, number]] : []))
+  );

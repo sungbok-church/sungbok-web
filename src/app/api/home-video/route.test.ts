@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/domains/home/api/homeVideoFeed.server', () => ({ fetchHomeVideoFeed: vi.fn() }));
 // 요청 때마다 답한다(connection) — 테스트는 Next 요청 밖이라 기다림만 흉내 낸다
@@ -60,5 +60,45 @@ describe('GET /api/home-video', () => {
     });
     await GET();
     expect(connection).toHaveBeenCalled();
+  });
+});
+
+describe('GET /api/home-video — 로컬에서 라이브 화면 보기(HOME_VIDEO_MOCK)', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('개발 서버에서 HOME_VIDEO_MOCK=live 면 유튜브를 부르지 않고 «라이브 중» 피드를 준다', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('HOME_VIDEO_MOCK', 'live');
+    const r = await GET();
+    const body = await r.json();
+    expect(body.data.live.broadcast).toBe('live');
+    expect(body.data.sermon).not.toBeNull();
+    expect(fetchHomeVideoFeed).not.toHaveBeenCalled();
+  });
+
+  it('HOME_VIDEO_MOCK=sermon 이면 라이브 없이 최신 설교 · 광고만', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('HOME_VIDEO_MOCK', 'sermon');
+    const body = await (await GET()).json();
+    expect(body.data.live).toBeNull();
+    expect(body.data.notices.length).toBeGreaterThan(0);
+    expect(fetchHomeVideoFeed).not.toHaveBeenCalled();
+  });
+
+  it('모르는 값이면 진짜 피드를 준다', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('HOME_VIDEO_MOCK', 'foo');
+    vi.mocked(fetchHomeVideoFeed).mockResolvedValue({ live: null, sermon: null, notices: [] });
+    await GET();
+    expect(fetchHomeVideoFeed).toHaveBeenCalledOnce();
+  });
+
+  it('운영(production)에서는 값이 있어도 무시하고 진짜 피드를 준다', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('HOME_VIDEO_MOCK', 'live');
+    vi.mocked(fetchHomeVideoFeed).mockResolvedValue({ live: null, sermon: null, notices: [] });
+    const body = await (await GET()).json();
+    expect(body.data.live).toBeNull();
+    expect(fetchHomeVideoFeed).toHaveBeenCalledOnce();
   });
 });

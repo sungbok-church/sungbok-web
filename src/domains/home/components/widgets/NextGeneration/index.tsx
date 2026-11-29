@@ -3,10 +3,11 @@
 import { ArrowUpRight } from 'lucide-react';
 import { Photo } from '@/shared/components/features/Photo';
 import { useRouter } from 'next/navigation';
+import { useInViewport } from '@/shared/lib/hooks/useInViewport';
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 
 import { EYEBROW, ORDERED, STAGE_OF, TITLE } from './data';
-import { bandField, nebula, px, q, starField, type Star } from './sky';
+import { bandField, nebula, phaseGroups, q, starField, TWINKLE_PHASES, type Star } from './sky';
 import { useMagnetic } from './useMagnetic';
 
 /**
@@ -21,6 +22,8 @@ const SKY_BG =
   'linear-gradient(180deg,#0b0b0d 0%,#0c0b11 26%,#171225 46%,#33233f 62%,#6b4763 74%,#b07e84 84%,#e7c2a6 92%,#f6fafe 100%)';
 // 동틈 상단에 걸쳐 마저 지는 잔별 (무대 별이 사라진 뒤 경계 너머로 이어짐)
 const DAWN_STARS = starField(40, 91, 0.5, 1.6);
+// 여명 잔별 중 반짝이기(4개 중 3개) — [별, 원래 번호]. 나머지(i % 4 === 0)는 따로 스파클
+const DAWN_TWINKLES = DAWN_STARS.flatMap((s, i) => (i % 4 === 0 ? [] : [[s, i] as const]));
 
 const DUST = starField(92, 71, 0.4, 1.1);
 const WAY = bandField(86, 41);
@@ -59,9 +62,32 @@ const dot = (s: Star, i: number, cls: string, color: string, extra?: React.CSSPr
   />
 );
 
+// 먼 별 묶음 — 별마다 반짝이는 대신 위상 묶음(TWINKLE_PHASES)이 통째로 반짝인다. 별은 묶음 안에서 불투명(ng-tg) — 반짝임 폭이
+// 예전처럼 0.55↔1 이 되게. 동작 줄이기면 묶음이 멈추고 별은 제 투명도로 보인다(예전과 같다).
+const twinkleGroups = (
+  stars: readonly Star[],
+  color: (i: number) => string,
+  opacity: (s: Star) => number
+) =>
+  phaseGroups(stars).map((g, k) => (
+    <div
+      key={k}
+      className="ng-twinkle ng-tg absolute inset-0"
+      style={{
+        animationDuration: `${TWINKLE_PHASES[k].dur}s`,
+        animationDelay: `${TWINKLE_PHASES[k].delay}s`,
+      }}
+    >
+      {g.map(([s, i]) => dot(s, i, '', color(i), { opacity: opacity(s) }))}
+    </div>
+  ));
+
 export const NextGeneration = () => {
   const router = useRouter();
   const lineRef = useRef<SVGLineElement>(null);
+  // 화면 밖이면 반짝임을 멈춘다(ng-paused) — 지나간 뒤에도 수백 개의 반짝임이 계속 돌던 것(2026-11-29)
+  const sectionRef = useRef<HTMLElement>(null);
+  const inView = useInViewport(sectionRef);
   const [engaged, setEngaged] = useState(false);
   const { ref, glowRef, active, set } = useMagnetic(POS, { lineRef, lineFactor: 32 });
   const a = ORDERED[active];
@@ -92,8 +118,8 @@ export const NextGeneration = () => {
         {/* cool 네뷸라 워시 (별 뒤 소프트, 별엔 blur 없음) */}
         <div
           className="absolute inset-0 [filter:blur(60px)]"
+          data-depth={9}
           style={{
-            transform: px(9),
             maskImage: 'linear-gradient(180deg,#000 0,#000 70%,transparent 92%)',
             WebkitMaskImage: 'linear-gradient(180deg,#000 0,#000 70%,transparent 92%)',
           }}
@@ -115,7 +141,7 @@ export const NextGeneration = () => {
           ))}
         </div>
         {/* 은하수 코어 글로우 (띠를 따라 길게 늘어진 발광) */}
-        <div className="absolute inset-0" style={{ transform: px(5) }} aria-hidden>
+        <div className="absolute inset-0" data-depth={5} aria-hidden>
           <div
             className="absolute top-1/2 left-1/2 h-[42%] w-[150%] -translate-x-1/2 -translate-y-1/2 rotate-[23deg] [filter:blur(46px)]"
             style={{
@@ -125,19 +151,23 @@ export const NextGeneration = () => {
           />
         </div>
         {/* dust */}
-        <div className="absolute inset-0" style={{ transform: px(3) }} aria-hidden>
-          {DUST.map((s, i) => dot(s, i, 'ng-twinkle', starColor(i), { opacity: q(s.o * 0.55) }))}
+        <div className="absolute inset-0" data-depth={3} aria-hidden>
+          {twinkleGroups(DUST, starColor, s => q(s.o * 0.55))}
         </div>
         {/* 은하수 별 */}
-        <div className="absolute inset-0" style={{ transform: px(5) }} aria-hidden>
-          {WAY.map((s, i) => dot(s, i, 'ng-twinkle', starColor(i + 2), { opacity: q(s.o * 0.7) }))}
+        <div className="absolute inset-0" data-depth={5} aria-hidden>
+          {twinkleGroups(
+            WAY,
+            i => starColor(i + 2),
+            s => q(s.o * 0.7)
+          )}
         </div>
         {/* far */}
-        <div className="absolute inset-0" style={{ transform: px(7) }} aria-hidden>
-          {FAR.map((s, i) => dot(s, i, 'ng-twinkle', starColor(i), { opacity: q(s.o * 0.8) }))}
+        <div className="absolute inset-0" data-depth={7} aria-hidden>
+          {twinkleGroups(FAR, starColor, s => q(s.o * 0.8))}
         </div>
         {/* mid */}
-        <div className="absolute inset-0" style={{ transform: px(13) }} aria-hidden>
+        <div className="absolute inset-0" data-depth={13} aria-hidden>
           {MID.map((s, i) =>
             dot(s, i, 'ng-twinkle', starColor(i + 1), {
               boxShadow: '0 0 6px 1px rgba(255,255,255,0.45)',
@@ -145,7 +175,7 @@ export const NextGeneration = () => {
           )}
         </div>
         {/* near + 일부 스파클 */}
-        <div className="absolute inset-0" style={{ transform: px(22) }} aria-hidden>
+        <div className="absolute inset-0" data-depth={22} aria-hidden>
           {NEAR.map((s, i) =>
             dot(s, i, i % 3 === 0 ? 'ng-sparkle' : 'ng-twinkle', starColor(i + 3), {
               boxShadow: '0 0 10px 2px rgba(200,215,255,0.6)',
@@ -158,12 +188,20 @@ export const NextGeneration = () => {
   );
 
   return (
-    <section className="relative w-full overflow-hidden" style={{ background: SKY_BG }}>
+    <section
+      ref={sectionRef}
+      className={`relative w-full overflow-hidden ${inView ? '' : 'ng-paused'}`}
+      style={{ background: SKY_BG }}
+    >
       <style>{`
         @keyframes ng-twinkle { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
         .ng-twinkle { animation: ng-twinkle 3.2s ease-in-out infinite; }
         @keyframes ng-sparkle { 0%, 100% { opacity: 0.45; transform: scale(0.82); } 50% { opacity: 1; transform: scale(1.18); } }
         .ng-sparkle { animation: ng-sparkle 3s ease-in-out infinite; }
+        .ng-paused .ng-twinkle, .ng-paused .ng-sparkle { animation-play-state: paused; }
+        @media (prefers-reduced-motion: no-preference) {
+          .ng-tg > span { opacity: 1 !important; }
+        }
         @media (prefers-reduced-motion: reduce) {
           .ng-twinkle, .ng-sparkle { animation: none; }
         }
@@ -250,7 +288,7 @@ export const NextGeneration = () => {
         </svg>
 
         {/* 부서 별 (가장 가까운 층) */}
-        <div className="absolute inset-0" style={{ transform: px(32) }}>
+        <div className="absolute inset-0" data-depth={32}>
           {ORDERED.map((m, i) => {
             const on = active === i;
             return (
@@ -355,10 +393,31 @@ export const NextGeneration = () => {
           aria-hidden
         >
           {DAWN_STARS.map((s, i) =>
-            dot(s, i, i % 4 === 0 ? 'ng-sparkle' : 'ng-twinkle', starColor(i), {
-              boxShadow: '0 0 6px 1px rgba(255,255,255,0.4)',
-            })
+            i % 4 === 0
+              ? dot(s, i, 'ng-sparkle', starColor(i), {
+                  boxShadow:
+                    '0 0 6px 1px rgba(255,255,255,0.4)' /* design-lint-ignore: 별빛(기존 값) */,
+                })
+              : null
           )}
+          {/* 원래 번호(i)를 함께 담아 묶는다 — 색(starColor) · 반짝임 위상이 예전 별 자리 그대로 */}
+          {phaseGroups(DAWN_TWINKLES).map((g, k) => (
+            <div
+              key={k}
+              className="ng-twinkle ng-tg absolute inset-0"
+              style={{
+                animationDuration: `${TWINKLE_PHASES[k].dur}s`,
+                animationDelay: `${TWINKLE_PHASES[k].delay}s`,
+              }}
+            >
+              {g.map(([[s, i]]) =>
+                dot(s, i, '', starColor(i), {
+                  boxShadow:
+                    '0 0 6px 1px rgba(255,255,255,0.4)' /* design-lint-ignore: 별빛(기존 값) */,
+                })
+              )}
+            </div>
+          ))}
         </div>
       </div>
     </section>

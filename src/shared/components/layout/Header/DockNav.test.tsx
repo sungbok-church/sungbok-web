@@ -38,7 +38,9 @@ describe('DockNav 링크', () => {
     ).toHaveLength(5);
     expect(screen.queryByRole('link', { name: '주일예배' })).toBeNull();
     expect(screen.getByRole('link', { name: '교회소개' })).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('link', { name: '찾아오시는 길' })).not.toHaveAttribute('aria-expanded');
+    expect(screen.getByRole('link', { name: '찾아오시는 길' })).not.toHaveAttribute(
+      'aria-expanded'
+    );
   });
 });
 
@@ -48,13 +50,34 @@ describe('DockNav 닫힘', () => {
     render(<DockNav />);
     fireEvent.mouseEnter(screen.getByRole('link', { name: '교회소개' }));
     fireEvent.click(screen.getByRole('link', { name: '담임목사' }));
-    expect(screen.getByRole('link', { name: '교회소개' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('link', { name: '교회소개' })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
   });
 
   it('펼쳐진 상위 링크를 누르면 패널이 닫힌다', () => {
     render(<DockNav />);
     fireEvent.mouseEnter(screen.getByRole('link', { name: '교회소개' }));
     fireEvent.click(screen.getByRole('link', { name: '교회소개' }));
-    expect(screen.getByRole('link', { name: '교회소개' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('link', { name: '교회소개' })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
+  });
+
+  // 홈 라이브 단추는 헤더 안 자리(#header-live-slot)에 portal 로 붙는다 — DOM 으로는 헤더 안이지만 React 로는 헤더 밖이라
+  // 단추에서 다시 Tab 해도 헤더의 onBlur 가 돌지 않는다. 그래서 자리로 포커스가 옮겨 가는 순간 닫는다.
+  it('키보드로 메뉴를 지나 라이브 단추 자리로 가면 패널이 닫힌다', () => {
+    const { container } = render(<DockNav />);
+    const menu = screen.getByRole('link', { name: '교회소개' });
+    fireEvent.focus(menu);
+    expect(menu).toHaveAttribute('aria-expanded', 'true');
+    const slot = container.querySelector('#header-live-slot')!;
+    const pill = document.createElement('a');
+    pill.href = '#home-live';
+    slot.appendChild(pill);
+    fireEvent.blur(menu, { relatedTarget: pill });
+    expect(menu).toHaveAttribute('aria-expanded', 'false');
   });
 });

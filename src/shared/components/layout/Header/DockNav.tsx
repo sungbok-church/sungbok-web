@@ -37,6 +37,7 @@ export const DockNav = () => {
   const [lefts, setLefts] = useState<Record<string, number>>({});
 
   const boxRef = useRef<HTMLDivElement>(null);
+  const liveSlotRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
 
   const open = !!sections.find(s => s.slug === hover)?.children?.length;
@@ -78,8 +79,11 @@ export const DockNav = () => {
   // 메뉴(이름 · 켜진 항목)가 바뀌면 하위 열 자리를 다시 잰다
   useEffect(() => measure(), [measure, sections]);
 
+  // 포커스가 헤더 밖으로 나가면 닫는다. 홈 라이브 단추 자리(#header-live-slot)도 «밖» 으로 친다 — 단추는 portal 이라 DOM 으로는
+  // 헤더 안이지만 React 로는 밖이어서, 단추에서 다시 Tab 해도 이 onBlur 가 돌지 않는다(패널이 열린 채 남는다).
   const onBlur = (e: FocusEvent<HTMLElement>) => {
-    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHover(null);
+    const next = e.relatedTarget as Node | null;
+    if (!e.currentTarget.contains(next) || liveSlotRef.current?.contains(next)) setHover(null);
   };
 
   return (
@@ -194,6 +198,8 @@ export const DockNav = () => {
             })}
           </nav>
 
+          {/* 넓은 화면에서 홈 라이브 중일 때 작은 «● LIVE» 단추가 그려지는 자리(LiveStage 의 LiveAlert — portal) */}
+          <div ref={liveSlotRef} id="header-live-slot" className="hidden items-center lg:flex" />
           <SideMenu />
         </div>
       </div>

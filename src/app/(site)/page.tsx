@@ -1,5 +1,6 @@
 import { loadHomeHero } from '@/domains/home/api/homeHeroLoad.server';
 import { loadHomeVideoFeed } from '@/domains/home/api/homeVideoCache.server';
+import { devHomeVideoMock } from '@/domains/home/data/homeVideoMock';
 import { HomeVideoFeedProvider } from '@/domains/home/api/useHomeVideoFeed';
 import { ChurchNews } from '@/domains/home/components/widgets/ChurchNews';
 import { FirstVisit } from '@/domains/home/components/widgets/FirstVisit';
@@ -45,7 +46,9 @@ const HomeVideoSections = async ({ feed }: { feed: Promise<HomeVideoFeedData | u
 export default async function Home() {
   // 실패 규칙은 loadForPage — 운영 중 다시 그리다 실패하면 직전 홈을 유지하고, 빌드 · 개발 서버에서는
   // 영상 영역을 비운 채 그려 브라우저가 /api/home-video 로 받게 한다.
-  const feed = loadForPage(() => loadHomeVideoFeed());
+  // 로컬에서 라이브 화면을 볼 때(`HOME_VIDEO_MOCK=live pnpm dev`)는 가짜 피드로 — 운영에서는 늘 null(devHomeVideoMock)
+  const mock = devHomeVideoMock();
+  const feed = mock ? Promise.resolve(mock) : loadForPage(() => loadHomeVideoFeed());
   // 홈 히어로(관리자 설정 — 서버 캐시, 저장하면 바로 반영). 못 읽으면 직전 홈 · 장애 대비 사진
   const hero = await loadHomeHero();
   return (

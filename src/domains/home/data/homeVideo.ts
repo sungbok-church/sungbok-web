@@ -12,7 +12,7 @@ export const SERMON_PREACHER = '이요셉 목사';
 /** 화면 어휘 — 사실 진술 톤. 섹션 제목·"재생 중"·"다음" 같은 설명 라벨은 두지 않는다(사용자 결정). */
 export const LABELS = {
   liveSection: '라이브',
-  onAir: '라이브 중',
+  onAir: 'LIVE', // 라이브 중 표시(알림 띠 · 헤더 단추 · 영상 위) — 한글 «라이브 중» 보다 낫다(2026-11-29 사용자)
   latestSermon: '최신 설교',
   preacher: '이요셉 담임목사',
   channel: '성복교회 유튜브',

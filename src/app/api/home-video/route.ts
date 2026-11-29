@@ -1,4 +1,5 @@
 import { fetchHomeVideoFeed } from '@/domains/home/api/homeVideoFeed.server';
+import { devHomeVideoMock } from '@/domains/home/data/homeVideoMock';
 import { okResponse } from '@/shared/api/result';
 import { upstreamErrorResponse } from '@/shared/api/upstreamStatus.server';
 import { connection } from 'next/server';
@@ -13,6 +14,9 @@ const CDN_CACHE = { 'Vercel-CDN-Cache-Control': 'max-age=30' };
 
 export async function GET() {
   await connection();
+  // 로컬에서 라이브 화면을 볼 때(`HOME_VIDEO_MOCK=live pnpm dev`) — 운영에서는 늘 null
+  const mock = devHomeVideoMock();
+  if (mock) return okResponse(mock);
   try {
     return okResponse(await fetchHomeVideoFeed(), { headers: CDN_CACHE });
   } catch (e) {

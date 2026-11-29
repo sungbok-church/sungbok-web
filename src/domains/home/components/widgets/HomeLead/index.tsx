@@ -105,7 +105,9 @@ export const HomeLead = ({ hero }: { hero: HomeHeroData }) => {
 
     let last = performance.now();
     let raf = 0;
+    let running = false;
     const loop = (now: number) => {
+      if (!running) return;
       raf = requestAnimationFrame(loop);
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
@@ -146,10 +148,28 @@ export const HomeLead = ({ hero }: { hero: HomeHeroData }) => {
       });
       stage.classList.toggle('is-landed', landed);
     };
-    raf = requestAnimationFrame(loop);
+    // 무대(트랙)가 화면에 있는 동안만 돈다 — 예전엔 페이지를 연 순간부터 끝까지 매 프레임 위치를 재고 스타일을 써,
+    // 화면을 내려간 뒤에도 메인 스레드를 계속 썼다(2026-11-29 측정).
+    const start = () => {
+      if (running) return;
+      running = true;
+      last = performance.now();
+      raf = requestAnimationFrame(loop);
+    };
+    const stop = () => {
+      running = false;
+      cancelAnimationFrame(raf);
+    };
+    const io = new IntersectionObserver(entries => {
+      const e = entries[entries.length - 1];
+      if (e?.isIntersecting) start();
+      else stop();
+    });
+    io.observe(track);
     window.addEventListener('resize', measure);
     return () => {
-      cancelAnimationFrame(raf);
+      io.disconnect();
+      stop();
       window.removeEventListener('resize', measure);
     };
   }, []);
