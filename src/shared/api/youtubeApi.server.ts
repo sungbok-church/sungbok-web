@@ -1,5 +1,5 @@
 // 유튜브 Data API v3 호출 — 서버 전용. 브라우저에서 부르면 쿼터가 방문자 수만큼 들고 키가 번들에 실린다.
-// fetch 를 쓰는 이유: Next Data Cache(`next.revalidate`)는 fetch 에만 걸린다. 200 응답만 캐시된다.
+// 부르는 곳은 모두 revalidate 0(Data Cache 없이)으로 부른다 — 캐시는 호출부가 정한다(홈 피드는 'use cache: remote', 예배 영상은 DB).
 
 import 'server-only'; // 화면(클라이언트) 코드가 가져다 쓰면 빌드가 실패한다 — 키·쿼터는 서버에만
 
