@@ -408,12 +408,14 @@ create index resource_videos_video_id_idx on public.resource_videos (video_id);
 -- ----------------------------------------------------------------------------
 
 -- 홈 히어로 — 한 줄뿐(singleton). 대표 사진은 어느 종류에서나 필수.
+-- 청년 예배 영상(홈 LP 턴테이블)도 이 줄에 둔다 — 관리자 «홈 히어로» 화면에서 함께 고친다(2026-11-29 사용자 결정). 늘 있다.
 create table public.home_hero (
   id               uuid primary key default private.uuid_v7(),
   singleton        boolean not null default true unique check (singleton),
   kind             public.hero_media_kind not null default 'PHOTO',
   photo_list_id    uuid not null unique references public.file_lists (id),
   youtube_video_id text check (youtube_video_id ~ '^[A-Za-z0-9_-]{11}$'),
+  youth_video_id   text not null default 'HYruCseVKZo' check (youth_video_id ~ '^[A-Za-z0-9_-]{11}$'),
   created_at       timestamptz not null default now(),
   created_by       uuid,
   updated_at       timestamptz not null default now(),
