@@ -6,6 +6,14 @@ import {
   SCREENS,
   type Screen,
 } from '@/domains/admin/components/widgets/FormPreview/_variants';
+import { VariantC } from '@/domains/admin/components/widgets/FormPreview/_variants/VariantC';
+import { MenuTree } from '@/domains/admin/components/widgets/FormPreview/_variants/MenuTree';
+import { ButtonGuide } from '@/domains/admin/components/widgets/FormPreview/_variants/ButtonGuide';
+import {
+  type ListScreen,
+  ListScreens,
+} from '@/domains/admin/components/widgets/FormPreview/_variants/ListScreens';
+import { WorshipSchedule } from '@/domains/admin/components/widgets/FormPreview/_variants/WorshipSchedule';
 import { Badge } from '@/shared/components/ui/badge';
 import { ToggleGroup, ToggleGroupItem } from '@/shared/components/ui/toggle-group';
 import { useSyncExternalStore } from 'react';
@@ -43,11 +51,26 @@ export default function FormPreviewPage() {
         <span className="text-muted-foreground text-sm">{variant.title}</span>
       </div>
       <div id="sp-slot" key={`${variant.id}-${screen}`} className="flex flex-col gap-6">
-        <Active screen={screen} />
+        {/* 예배 시간표 · 주보는 안이 하나 — 어느 안을 골라도 같다 */}
+        {screen === 'menus' ? (
+          <MenuTree />
+        ) : screen === 'buttons' ? (
+          <ButtonGuide />
+        ) : screen.startsWith('list-') ? (
+          // 목록은 C안을 정한 뒤에 더한 화면 — 어느 안을 골라도 같다
+          <ListScreens screen={screen as ListScreen} />
+        ) : screen === 'worship' ? (
+          <WorshipSchedule />
+        ) : screen === 'bulletin' || screen === 'album' ? (
+          // 주보 · 앨범은 C안으로 정한 뒤에 더한 화면 — 어느 안을 골라도 C
+          <VariantC screen={screen} />
+        ) : (
+          <Active screen={screen} />
+        )}
       </div>
       <nav
         aria-label="시안 고르기"
-        className="bg-background/95 fixed inset-x-0 bottom-0 z-[9999] flex flex-wrap items-center justify-center gap-x-6 gap-y-2 border-t px-4 py-3 backdrop-blur"
+        className="bg-background/95 fixed inset-x-0 bottom-0 z-40 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 border-t px-4 py-3 backdrop-blur"
       >
         <ToggleGroup
           size="sm"

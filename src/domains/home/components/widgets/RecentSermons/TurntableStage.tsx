@@ -23,9 +23,27 @@ type Disc = 'vinyl' | 'cd' | 'orb' | 'none';
 type Wave = 'bars';
 type Reflect = 'soft' | 'gloss';
 
+/** LP 영상 위 글자 · 채널 칩 — 관리자 «홈 히어로» 에서 고친다(시안). 청년 예배가 아닌 영상도 올라갈 수 있다 */
+export interface TurntableLabels {
+  /** 작은 윗줄(예: ● 청년 예배 · YOUTH WORSHIP) */
+  eyebrow: string;
+  /** 큰 제목(예: 청년 예배) */
+  title: string;
+  /** 오른쪽 아래 채널 칩 — 없으면 그리지 않는다 */
+  channel: { label: string; href: string } | null;
+}
+
+export const TURNTABLE_LABELS_DEFAULT: TurntableLabels = {
+  eyebrow: '● 청년 예배 · YOUTH WORSHIP',
+  title: '청년 예배',
+  channel: { label: '청년부 유튜브 채널', href: YOUTH_CHANNEL_HREF },
+};
+
 interface Props {
   /** 청년 예배 영상 id — 관리자 «홈 히어로» 화면에서 고른다(home_hero.youth_video_id) */
   videoId: string;
+  /** 영상 위 글자 · 채널 칩 — 주지 않으면 지금 문구(청년 예배) */
+  labels?: TurntableLabels;
   endW: number;
   endH: number;
   endRadiusPx: number;
@@ -99,6 +117,7 @@ export const TurntableStage = ({
   disc = 'vinyl',
   wave = 'bars',
   reflect = 'soft',
+  labels = TURNTABLE_LABELS_DEFAULT,
 }: Props) => {
   const { ref, q: scrollQ } = useTurntable();
   const embedSrc = useMemo(() => youthEmbed(videoId), [videoId]);
@@ -557,69 +576,80 @@ export const TurntableStage = ({
               opacity: caption || manual ? 0 : labelOp,
             }}
           >
-            <div className="b1-mono text-caption tracking-[0.16em] opacity-85">
-              ● 청년 예배 · YOUTH WORSHIP
-            </div>
-            <div className="mt-1 text-[22px] font-bold md:text-[30px]">청년 예배</div>
+            {labels.eyebrow && (
+              <div className="b1-mono text-caption tracking-[0.16em] opacity-85">
+                {labels.eyebrow}
+              </div>
+            )}
+            {labels.title && (
+              <div className="mt-1 text-[22px] font-bold md:text-[30px]">{labels.title}</div>
+            )}
           </div>
         </div>
 
         {/* 청년부 유튜브 채널 — 카드 우측하단 모서리에 흰 원형 배지(검은 로고)로 고정.
             호버/자동열림 시 로고는 모서리에 둔 채 라벨이 왼쪽으로 펼쳐져 채널 링크로 이동 */}
-        <div
-          className="pointer-events-none absolute top-1/2 left-1/2 z-30"
-          style={{
-            width: `${vw}vmin`,
-            height: `${vh}vmin`,
-            transform: `translate(calc(-50% + ${tx}vmin), -50%)`,
-            opacity: layeredOp,
-          }}
-          aria-hidden={layeredOp < 0.5}
-        >
-          <Link
-            href={YOUTH_CHANNEL_HREF}
-            target="_blank"
-            rel="noopener noreferrer"
-            onMouseEnter={() => {
-              setHovered(true);
-              hoveredEverRef.current = true;
-            }}
-            onMouseLeave={() => setHovered(false)}
-            onFocus={() => setHovered(true)}
-            onBlur={() => setHovered(false)}
-            // 칩이 보이지 않을 때(aria-hidden)는 Tab 으로도 들어가지 않게
-            tabIndex={layeredOp < 0.5 ? -1 : undefined}
-            aria-label="청년부 유튜브 채널"
-            // 동작 줄이기(유튜브 기본 화면)면 카드 아래 바깥에 — 카드 안 오른쪽 아래는 유튜브 조작 막대(전체화면 · 설정) 자리
-            className={`absolute flex items-center rounded-full bg-white p-1.5 text-slate-900 no-underline shadow-[0_12px_34px_-12px_rgba(0,0,0,0.65)] ${manual ? 'top-full right-0 mt-3' : 'right-2 -bottom-2'}`} /* design-lint-ignore: 채널 칩 그림자(기존 값, 자리만 나눔) */
+        {labels.channel && (
+          <div
+            className="pointer-events-none absolute top-1/2 left-1/2 z-30"
             style={{
-              transform: `translateY(${(1 - layeredOp) * 14}px)`,
-              pointerEvents: layeredOp > 0.5 ? 'auto' : 'none',
+              width: `${vw}vmin`,
+              height: `${vh}vmin`,
+              transform: `translate(calc(-50% + ${tx}vmin), -50%)`,
+              opacity: layeredOp,
             }}
+            aria-hidden={layeredOp < 0.5}
           >
-            <span className="relative flex h-11 w-11 shrink-0 overflow-hidden rounded-full bg-white">
-              <Photo
-                src={allLiveLogo}
-                alt="AllLive 올리브워십"
-                fill
-                sizes="44px"
-                className="object-contain"
-              />
-            </span>
-            <span
-              className="text-caption flex items-center gap-1.5 overflow-hidden font-semibold tracking-[-0.01em] whitespace-nowrap transition-all duration-500 ease-out motion-reduce:transition-none"
+            <Link
+              href={labels.channel.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              onMouseEnter={() => {
+                setHovered(true);
+                hoveredEverRef.current = true;
+              }}
+              onMouseLeave={() => setHovered(false)}
+              onFocus={() => setHovered(true)}
+              onBlur={() => setHovered(false)}
+              // 칩이 보이지 않을 때(aria-hidden)는 Tab 으로도 들어가지 않게
+              tabIndex={layeredOp < 0.5 ? -1 : undefined}
+              aria-label={labels.channel.label}
+              // 동작 줄이기(유튜브 기본 화면)면 카드 아래 바깥에 — 카드 안 오른쪽 아래는 유튜브 조작 막대(전체화면 · 설정) 자리
+              className={`absolute flex items-center rounded-full bg-white p-1.5 text-slate-900 no-underline shadow-[0_12px_34px_-12px_rgba(0,0,0,0.65)] ${manual ? 'top-full right-0 mt-3' : 'right-2 -bottom-2'}`} /* design-lint-ignore: 채널 칩 그림자(기존 값, 자리만 나눔) */
               style={{
-                maxWidth: expanded ? '13rem' : 0,
-                opacity: expanded ? 1 : 0,
-                marginLeft: expanded ? '0.6rem' : 0,
-                marginRight: expanded ? '0.4rem' : 0,
+                transform: `translateY(${(1 - layeredOp) * 14}px)`,
+                pointerEvents: layeredOp > 0.5 ? 'auto' : 'none',
               }}
             >
-              청년부 유튜브 채널
-              <ArrowUpRight size={15} className="shrink-0" />
-            </span>
-          </Link>
-        </div>
+              <span className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white">
+                {/* 올리브워십 채널이면 그 로고, 다른 채널이면 유튜브 표시 */}
+                {labels.channel.href === YOUTH_CHANNEL_HREF ? (
+                  <Photo
+                    src={allLiveLogo}
+                    alt="AllLive 올리브워십"
+                    fill
+                    sizes="44px"
+                    className="object-contain"
+                  />
+                ) : (
+                  <YoutubeIcon size={22} />
+                )}
+              </span>
+              <span
+                className="text-caption flex items-center gap-1.5 overflow-hidden font-semibold tracking-[-0.01em] whitespace-nowrap transition-all duration-500 ease-out motion-reduce:transition-none"
+                style={{
+                  maxWidth: expanded ? '13rem' : 0,
+                  opacity: expanded ? 1 : 0,
+                  marginLeft: expanded ? '0.6rem' : 0,
+                  marginRight: expanded ? '0.4rem' : 0,
+                }}
+              >
+                {labels.channel.label}
+                <ArrowUpRight size={15} className="shrink-0" />
+              </span>
+            </Link>
+          </div>
+        )}
 
         {/* 에디토리얼 캡션 */}
         {caption && (

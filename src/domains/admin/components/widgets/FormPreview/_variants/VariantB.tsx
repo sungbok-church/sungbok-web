@@ -18,7 +18,6 @@ import {
   ArrowDownIcon,
   ArrowUpIcon,
   ExternalLinkIcon,
-  FileTextIcon,
   PencilIcon,
   PlusIcon,
   XIcon,
@@ -26,7 +25,8 @@ import {
 import Image from 'next/image';
 import { Fragment, type ReactNode, useState } from 'react';
 
-import { DEPT, HERO, type Photo, RESOURCE, type Screen } from './data';
+import { DEPT, HERO, type Photo, RESOURCE, type Screen, SECTIONS, SERIES } from './data';
+import { DateField, PdfField, SelectField } from './Fields';
 
 const Text = ({
   id,
@@ -306,23 +306,24 @@ export const VariantB = ({ screen }: { screen: Screen }) => {
             {
               title: '분류',
               body: (
-                <FieldGroup className="grid gap-6 sm:grid-cols-2 xl:grid-cols-6">
-                  <Text
+                <FieldGroup className="grid gap-6 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6rem_14rem]">
+                  <SelectField
                     id="b-section"
                     label="분류"
+                    options={SECTIONS}
                     defaultValue={RESOURCE.section}
                     required
-                    className="xl:col-span-2"
                   />
-                  <Text
+                  <SelectField
                     id="b-series"
                     label="묶음"
+                    options={SERIES}
                     defaultValue={RESOURCE.series}
                     required
-                    className="xl:col-span-2"
+                    description="새 묶음은 목록 맨 아래 «묶음 더하기» 로 만듭니다."
                   />
                   <Text id="b-episode" label="회차" defaultValue={RESOURCE.episode} />
-                  <Text id="b-date" label="날짜" defaultValue={RESOURCE.date} />
+                  <DateField id="b-date" label="날짜" defaultValue={RESOURCE.date} />
                 </FieldGroup>
               ),
             },
@@ -351,14 +352,7 @@ export const VariantB = ({ screen }: { screen: Screen }) => {
               count: `${RESOURCE.pages}쪽`,
               body: (
                 <FieldGroup className="grid gap-6 xl:grid-cols-[18rem_minmax(0,1fr)]">
-                  <Field>
-                    <FieldLabel>원본</FieldLabel>
-                    <div className="flex items-center gap-2 rounded-md border p-3 text-sm">
-                      <FileTextIcon />
-                      <span className="min-w-0 truncate">{RESOURCE.file.name}</span>
-                      <span className="text-muted-foreground ml-auto">{RESOURCE.file.size}</span>
-                    </div>
-                  </Field>
+                  <PdfField id="b-file" label="원본(PDF · 한글)" file={RESOURCE.file} />
                   <Field>
                     <FieldLabel>쪽 그림</FieldLabel>
                     <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 xl:grid-cols-8">
