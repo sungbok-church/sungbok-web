@@ -7,16 +7,11 @@ import {
   ScreenHistory,
 } from '@/domains/admin/components/features/AdminSession';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
-import { type SortableRow, SortableRows } from '@/domains/admin/components/widgets/SortableRows';
+import { MenuTree } from '@/domains/admin/components/widgets/MenuTree';
+import type { SortableRow } from '@/domains/admin/components/widgets/SortableRows';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
 import { Alert, AlertDescription } from '@/shared/components/ui/alert';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/shared/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/shared/components/ui/card';
 import { Skeleton } from '@/shared/components/ui/skeleton';
 import { SITE_CHILD_MAX, SITE_TOP_MAX } from '@/domains/admin/lib/siteMenuLimits';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs';
@@ -155,8 +150,9 @@ const childRows = (area: 'ADMIN' | 'SITE', children: MenuRow[]): SortableRow[] =
 };
 
 /**
- * 한 영역의 메뉴 — 대메뉴 한 카드 + 하위가 있는 대메뉴마다 한 카드(같은 상위 안에서만 옮긴다).
+ * 한 영역의 메뉴 — 나무 모양(MenuTree): 대메뉴 덩어리마다 머리 줄 아래 하위 메뉴(같은 상위 안에서만 옮긴다).
  * 관리자 메뉴의 대메뉴는 묶음 머리(주소 없음), 홈페이지 메뉴의 대메뉴는 주소가 있다(하위가 있으면 켜진 첫 하위로 넘어간다).
+ * 이름은 붙박이(2026-11-30 사용자 — 메뉴 하나는 코드로 만든 페이지 하나). 분류 관리 · 코드 관리는 그리지 않는다(NAV_HIDDEN).
  */
 function AreaMenus({
   area,
@@ -170,52 +166,22 @@ function AreaMenus({
   toggleable: boolean;
 }) {
   const tops = menus.filter(m => m.parent_id === null);
-  const groups = tops.filter(t => menus.some(m => m.parent_id === t.id));
   return (
-    <>
-      <Card>
-        <CardHeader>
-          <CardTitle>대메뉴</CardTitle>
-          {/* 실수를 막는 한 줄만 — 이름을 비우면 기본 이름(입력칸의 흐린 글자)으로 돌아간다 */}
-          <CardDescription>
-            {area === 'SITE'
-              ? '끄면 그 아래 메뉴와 페이지도 함께 닫힙니다.'
-              : '끄면 그 아래 메뉴도 모두 숨겨집니다.'}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <SortableRows
-            kind="menus"
-            caption="대메뉴"
-            rows={tops.map(toRow)}
-            editable={editable}
-            toggleable={toggleable}
-          />
-        </CardContent>
-      </Card>
-      {groups.map(group => (
-        <Card key={group.id}>
-          <CardHeader>
-            <CardTitle>{group.label ?? group.default_label}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <SortableRows
-              kind="menus"
-              caption={`${group.label ?? group.default_label} 메뉴`}
-              // 분류 관리 · 코드 관리는 그리지 않는다(NAV_HIDDEN — 각 화면의 [○○ 편집] 창) — 순서 저장 때만 맨 뒤에 붙인다
-              rows={childRows(
-                area,
-                menus.filter(m => m.parent_id === group.id && !hidden(area, m))
-              )}
-              hiddenIds={menus
-                .filter(m => m.parent_id === group.id && hidden(area, m))
-                .map(m => m.id)}
-              editable={editable}
-              toggleable={toggleable}
-            />
-          </CardContent>
-        </Card>
-      ))}
-    </>
+    <MenuTree
+      caption={area === 'SITE' ? '홈페이지 대메뉴' : '관리자 대메뉴'}
+      editable={editable}
+      toggleable={toggleable}
+      tops={tops.map(top => {
+        const kids = menus.filter(m => m.parent_id === top.id);
+        return {
+          row: toRow(top),
+          children: childRows(
+            area,
+            kids.filter(m => !hidden(area, m))
+          ),
+          hiddenIds: kids.filter(m => hidden(area, m)).map(m => m.id),
+        };
+      })}
+    />
   );
 }

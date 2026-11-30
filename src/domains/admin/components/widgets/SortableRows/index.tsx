@@ -96,6 +96,13 @@ interface Props {
    * 맨 뒤에 붙인다 — DB(reorder_rows)는 무리 전부를 받아야 순서를 바꾼다
    */
   hiddenIds?: readonly string[];
+  /**
+   * 이름을 고칠 수 있나(기본 true). 메뉴 관리는 false — 메뉴 하나는 코드로 만든 페이지 하나라 이름은 페이지에 붙박이다
+   * (바꾸고 옮기면 «가짜 등록» 이 된다, 2026-11-30 사용자). 이름은 글자로만 보인다
+   */
+  nameEditable?: boolean;
+  /** 표 머리(이름 · 사용)를 화면에서 숨긴다(낭독기에는 남긴다) — 메뉴 관리의 하위 메뉴처럼 여러 표가 이어질 때 */
+  headless?: boolean;
   /** 끝에 [삭제] 칸을 둘까(삭제 권한이 있을 때) — 단추는 지울 수 있는 줄(row.deletable)에만 */
   deleteColumn?: boolean;
   /** 줄이 없을 때 표 대신 보일 것 — 이 부품 안에서 그려야 마지막 줄을 지운 뒤에도 포커스 · 확인 창이 남는다 */
@@ -116,6 +123,8 @@ export const SortableRows = ({
   caption,
   detailHeader,
   hiddenIds = [],
+  nameEditable = true,
+  headless = false,
   deleteColumn = false,
   empty,
 }: Props) => {
@@ -220,7 +229,7 @@ export const SortableRows = ({
           >
             {/* 칸 너비를 고정해 카드마다 같은 자리에 오게 한다. 좁은 화면은 둘째 칸을 이름 밑으로 */}
             <Table aria-label={caption} className="table-fixed">
-              <TableHeader className="bg-muted">
+              <TableHeader className={headless ? 'collapse' : 'bg-muted'}>
                 <TableRow>
                   <TableHead className="w-28">
                     <span className="sr-only">순서</span>
@@ -250,6 +259,7 @@ export const SortableRows = ({
                     onArrow={d => moveByArrow(row.id, d)}
                   >
                     <RowFields
+                      nameEditable={nameEditable}
                       key={`${row.id}:${row.updatedAt}`}
                       kind={kind}
                       row={row}
@@ -373,6 +383,7 @@ const DraggableRow = ({
 const RowFields = ({
   kind,
   row,
+  nameEditable,
   editable,
   toggleable,
   showDetail,
@@ -381,6 +392,7 @@ const RowFields = ({
 }: {
   kind: keyof typeof ACTIONS;
   row: SortableRow;
+  nameEditable: boolean;
   editable: boolean;
   toggleable: boolean;
   showDetail: boolean;
@@ -432,25 +444,31 @@ const RowFields = ({
   return (
     <>
       <TableCell>
-        <label htmlFor={inputId} className="sr-only">
-          {row.defaultLabel ?? row.label} 이름
-        </label>
-        <Input
-          id={inputId}
-          value={label}
-          placeholder={row.defaultLabel}
-          maxLength={row.maxLength ?? 50}
-          disabled={!editable || pending}
-          onChange={e => setLabel(e.target.value)}
-          onBlur={saveLabel}
-          onKeyDown={e => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              saveLabel();
-            }
-          }}
-          className="max-w-xs"
-        />
+        {nameEditable ? (
+          <>
+            <label htmlFor={inputId} className="sr-only">
+              {row.defaultLabel ?? row.label} 이름
+            </label>
+            <Input
+              id={inputId}
+              value={label}
+              placeholder={row.defaultLabel}
+              maxLength={row.maxLength ?? 50}
+              disabled={!editable || pending}
+              onChange={e => setLabel(e.target.value)}
+              onBlur={saveLabel}
+              onKeyDown={e => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  saveLabel();
+                }
+              }}
+              className="max-w-xs"
+            />
+          </>
+        ) : (
+          <span className="font-medium">{row.label || row.defaultLabel}</span>
+        )}
         {showDetail && row.detail && (
           <p className="text-muted-foreground mt-1 truncate text-xs sm:hidden">{row.detail}</p>
         )}

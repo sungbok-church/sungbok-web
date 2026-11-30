@@ -188,6 +188,22 @@ const drop = (active: string, over: string | null) =>
     m.dragEnd?.({ active: { id: active }, over: over && { id: over } } as unknown as DragEndEvent)
   );
 
+describe('SortableRows — 이름 붙박이(메뉴 관리, 2026-11-30 사용자)', () => {
+  it('nameEditable=false 면 이름 칸 대신 이름 글자만 보인다(바꾼 이름 없으면 기본 이름)', () => {
+    render(
+      <SortableRows
+        kind="menus"
+        rows={[{ ...ROW, label: '' }]}
+        editable
+        caption="메뉴"
+        nameEditable={false}
+      />
+    );
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.getByText('코드 관리')).toBeInTheDocument();
+  });
+});
+
 describe('SortableRows — 끌어서 순서 바꾸기', () => {
   it('줄마다 이름을 단 손잡이와 위로 · 아래로 버튼이 있다 — 끝 줄의 바깥쪽 화살표는 꺼진다(ADR 0030)', () => {
     render(<SortableRows kind="menus" rows={ROWS} editable caption="메뉴" detailHeader="주소" />);
