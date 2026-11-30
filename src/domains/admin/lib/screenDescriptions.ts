@@ -15,5 +15,6 @@ export const SCREEN_DESCRIPTIONS: Record<string, string> = {
   resources: '설교 시트지(PDF · 한글)를 올립니다.',
   'home-hero': '홈 첫 화면의 사진 · 영상을 바꿉니다.',
   departments: '다음세대 부서의 소개 · 담당자 · 사진을 바꿉니다.',
+  worship: '홈 · 찾아오시는 길 · 부서 페이지의 예배 요일 · 시각 · 장소를 바꿉니다.',
   newcomers: '새가족 등록 · 문의 접수를 처리합니다.',
 };

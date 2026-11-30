@@ -127,10 +127,12 @@ export default function Intro({ dept, door, children }: IntroProps) {
   const info = (variant: 'desk' | 'mob') => (
     <div className={`en-info en-info--${variant}`}>
       <p className="en-facts text-b1-text">
-        <span>
-          {dept.worship.day} {dept.worship.time}
-        </span>
-        <span>{dept.worship.place}</span>
+        {/* 예배 하나가 한 칸(«요일 시각 · 장소») — 여럿이면(청년부 — 주일 · 수요) 어느 장소가 어느 예배인지 묶여 보이게 */}
+        {dept.worship.map((w, i) => (
+          <span key={i}>
+            {w.day} {w.time} · {w.place}
+          </span>
+        ))}
         <span>{dept.ages}</span>
       </p>
       <p className="en-intro text-b1-text">{dept.intro}</p>

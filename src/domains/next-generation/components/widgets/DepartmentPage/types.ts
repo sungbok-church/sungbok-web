@@ -31,7 +31,8 @@ export interface Department {
   tagline: string;
   /** 소개 문단 */
   intro: string;
-  worship: { day: string; time: string; place: string };
+  /** 예배 안내(예배 시간표의 그 부서 줄, 순서대로) — 없으면 그리지 않는다 */
+  worship: { day: string; time: string; place: string }[];
   staff: Staff[];
   /** 정보 덩어리 맨 아래 한 줄(처음 오는 가정 안내 등). 비면 그리지 않는다 */
   extra: string;

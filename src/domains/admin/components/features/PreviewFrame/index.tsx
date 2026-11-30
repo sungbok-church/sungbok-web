@@ -13,7 +13,9 @@ import {
 } from '@/domains/admin/lib/preview';
 import { type HomeHeroData, YOUTH_VIDEO_DEFAULT_ID } from '@/domains/home/api/homeHero';
 import { HomeLead } from '@/domains/home/components/widgets/HomeLead';
+import { formatKoTime, WORSHIP_DAY_LABEL } from '@/domains/home/api/worshipSchedule';
 import { WorshipTimes } from '@/domains/home/components/widgets/WorshipTimes';
+import type { WorshipServiceSummary } from '@/domains/home/data/worshipTimes';
 import { toDepartmentPage } from '@/domains/next-generation/api/departmentPage';
 import { parseYoutubeVideoId } from '@/domains/resources/api/resourceInput';
 import { toUploadedPhoto } from '@/shared/lib/uploadedPhoto';
@@ -26,7 +28,13 @@ import { readSupabaseEnv } from '@/shared/api/supabase/env';
 import { useEffect, useState } from 'react';
 
 /** 저장 전 값을 공개 화면 부품 그대로 — 주보는 주보 화면, 교회앨범은 앨범 화면, 주일광고 · 성복의 뜰은 «영상 한 편» 화면 */
-const Preview = ({ payload }: { payload: PreviewPayload }) => {
+const Preview = ({
+  payload,
+  worship,
+}: {
+  payload: PreviewPayload;
+  worship: readonly WorshipServiceSummary[];
+}) => {
   if (payload.menu === 'home-hero') {
     const v = payload.values;
     const photo = v.photo ? toUploadedPhoto(readSupabaseEnv()?.url ?? '', v.photo) : null;
@@ -45,14 +53,20 @@ const Preview = ({ payload }: { payload: PreviewPayload }) => {
       <>
         <HomeLead hero={hero} />
         <div className="bg-b1-bg relative z-0">
-          <WorshipTimes />
+          <WorshipTimes services={worship} />
         </div>
       </>
     );
   }
   if (payload.menu === 'departments') {
     const v = payload.values;
-    const page = toDepartmentPage(v.slug, readSupabaseEnv()?.url ?? '', {
+    // 예배 안내는 고치는 중인 줄(시각이 빈 줄은 뺀다)
+    const deptWorship = v.worship.flatMap(w =>
+      /^\d{2}:\d{2}$/.test(w.startsAt)
+        ? [{ day: WORSHIP_DAY_LABEL[w.day], time: formatKoTime(w.startsAt), place: w.place }]
+        : []
+    );
+    const page = toDepartmentPage(v.slug, readSupabaseEnv()?.url ?? '', deptWorship, {
       ...v,
       extra: v.extra.trim() || null,
       staff: v.staff.map(s => ({ ...s, greeting: s.greeting.trim() || null })),
@@ -91,7 +105,14 @@ const Preview = ({ payload }: { payload: PreviewPayload }) => {
  * 미리보기 틀(iframe) 안 — 부모(등록 · 수정 화면)가 보낸 저장 전 값을 공개 화면 부품 그대로 그린다(설계 6.10).
  * 붙으면 부모에게 «준비됨» 을 알리고, 값이 올 때마다 다시 그린다. 같은 출처 · 이 틀의 메뉴 메시지만 받는다.
  */
-export const PreviewFrame = ({ menu }: { menu: PreviewMenu }) => {
+export const PreviewFrame = ({
+  menu,
+  worship = [],
+}: {
+  menu: PreviewMenu;
+  /** 저장된 예배 시간표(홈 히어로 미리보기가 히어로 아래에 그린다) */
+  worship?: readonly WorshipServiceSummary[];
+}) => {
   const [payload, setPayload] = useState<PreviewPayload | null>(null);
 
   useEffect(() => {
@@ -105,5 +126,5 @@ export const PreviewFrame = ({ menu }: { menu: PreviewMenu }) => {
     return () => window.removeEventListener('message', onMessage);
   }, [menu]);
 
-  return payload ? <Preview payload={payload} /> : null;
+  return payload ? <Preview payload={payload} worship={worship} /> : null;
 };

@@ -65,4 +65,17 @@ describe('departmentSaveSchema', () => {
     const one = { ...valid.staff[0], id: STAFF };
     expect(departmentSaveSchema.safeParse({ ...valid, staff: [one, one] }).success).toBe(false);
   });
+  it('예배 줄은 넘기지 않아도 된다 — 넘기면 연 때의 목록과 함께, 한 줄씩 검사', () => {
+    expect(departmentSaveSchema.parse(valid).worship).toBeUndefined();
+    const W = '0190a0b0-0000-7000-8000-0000000000f1';
+    const rows = [
+      { id: W, day: 'SUNDAY', name: ' 영아부 ', startsAt: '11:30', place: '사랑성전 1F', note: '' },
+    ];
+    const seen = [{ id: W, updatedAt: 't' }];
+    const r = departmentSaveSchema.parse({ ...valid, worship: { rows, seen } });
+    expect(r.worship?.rows[0].name).toBe('영아부');
+    const bad = { ...valid, worship: { rows: [{ ...rows[0], place: '' }], seen } };
+    expect(departmentSaveSchema.safeParse(bad).success).toBe(false);
+    expect(departmentSaveSchema.safeParse({ ...valid, worship: { rows } }).success).toBe(false);
+  });
 });

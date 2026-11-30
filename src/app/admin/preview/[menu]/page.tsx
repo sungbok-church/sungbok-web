@@ -1,4 +1,5 @@
 import { AppProvider } from '@/app/_provider';
+import { loadWorshipServices } from '@/domains/home/api/worshipLoad.server';
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { PreviewFrame } from '@/domains/admin/components/features/PreviewFrame';
 import { Footer } from '@/shared/components/layout/Footer';
@@ -47,9 +48,11 @@ export default async function AdminPreviewPage({
       : target.path;
   // 공개 사이트와 같은 메뉴(관리자에서 바꾼 이름 · 순서)로 — 공개 키 · 캐시로 읽는다
   // 못 읽으면 코드 메뉴로(미리보기가 오류 화면이 되지 않게)
-  const [, nav] = await Promise.all([
+  // 홈 히어로는 아래 예배 시간표까지 그린다 — 저장된 시간표(공개 캐시). 부서의 예배 안내는 폼이 보낸 값
+  const [, nav, worship] = await Promise.all([
     requirePermission(menu, 'READ'),
     loadSiteNav().catch(() => siteNav),
+    menu === 'home-hero' ? loadWorshipServices() : [],
   ]);
   return (
     <AppProvider>
@@ -58,10 +61,10 @@ export default async function AdminPreviewPage({
         <main className="flex-1">
           {target.section ? (
             <SectionShell section={target.section} pathname={path}>
-              <PreviewFrame menu={menu as keyof typeof MENUS} />
+              <PreviewFrame menu={menu as keyof typeof MENUS} worship={worship} />
             </SectionShell>
           ) : (
-            <PreviewFrame menu={menu as keyof typeof MENUS} />
+            <PreviewFrame menu={menu as keyof typeof MENUS} worship={worship} />
           )}
         </main>
         <Footer />

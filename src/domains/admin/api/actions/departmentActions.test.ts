@@ -113,4 +113,47 @@ describe('saveDepartment', () => {
     expect(await saveDepartment(input)).toMatchObject({ error: { code: 'NO_PERMISSION' } });
     expect(m.write).not.toHaveBeenCalled();
   });
+
+  it('예배 줄을 넘기면 함께 저장하고 예배 시간표 태그도 지운다', async () => {
+    const W = '0190a0b0-0000-7000-8000-0000000000f1';
+    await saveDepartment({
+      ...input,
+      worship: {
+        rows: [
+          {
+            id: W,
+            day: 'SUNDAY',
+            name: '유년부',
+            startsAt: '11:30',
+            place: '소망성전 2F',
+            note: '',
+          },
+        ],
+        seen: [{ id: W, updatedAt: 'w1' }],
+      },
+    });
+    expect(m.rpc).toHaveBeenCalledWith(
+      'save_department',
+      expect.objectContaining({
+        p_worship: [
+          {
+            id: W,
+            day: 'SUNDAY',
+            name: '유년부',
+            starts_at: '11:30',
+            place: '소망성전 2F',
+            note: '',
+          },
+        ],
+        p_worship_seen: [{ id: W, updated_at: 'w1' }],
+      })
+    );
+    expect(m.updateTag).toHaveBeenCalledWith('worship');
+  });
+
+  it('예배 줄을 넘기지 않으면 예배는 그대로', async () => {
+    await saveDepartment(input);
+    expect(m.rpc.mock.calls[0][1]).not.toHaveProperty('p_worship');
+    expect(m.updateTag).not.toHaveBeenCalledWith('worship');
+  });
 });

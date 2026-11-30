@@ -1,5 +1,6 @@
 // 콘텐츠 미리보기(설계 6.10 — 사용자 결정 2026-11-20) — 등록 · 수정 화면이 저장하지 않은 지금 값을 미리보기 틀(iframe)에 보낸다.
 // 서버에 아무것도 남기지 않는다. 틀은 같은 출처(관리자 주소 아래)이고, 같은 출처의 메시지만 받는다.
+import type { WorshipDayCode } from '@/domains/home/api/worshipSchedule';
 import type { Album, BulletinIssue } from '@/domains/news/api/news.types';
 import type { DepartmentSlug } from '@/domains/next-generation/config/departmentSlug';
 import type { Resource } from '@/domains/resources/api/resource.types';
@@ -63,6 +64,8 @@ export type DepartmentPreviewValues = {
   extra: string;
   photos: FileItem[];
   staff: { name: string; roleLabel: string; greeting: string; photo: FileItem | null }[];
+  /** 고치는 중인 예배 줄(요일 값 · «HH:MM» · 장소) — 시각이 빈 줄은 틀이 뺀다 */
+  worship: { day: WorshipDayCode; startsAt: string; place: string }[];
 };
 
 /** 홈 히어로 — 종류 · 대표 사진(한 장) · 유튜브 주소(글자 그대로 — 틀이 영상 id 로 바꾼다) */

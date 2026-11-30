@@ -1,8 +1,14 @@
 // DB 의 부서 한 곳 → 공개 부서 페이지(DepartmentPage)의 값 — 공개 저장소와 관리자 미리보기가 같이 쓴다(설계 6.13).
-// 이름 · 예배 요일/시간/장소는 코드(DEPARTMENT_INFO), 소개 · 담당자 · 사진은 DB. 사진은 순서대로, 첫 장이 도입부.
+// 이름은 코드(DEPARTMENT_INFO), 예배 안내는 예배 시간표(worship_services — 그 부서 줄), 소개 · 담당자 · 사진은 DB.
+// 사진은 순서대로, 첫 장이 도입부.
 import { toUploadedPhoto } from '@/shared/lib/uploadedPhoto';
 
-import type { DepartmentPageProps, Photo, Staff } from '../components/widgets/DepartmentPage/types';
+import type {
+  Department,
+  DepartmentPageProps,
+  Photo,
+  Staff,
+} from '../components/widgets/DepartmentPage/types';
 import { DEPARTMENT_INFO } from '../config/departmentInfo';
 import type { DepartmentSlug } from '../config/departmentSlug';
 
@@ -20,6 +26,7 @@ export type DepartmentData = {
 export const toDepartmentPage = (
   slug: DepartmentSlug,
   baseUrl: string,
+  worship: Department['worship'],
   data: DepartmentData
 ): DepartmentPageProps => {
   const info = DEPARTMENT_INFO[slug];
@@ -39,7 +46,7 @@ export const toDepartmentPage = (
   return {
     dept: {
       name: info.name,
-      worship: info.worship,
+      worship,
       ages: data.ages,
       tagline: data.tagline,
       intro: data.intro,

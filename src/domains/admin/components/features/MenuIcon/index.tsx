@@ -1,6 +1,7 @@
 import {
   BookOpenIcon,
   BracesIcon,
+  CalendarClockIcon,
   FileTextIcon,
   FilesIcon,
   ImageIcon,
@@ -36,6 +37,7 @@ export const MENU_ICONS: Record<string, LucideIcon> = {
   resources: FileTextIcon,
   'home-hero': ImageIcon,
   departments: SproutIcon,
+  worship: CalendarClockIcon,
   newcomers: UserPlusIcon,
   users: UsersIcon,
   groups: ShieldCheckIcon,

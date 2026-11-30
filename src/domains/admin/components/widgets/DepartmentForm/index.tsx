@@ -18,6 +18,10 @@ import {
 } from '@/domains/admin/components/features/SortableArea';
 import { PreviewDialog } from '@/domains/admin/components/features/PreviewDialog';
 import {
+  type WorshipEditorRow,
+  WorshipRowsEditor,
+} from '@/domains/admin/components/widgets/WorshipRowsEditor';
+import {
   useFormDraft,
   useSaveShortcut,
   useUnsavedGuard,
@@ -28,6 +32,7 @@ import {
   MAX_DEPARTMENT_STAFF,
 } from '@/domains/admin/lib/input/departmentInput';
 import type { FileItem } from '@/domains/admin/lib/input/fileInput';
+import { worshipRowsSchema } from '@/domains/admin/lib/input/worshipInput';
 import { notifyResult } from '@/domains/admin/lib/notify';
 import type { DepartmentSlug } from '@/domains/next-generation/config/departmentSlug';
 import { Button } from '@/shared/components/ui/button';
@@ -69,6 +74,8 @@ export type DepartmentValues = {
   extra: string;
   photos: FileItem[];
   staff: DepartmentStaffValues[];
+  /** 이 부서의 예배 줄(예배 시간표와 같은 값) */
+  worship: WorshipEditorRow[];
 };
 
 interface Props {
@@ -81,9 +88,15 @@ interface Props {
   cancelHref: string;
   /** [직분 편집] — 직분 목록(공통코드 STAFF_ROLE)을 이 화면에서 고친다(서버가 그려 넘긴다, 권한이 없으면 없음) */
   roleEditor?: ReactNode;
+  /** 화면을 연 때의 예배 줄(id · 수정 시각) — 그 사이 «예배 시간표» 화면에서 바뀌었으면 저장하지 않는다 */
+  worshipSeen: { id: string; updatedAt: string }[];
+  /** 부서 이름(새 예배 줄의 처음 이름) */
+  name: string;
 }
 
-const formSchema = departmentSaveSchema.omit({ slug: true, updatedAt: true });
+const formSchema = departmentSaveSchema
+  .omit({ slug: true, updatedAt: true, worship: true })
+  .extend({ worship: worshipRowsSchema });
 const newKey = () => `new-${crypto.randomUUID()}`;
 
 /**
@@ -99,6 +112,8 @@ export const DepartmentForm = ({
   roles,
   cancelHref,
   roleEditor,
+  worshipSeen,
+  name,
 }: Props) => {
   // 올리기 칸이 여럿(사진 · 담당자마다) — 하나라도 올리는 중이면 저장을 막는다
   const [busy, setBusy] = useState<Record<string, boolean>>({});
@@ -112,7 +127,12 @@ export const DepartmentForm = ({
     defaultValues: initial,
     validators: { onSubmit: zodFormValidator(formSchema, { nested: ['staff'] }) },
     onSubmit: async ({ value }) => {
-      const result = await saveDepartment({ ...value, slug, updatedAt });
+      const result = await saveDepartment({
+        ...value,
+        slug,
+        updatedAt,
+        worship: { rows: value.worship, seen: worshipSeen },
+      });
       if (!result.ok) applyServerErrors(result, serverFieldError(form));
       else {
         draft.clear();
@@ -151,6 +171,7 @@ export const DepartmentForm = ({
     )?.focus();
   }, [values.staff]);
   const dirty = useStore(form.store, s => s.isDirty);
+  const attempted = useStore(form.store, s => s.submissionAttempts > 0);
   const submitting = useStore(form.store, s => s.isSubmitting);
   const draft = useFormDraft<DepartmentValues>({
     userId,
@@ -186,6 +207,7 @@ export const DepartmentForm = ({
                 if (typeof saved[k] === 'string') form.setFieldValue(k, saved[k]);
               if (saved.photos) form.setFieldValue('photos', saved.photos);
               if (saved.staff) form.setFieldValue('staff', saved.staff);
+              if (saved.worship) form.setFieldValue('worship', saved.worship);
             })
           }
         />
@@ -231,6 +253,29 @@ export const DepartmentForm = ({
               {field => <TextField field={field} id="dept-extra" label="맨 아래 한 줄" max={300} />}
             </form.Field>
           </FieldGroup>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>예배</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {/* «예배 시간표» 화면과 같은 값 — 여기서 고치면 홈 · 찾아오시는 길의 시간표도 바뀐다 */}
+          <form.Field name="worship">
+            {field => (
+              <WorshipRowsEditor
+                idPrefix="dept-worship"
+                caption={`${name} 예배`}
+                layout="compact"
+                rows={field.state.value}
+                onChange={next => field.handleChange(next)}
+                showErrors={attempted}
+                disabled={submitting}
+                newName={name}
+              />
+            )}
+          </form.Field>
         </CardContent>
       </Card>
 
@@ -506,6 +551,11 @@ export const DepartmentForm = ({
                   roleLabel: roleLabel(s.roleId),
                   greeting: s.greeting,
                   photo: s.photo[0] ?? null,
+                })),
+                worship: values.worship.map(w => ({
+                  day: w.day,
+                  startsAt: w.startsAt,
+                  place: w.place,
                 })),
               },
             }}

@@ -446,6 +446,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"worship_services": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"day": Database["public"]['Enums']["worship_day"],"department": Database["public"]['Enums']["department_slug"] | null,"id": string,"name": string,"note": string | null,"place": string,"sort": number,"starts_at": string,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"day": Database["public"]['Enums']["worship_day"],"department"?: Database["public"]['Enums']["department_slug"] | null,"id"?: string,"name": string,"note"?: string | null,"place": string,"sort": number,"starts_at": string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"day"?: Database["public"]['Enums']["worship_day"],"department"?: Database["public"]['Enums']["department_slug"] | null,"id"?: string,"name"?: string,"note"?: string | null,"place"?: string,"sort"?: number,"starts_at"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"youtube_sync": {
                   Row: {
                     "claimed_at": string | null,"page": string,"synced_at": string | null
@@ -521,7 +535,7 @@ isOneToOne: false
 { Args: { "p_page": string,"p_rows": Json }; Returns: number
                            },
 "save_department":
-{ Args: { "p_ages": string,"p_extra": string,"p_intro": string,"p_photos_list_id": string,"p_slug": Database["public"]['Enums']["department_slug"],"p_staff": Json,"p_tagline": string,"p_updated_at": string }; Returns: string
+{ Args: { "p_ages": string,"p_extra": string,"p_intro": string,"p_photos_list_id": string,"p_slug": Database["public"]['Enums']["department_slug"],"p_staff": Json,"p_tagline": string,"p_updated_at": string,"p_worship"?: Json,"p_worship_seen"?: Json }; Returns: string
                            },
 "save_group":
 { Args: { "p_description": string,"p_id": string,"p_is_active": boolean,"p_name": string,"p_permissions": (string)[],"p_seen_permissions": (string)[],"p_updated_at": string }; Returns: string
@@ -529,12 +543,15 @@ isOneToOne: false
 "save_user":
 { Args: { "p_department": Database["public"]['Enums']["department_slug"],"p_group_ids": (string)[],"p_id": string,"p_is_active": boolean,"p_name": string,"p_seen_group_ids": (string)[],"p_updated_at": string }; Returns: string
                            },
+"save_worship":
+{ Args: { "p_department"?: Database["public"]['Enums']["department_slug"],"p_rows": Json,"p_seen": Json }; Returns: boolean
+                           },
 "storage_usage":
 { Args: Record<PropertyKey, never>; Returns: number
                            }
           }
           Enums: {
-            "audit_action": "INSERT"|"UPDATE"|"DELETE"|"EXPORT","content_status": "DRAFT"|"PUBLISHED","date_source": "EVENT"|"UPLOAD","department_slug": "INFANT"|"KINDERGARTEN"|"LOWER_ELEMENTARY"|"ELEMENTARY"|"MIDDLE"|"HIGH"|"YOUNG_ADULT"|"ENGLISH","file_kind": "IMAGE"|"PDF"|"HWP","hero_media_kind": "PHOTO"|"YOUTUBE","menu_area": "ADMIN"|"SITE","newcomer_intent": "REGISTER"|"INQUIRY","newcomer_status": "NEW"|"CONTACTED"|"DONE","news_feed": "ANNOUNCEMENTS"|"GARDEN","permission_action": "READ"|"CREATE"|"UPDATE"|"DELETE"|"PURGE"|"EXPORT"|"HISTORY","resource_section": "SUNDAY"|"SERIES"|"SEASONAL"
+            "audit_action": "INSERT"|"UPDATE"|"DELETE"|"EXPORT","content_status": "DRAFT"|"PUBLISHED","date_source": "EVENT"|"UPLOAD","department_slug": "INFANT"|"KINDERGARTEN"|"LOWER_ELEMENTARY"|"ELEMENTARY"|"MIDDLE"|"HIGH"|"YOUNG_ADULT"|"ENGLISH","file_kind": "IMAGE"|"PDF"|"HWP","hero_media_kind": "PHOTO"|"YOUTUBE","menu_area": "ADMIN"|"SITE","newcomer_intent": "REGISTER"|"INQUIRY","newcomer_status": "NEW"|"CONTACTED"|"DONE","news_feed": "ANNOUNCEMENTS"|"GARDEN","permission_action": "READ"|"CREATE"|"UPDATE"|"DELETE"|"PURGE"|"EXPORT"|"HISTORY","resource_section": "SUNDAY"|"SERIES"|"SEASONAL","worship_day": "SUNDAY"|"DAWN"|"WEDNESDAY"|"FRIDAY"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -650,7 +667,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "audit_action": ["INSERT", "UPDATE", "DELETE", "EXPORT"],"content_status": ["DRAFT", "PUBLISHED"],"date_source": ["EVENT", "UPLOAD"],"department_slug": ["INFANT", "KINDERGARTEN", "LOWER_ELEMENTARY", "ELEMENTARY", "MIDDLE", "HIGH", "YOUNG_ADULT", "ENGLISH"],"file_kind": ["IMAGE", "PDF", "HWP"],"hero_media_kind": ["PHOTO", "YOUTUBE"],"menu_area": ["ADMIN", "SITE"],"newcomer_intent": ["REGISTER", "INQUIRY"],"newcomer_status": ["NEW", "CONTACTED", "DONE"],"news_feed": ["ANNOUNCEMENTS", "GARDEN"],"permission_action": ["READ", "CREATE", "UPDATE", "DELETE", "PURGE", "EXPORT", "HISTORY"],"resource_section": ["SUNDAY", "SERIES", "SEASONAL"]
+            "audit_action": ["INSERT", "UPDATE", "DELETE", "EXPORT"],"content_status": ["DRAFT", "PUBLISHED"],"date_source": ["EVENT", "UPLOAD"],"department_slug": ["INFANT", "KINDERGARTEN", "LOWER_ELEMENTARY", "ELEMENTARY", "MIDDLE", "HIGH", "YOUNG_ADULT", "ENGLISH"],"file_kind": ["IMAGE", "PDF", "HWP"],"hero_media_kind": ["PHOTO", "YOUTUBE"],"menu_area": ["ADMIN", "SITE"],"newcomer_intent": ["REGISTER", "INQUIRY"],"newcomer_status": ["NEW", "CONTACTED", "DONE"],"news_feed": ["ANNOUNCEMENTS", "GARDEN"],"permission_action": ["READ", "CREATE", "UPDATE", "DELETE", "PURGE", "EXPORT", "HISTORY"],"resource_section": ["SUNDAY", "SERIES", "SEASONAL"],"worship_day": ["SUNDAY", "DAWN", "WEDNESDAY", "FRIDAY"]
           }
         }
 } as const

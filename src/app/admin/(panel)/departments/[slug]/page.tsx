@@ -1,6 +1,7 @@
 import { ItemEditDialog } from '@/domains/admin/components/widgets/ItemEditDialog';
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { loadDepartment, loadStaffRoles } from '@/domains/admin/api/server/department.server';
+import { loadWorshipGroups } from '@/domains/admin/api/server/worship.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
 import { HistorySheet } from '@/domains/admin/components/features/HistorySheet';
 import { PageHeader } from '@/domains/admin/components/features/PageHeader';
@@ -36,11 +37,13 @@ const departmentScreen = async (params: Params) => {
   const { slug } = await params;
   if (!isSlug(slug)) notFound();
   const supabase = await createSupabaseServerClient();
-  const [ctx, limit, dept] = await Promise.all([
+  const [ctx, limit, dept, worship] = await Promise.all([
     requirePermission('departments', 'UPDATE'),
     supabase.rpc('my_department_limit'),
     loadDepartment(supabase, slug),
+    loadWorshipGroups(supabase),
   ]);
+  const worshipRows = worship.departments[slug];
   if ((limit.data && limit.data !== toDbSlug(slug)) || !dept) notFound();
   const roles = await loadStaffRoles(
     supabase,
@@ -69,7 +72,10 @@ const departmentScreen = async (params: Params) => {
         }
       />
       <DepartmentForm
-        key={dept.updatedAt}
+        // 예배 줄이 «예배 시간표» 화면에서 바뀌어도 새로 그린다
+        key={`${dept.updatedAt}:${worshipRows.map(r => r.updatedAt).join(',')}`}
+        name={name}
+        worshipSeen={worshipRows.map(r => ({ id: r.id, updatedAt: r.updatedAt }))}
         userId={ctx.user.id}
         slug={slug}
         updatedAt={dept.updatedAt}
@@ -90,6 +96,15 @@ const departmentScreen = async (params: Params) => {
           extra: dept.extra,
           photos: dept.photos,
           staff: dept.staff.map(s => ({ key: s.id, ...s })),
+          worship: worshipRows.map(r => ({
+            key: r.id,
+            id: r.id,
+            day: r.day,
+            name: r.name,
+            startsAt: r.startsAt,
+            place: r.place,
+            note: r.note,
+          })),
         }}
       />
     </>

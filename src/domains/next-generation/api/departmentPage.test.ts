@@ -12,8 +12,12 @@ const file = (p: string, alt: string | null = null) => ({
 });
 
 describe('toDepartmentPage — DB 의 부서 → 공개 부서 페이지', () => {
-  it('코드의 이름 · 예배 정보에 DB 의 소개 · 담당자 · 사진(순서대로)을 붙인다', () => {
-    const page = toDepartmentPage('infant', B, {
+  it('코드의 이름에 DB 의 예배 안내 · 소개 · 담당자 · 사진(순서대로)을 붙인다', () => {
+    const worship = [
+      { day: '주일', time: '오전 11:30', place: '사랑성전 1F' },
+      { day: '수요일', time: '오전 10:30', place: '사랑성전 1F' },
+    ];
+    const page = toDepartmentPage('infant', B, worship, {
       ages: '1~4세',
       tagline: '한 줄',
       intro: '소개',
@@ -26,7 +30,7 @@ describe('toDepartmentPage — DB 의 부서 → 공개 부서 페이지', () =>
     });
     expect(page.dept).toMatchObject({
       name: '영아부',
-      worship: { day: '주일', time: '오전 11:30', place: '사랑성전 1F' },
+      worship,
       ages: '1~4세',
       extra: '',
     });
@@ -49,7 +53,7 @@ describe('toDepartmentPage — DB 의 부서 → 공개 부서 페이지', () =>
     });
   });
   it('크기를 모르는 사진은 뺀다', () => {
-    const page = toDepartmentPage('high', B, {
+    const page = toDepartmentPage('high', B, [], {
       ages: '고1~3',
       tagline: 't',
       intro: 'i',

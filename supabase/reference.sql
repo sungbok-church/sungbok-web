@@ -108,6 +108,8 @@ with spec (key, parent_key, default_label, path, sort, is_locked, actions) as (
        '{READ,UPDATE,HISTORY}'),
     ('departments',   'site-screens', '다음세대 부서', '/admin/departments',  20, false,
        '{READ,UPDATE,HISTORY}'),
+    ('worship',       'site-screens', '예배 시간표',  '/admin/worship',       30, false,
+       '{READ,UPDATE}'),
     ('newcomers',     'intake',       '새가족',       '/admin/newcomers',     10, false,
        '{READ,UPDATE,EXPORT,PURGE,HISTORY}'),
     ('users',         'system',       '사용자',       '/admin/users',         10, true,
@@ -194,6 +196,35 @@ on conflict (area, key) do update set
   path          = excluded.path,
   is_locked     = excluded.is_locked,
   is_active     = public.menus.is_active or excluded.is_locked;
+
+-- ----------------------------------------------------------------------------
+-- 예배 시간표 처음 줄(2026-11-30 — 코드의 표를 옮긴다). 표가 비어 있을 때만 넣는다(화면에서 고친 값을 덮지 않는다).
+-- 부서가 비면 장년 예배. 순서(sort)는 무리(장년 · 부서) 안의 순서.
+-- ----------------------------------------------------------------------------
+
+insert into public.worship_services (department, sort, day, name, starts_at, place, note)
+select v.department::public.department_slug, v.sort, v.day::public.worship_day, v.name, v.starts_at::time, v.place, v.note
+  from (values
+    (null, 1, 'SUNDAY',    '주일 1부',      '07:00', '예루살렘성전 3F', null),
+    (null, 2, 'SUNDAY',    '주일 2부',      '09:00', '예루살렘성전 3F', null),
+    (null, 3, 'SUNDAY',    '주일 3부',      '11:30', '예루살렘성전 3F', null),
+    (null, 4, 'SUNDAY',    '주일 4부',      '13:30', '예루살렘성전 3F', null),
+    (null, 5, 'SUNDAY',    '주일 5부',      '15:30', '예루살렘성전 3F', null),
+    (null, 6, 'DAWN',      '새벽예배',      '05:30', '임마누엘성전 3F', '월~금'),
+    (null, 7, 'WEDNESDAY', '수요예배',      '19:30', '임마누엘성전 3F', null),
+    (null, 8, 'FRIDAY',    '금요생수의강',  '20:30', '예루살렘성전 3F', null),
+    ('INFANT',           1, 'SUNDAY',    '영아부',        '11:30', '사랑성전 1F',     null),
+    ('KINDERGARTEN',     1, 'SUNDAY',    '유치부',        '11:30', '믿음성전 2F',     null),
+    ('LOWER_ELEMENTARY', 1, 'SUNDAY',    '유년부',        '11:30', '소망성전 2F',     null),
+    ('ELEMENTARY',       1, 'SUNDAY',    '초등부',        '11:30', '화평성전 4F',     null),
+    ('MIDDLE',           1, 'SUNDAY',    '중등부',        '11:30', '벧엘성전 4F',     null),
+    ('HIGH',             1, 'SUNDAY',    '고등부',        '09:00', '벧엘성전 4F',     null),
+    ('ENGLISH',          1, 'SUNDAY',    '영어예배',      '14:00', '벧엘성전 4F',     null),
+    ('YOUNG_ADULT',      1, 'SUNDAY',    '청년부',        '13:30', '예루살렘성전 3F', null),
+    -- 요일을 앞에 — «청년수요예배» 아님(기획 D9)
+    ('YOUNG_ADULT',      2, 'WEDNESDAY', '수요 청년예배', '20:30', '벧엘성전 4F',     null)
+  ) as v (department, sort, day, name, starts_at, place, note)
+ where not exists (select 1 from public.worship_services);
 
 -- ----------------------------------------------------------------------------
 -- 처음 그룹(설계 11절 3번) — 새로 만들 때만 처음 권한을 준다.

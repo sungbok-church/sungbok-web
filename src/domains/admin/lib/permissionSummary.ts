@@ -44,7 +44,7 @@ export const menuDigest = (granted: readonly GrantedMenu[]) => {
 };
 
 /** 담당 부서가 범위를 정하는 메뉴 — «다음세대 부서» 는 그 부서만 고치고, «사용자» 는 그 부서 사람만 관리한다(my_department_limit) */
-const DEPARTMENT_MENUS: readonly string[] = ['departments', 'users'];
+const DEPARTMENT_MENUS: readonly string[] = ['departments', 'worship', 'users'];
 
 /** summaryLines 의 notes — 담당 부서를 그 메뉴 이름 뒤에 붙인다(부서가 없으면 아무것도) */
 export const departmentNotes = (department: string): Record<string, string> =>

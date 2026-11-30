@@ -2,10 +2,13 @@ import { WorshipTimesTable } from '@/domains/home/components/widgets/WorshipTime
 import { Section } from '@/domains/home/components/features/Section';
 import { SectionTitle } from '@/domains/home/components/features/SectionTitle';
 import { Reveal } from '@/shared/components/features/Reveal';
+import type { WorshipServiceSummary } from '@/domains/home/data/worshipTimes';
 import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 
-export const WorshipTimes = () => {
+/** 홈 «이번 주 예배» — 예배를 못 읽었으면(빌드 · 개발에서 DB 실패) 섹션째 그리지 않는다 */
+export const WorshipTimes = ({ services }: { services: readonly WorshipServiceSummary[] }) => {
+  if (services.length === 0) return null;
   return (
     <Section id="worship">
       <Reveal>
@@ -24,7 +27,7 @@ export const WorshipTimes = () => {
         />
       </Reveal>
 
-      <WorshipTimesTable />
+      <WorshipTimesTable services={services} />
     </Section>
   );
 };

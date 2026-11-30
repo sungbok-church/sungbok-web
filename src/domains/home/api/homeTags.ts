@@ -2,3 +2,6 @@
 
 /** 홈 히어로(종류 · 대표 사진 · 유튜브) */
 export const HOME_HERO_TAG = 'home-hero';
+
+/** 예배 시간표(홈 «이번 주 예배» · 찾아오시는 길 · 다음세대 부서 페이지의 예배 안내) */
+export const WORSHIP_TAG = 'worship';

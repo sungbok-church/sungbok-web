@@ -53,6 +53,7 @@ create type public.audit_action      as enum ('INSERT', 'UPDATE', 'DELETE', 'EXP
 create type public.hero_media_kind   as enum ('PHOTO', 'YOUTUBE');
 create type public.department_slug   as enum ('INFANT', 'KINDERGARTEN', 'LOWER_ELEMENTARY', 'ELEMENTARY',
                                               'MIDDLE', 'HIGH', 'YOUNG_ADULT', 'ENGLISH');
+create type public.worship_day       as enum ('SUNDAY', 'DAWN', 'WEDNESDAY', 'FRIDAY');
 
 -- ----------------------------------------------------------------------------
 -- id 생성 — uuid v7(RFC 9562). Postgres 18 의 내장 uuidv7() 이 Supabase 에 열리면 본문만
@@ -425,7 +426,7 @@ create table public.home_hero (
 );
 
 -- 다음세대 부서 — 8줄 고정(가져오기 스크립트가 만든다. 화면에서 추가 · 삭제하지 않는다).
--- 부서 이름과 예배 요일 · 시간 · 장소는 코드에 남는다(설계 6.13).
+-- 부서 이름은 코드에 남는다(설계 6.13). 예배 요일 · 시간 · 장소는 예배 시간표(worship_services)의 그 부서 줄.
 create table public.departments (
   id             uuid primary key default private.uuid_v7(),
   slug           public.department_slug not null unique,
@@ -459,6 +460,26 @@ create table public.department_staff (
   foreign key (role_group, role_id) references public.codes (group_key, id)
 );
 create index department_staff_role_idx on public.department_staff (role_group, role_id);
+
+-- 예배 시간표(2026-11-30 사용자 — 코드에서 DB 로) — 홈 «이번 주 예배» · 찾아오시는 길 · 다음세대 부서 페이지가 읽는다.
+-- 부서가 비면 장년 예배, 있으면 그 부서의 예배(부서 담당자가 자기 부서 줄을 고친다 — can_edit_worship).
+-- 무리(장년 · 부서 하나)마다 화면이 통째로 저장한다(save_worship · save_department). sort 는 무리 안의 순서.
+create table public.worship_services (
+  id          uuid primary key default private.uuid_v7(),
+  department  public.department_slug,
+  sort        integer not null,
+  day         public.worship_day not null,
+  name        text not null check (char_length(btrim(name)) between 1 and 30),
+  starts_at   time not null,
+  place       text not null check (char_length(btrim(place)) between 1 and 50),
+  -- 반복 안내(새벽예배 «월~금» 등)
+  note        text check (char_length(note) <= 30),
+  created_at  timestamptz not null default now(),
+  created_by  uuid,
+  updated_at  timestamptz not null default now(),
+  updated_by  uuid
+);
+create index worship_services_department_idx on public.worship_services (department, sort);
 
 -- ----------------------------------------------------------------------------
 -- 새가족 · 스팸 제한 · 변경 이력
@@ -982,7 +1003,9 @@ create function public.save_department(
   p_intro text,
   p_extra text,
   p_photos_list_id uuid,
-  p_staff jsonb
+  p_staff jsonb,
+  p_worship jsonb default null,
+  p_worship_seen jsonb default null
 ) returns timestamptz
 language plpgsql
 set search_path = ''
@@ -991,6 +1014,10 @@ declare
   dept uuid;
   saved timestamptz;
 begin
+  -- 예배 시간표 줄도 함께(p_worship 가 null 이면 그대로). 화면을 연 뒤 «예배 시간표» 화면에서 바뀌었으면 아무것도 바꾸지 않는다
+  if p_worship is not null and private.worship_changed(p_slug, p_worship_seen) then
+    return null;
+  end if;
   update public.departments
      set ages = p_ages, tagline = p_tagline, intro = p_intro, extra = nullif(btrim(p_extra), ''),
          photos_list_id = p_photos_list_id
@@ -1014,7 +1041,77 @@ begin
          (x.e ->> 'photo_list_id')::uuid
     from jsonb_array_elements(coalesce(p_staff, '[]')) with ordinality as x (e, ord)
    where x.e ->> 'id' is null;
+  if p_worship is not null then
+    perform private.replace_worship(p_slug, p_worship);
+  end if;
   return saved;
+end
+$$;
+
+-- 예배 시간표 한 무리(부서 · null 이면 장년)를 화면을 연 때와 비교 — p_seen = 그때 읽은 [{id, updated_at}, …].
+-- 줄이 더해졌거나 빠졌거나 고쳐졌으면 참. 같은 무리를 동시에 저장하면 차례로 돌게 무리를 잠근다(트랜잭션 끝까지).
+create function private.worship_changed(p_department public.department_slug, p_seen jsonb) returns boolean
+language plpgsql
+set search_path = ''
+as $$
+declare
+  changed boolean;
+begin
+  perform pg_advisory_xact_lock(hashtext('worship_services:' || coalesce(p_department::text, '')));
+  with cur as (
+    select w.id, w.updated_at from public.worship_services w where w.department is not distinct from p_department
+  ), seen as (
+    select (e ->> 'id')::uuid as id, (e ->> 'updated_at')::timestamptz as updated_at
+      from jsonb_array_elements(coalesce(p_seen, '[]')) e
+  )
+  select exists (select * from cur except select * from seen)
+      or exists (select * from seen except select * from cur)
+    into changed;
+  return changed;
+end
+$$;
+
+-- 예배 시간표 한 무리를 화면의 목록으로 바꾼다 — p_rows = [{id(새 줄은 null), day, name, starts_at, place, note}, …],
+-- 이 순서가 sort(1, 2, …). 목록에 없는 줄은 지운다. 값이 그대로인 줄은 고치지 않는다(수정 시각 · 변경 이력이 남지 않게).
+-- 로그인한 사람의 권한으로 돈다 — 다룰 수 없는 무리면 행 권한이 막는다(can_edit_worship).
+create function private.replace_worship(p_department public.department_slug, p_rows jsonb) returns void
+language plpgsql
+set search_path = ''
+as $$
+begin
+  delete from public.worship_services w
+   where w.department is not distinct from p_department
+     and w.id not in (
+       select (e ->> 'id')::uuid from jsonb_array_elements(coalesce(p_rows, '[]')) e where e ->> 'id' is not null
+     );
+  update public.worship_services w
+     set sort = x.ord, day = (x.e ->> 'day')::public.worship_day, name = btrim(x.e ->> 'name'),
+         starts_at = (x.e ->> 'starts_at')::time, place = btrim(x.e ->> 'place'), note = nullif(btrim(x.e ->> 'note'), '')
+    from jsonb_array_elements(coalesce(p_rows, '[]')) with ordinality as x (e, ord)
+   where w.department is not distinct from p_department and w.id = (x.e ->> 'id')::uuid
+     and (w.sort, w.day, w.name, w.starts_at, w.place, w.note) is distinct from
+         (x.ord::integer, (x.e ->> 'day')::public.worship_day, btrim(x.e ->> 'name'), (x.e ->> 'starts_at')::time,
+          btrim(x.e ->> 'place'), nullif(btrim(x.e ->> 'note'), ''));
+  insert into public.worship_services (department, sort, day, name, starts_at, place, note)
+  select p_department, x.ord, (x.e ->> 'day')::public.worship_day, btrim(x.e ->> 'name'), (x.e ->> 'starts_at')::time,
+         btrim(x.e ->> 'place'), nullif(btrim(x.e ->> 'note'), '')
+    from jsonb_array_elements(coalesce(p_rows, '[]')) with ordinality as x (e, ord)
+   where x.e ->> 'id' is null;
+end
+$$;
+
+-- «예배 시간표» 화면의 무리 하나 저장 — 화면을 연 뒤 바뀌었으면 아무것도 바꾸지 않고 false. 부서를 빼면(null) 장년 무리.
+create function public.save_worship(p_seen jsonb, p_rows jsonb, p_department public.department_slug default null)
+returns boolean
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if private.worship_changed(p_department, p_seen) then
+    return false;
+  end if;
+  perform private.replace_worship(p_department, p_rows);
+  return true;
 end
 $$;
 
@@ -1138,6 +1235,19 @@ as $$
   )
 $$;
 
+-- 로그인한 사람이 이 무리(부서 · 비면 장년)의 예배 시간표 줄을 다룰 수 있는가 — «예배 시간표» 수정 권한, 또는 부서 줄이면
+-- «다음세대 부서» 수정 권한. 줄 더하기 · 빼기도 «수정»이다(화면이 무리를 통째로 저장한다 — 부서 담당자와 같다).
+-- 어느 쪽이든 부서 범위(my_department_limit)가 정해진 사람은 자기 부서 줄만(장년 줄은 못 한다).
+create function private.can_edit_worship(p_department public.department_slug)
+returns boolean
+language sql stable security definer
+set search_path = ''
+as $$
+  select (private.has_permission('worship', 'UPDATE')
+          or (p_department is not null and private.has_permission('departments', 'UPDATE')))
+     and (public.my_department_limit() is null or public.my_department_limit() = p_department)
+$$;
+
 -- 이 묶음에 파일을 넣고 · 빼고 · 순서를 바꿀 수 있는가.
 --   · 이미 글에 붙은 묶음 = 그 글을 고치는 것이라 «수정» 권한(부서 묶음은 부서 범위까지).
 --     다만 자기가 등록한 임시저장 글의 묶음은 «등록» 권한으로도 된다(시트지 영상 연결과 같은 기준).
@@ -1250,6 +1360,7 @@ begin
     when 'home_hero'         then 'home-hero'
     when 'departments'       then 'departments'
     when 'department_staff'  then 'departments'
+    when 'worship_services'  then 'worship'
     when 'newcomers'         then 'newcomers'
     when 'profiles'          then 'users'
     when 'user_groups'       then 'users'
@@ -1962,6 +2073,7 @@ create trigger stamp before insert or update on public.resources         for eac
 create trigger stamp before insert or update on public.home_hero         for each row execute function private.stamp();
 create trigger stamp before insert or update on public.departments       for each row execute function private.stamp();
 create trigger stamp before insert or update on public.department_staff  for each row execute function private.stamp();
+create trigger stamp before insert or update on public.worship_services  for each row execute function private.stamp();
 create trigger stamp before insert or update on public.newcomers         for each row execute function private.stamp();
 create trigger stamp before insert on public.user_groups       for each row execute function private.stamp_created();
 create trigger stamp before insert on public.group_permissions for each row execute function private.stamp_created();
@@ -2036,6 +2148,8 @@ create trigger audit after insert or update or delete on public.departments
   for each row execute function private.audit_row();
 create trigger audit after insert or update or delete on public.department_staff
   for each row execute function private.audit_row('department_id', 'departments');
+create trigger audit after insert or update or delete on public.worship_services
+  for each row execute function private.audit_row();
 create trigger audit after insert or update or delete on public.newcomers
   for each row execute function private.audit_row('', '', 'name,phone,message,note');
 
@@ -2064,6 +2178,7 @@ alter table public.resource_videos     enable row level security;
 alter table public.home_hero           enable row level security;
 alter table public.departments         enable row level security;
 alter table public.department_staff    enable row level security;
+alter table public.worship_services    enable row level security;
 alter table public.newcomers           enable row level security;
 alter table public.submission_attempts enable row level security;
 alter table public.youtube_videos      enable row level security;
@@ -2296,6 +2411,14 @@ create policy department_staff_update on public.department_staff for update to a
 create policy department_staff_delete on public.department_staff for delete to authenticated
   using (private.can_edit_department_id(department_id));
 
+create policy worship_services_select on public.worship_services for select to anon, authenticated using (true);
+create policy worship_services_insert on public.worship_services for insert to authenticated
+  with check (private.can_edit_worship(department));
+create policy worship_services_update on public.worship_services for update to authenticated
+  using (private.can_edit_worship(department)) with check (private.can_edit_worship(department));
+create policy worship_services_delete on public.worship_services for delete to authenticated
+  using (private.can_edit_worship(department));
+
 -- 새가족 — 방문자 규칙 없음(읽기 · 넣기 모두 막힌다). 넣기는 서버 전용 키.
 create policy newcomers_select on public.newcomers for select to authenticated
   using ((select private.has_permission('newcomers', 'READ')));
@@ -2355,6 +2478,9 @@ grant execute on function private.has_permission(text, public.permission_action)
 grant execute on function private.news_menu(public.news_feed) to authenticated;
 grant execute on function private.can_edit_department(public.department_slug) to authenticated;
 grant execute on function private.can_edit_department_id(uuid) to authenticated;
+grant execute on function private.can_edit_worship(public.department_slug) to authenticated;
+grant execute on function private.worship_changed(public.department_slug, jsonb) to authenticated;
+grant execute on function private.replace_worship(public.department_slug, jsonb) to authenticated;
 grant execute on function private.can_write_list(uuid) to authenticated;
 grant execute on function private.can_read_list(uuid) to anon, authenticated;
 grant execute on function private.can_write_storage_path(text) to authenticated;
@@ -2371,7 +2497,8 @@ grant execute on function public.actor_names(uuid[]) to authenticated;
 grant execute on function public.save_user(uuid, timestamptz, text, public.department_slug, boolean, uuid[], uuid[]) to authenticated;
 grant execute on function public.save_group(uuid, timestamptz, text, text, boolean, text[], text[]) to authenticated;
 grant execute on function public.create_group(text, text, text[]) to authenticated;
-grant execute on function public.save_department(public.department_slug, timestamptz, text, text, text, text, uuid, jsonb) to authenticated;
+grant execute on function public.save_department(public.department_slug, timestamptz, text, text, text, text, uuid, jsonb, jsonb, jsonb) to authenticated;
+grant execute on function public.save_worship(jsonb, jsonb, public.department_slug) to authenticated;
 grant execute on function public.reorder_rows(text, uuid[]) to authenticated;
 grant execute on function public.storage_usage() to authenticated;
 grant execute on function public.purge_expired() to service_role;
@@ -2384,7 +2511,8 @@ grant execute on function public.replace_youtube_videos(text, jsonb) to service_
 grant select on public.menus, public.category_groups, public.categories, public.code_groups, public.codes,
                 public.file_lists, public.files,
                 public.bulletins, public.news_videos, public.albums, public.resources, public.resource_videos,
-                public.home_hero, public.departments, public.department_staff, public.youtube_videos
+                public.home_hero, public.departments, public.department_staff, public.worship_services,
+                public.youtube_videos
   to anon;
 -- 유튜브 영상은 로그인한 사람도 같은 공개 사본을 읽는다(관리자 미리보기 · 로그인한 채 보는 공개 화면)
 grant select on public.youtube_videos to authenticated;
@@ -2407,6 +2535,7 @@ grant select, update on public.home_hero to authenticated;
 -- 부서 slug 는 바꾸지 못한다(주소 · 부서 범위의 기준).
 grant select, update (ages, tagline, intro, extra, photos_list_id) on public.departments to authenticated;
 grant select, insert, update, delete on public.department_staff to authenticated;
+grant select, insert, update, delete on public.worship_services to authenticated;
 -- 접수 내용(이름 · 연락처 · 동의 기록)은 고치지 못한다 — 처리 칸만.
 grant select, delete on public.newcomers to authenticated;
 grant update (status, note, handled_by, handled_at) on public.newcomers to authenticated;
