@@ -8,6 +8,7 @@ import { z } from 'zod';
 
 import { type ActionResult, parseInput, toActionError } from '../../lib/actionResult';
 import { actionPermission, NO_PERMISSION } from '../server/adminContext.server';
+import { deleteRowById, idSchema } from '../server/rowActions.server';
 import { loadMyGroups, loadSystemGroupIds } from '../server/myGroups.server';
 import { type MyGroups, outsideGroups, touchesSystemGroup } from '../../lib/groupScope';
 import { generateTempPassword } from '../../lib/tempPassword';
@@ -236,4 +237,31 @@ export const setUsersActive = async (raw: unknown): Promise<ActionResult> => {
         ? `${done}명을 ${verb}. ${failed}명은 바꾸지 못했습니다(${firstError?.message}).`
         : `${done}명을 ${verb}.`,
   };
+};
+
+/**
+ * 계정 지우기 — 한 번도 쓰지 않은 계정만(무엇이든 바꾼 적 · 파일을 올린 적이 있으면 DB 의 guard_profiles_delete 가 막는다 — 끄기만,
+ * 2026-11-30 사용자 결정). 사용자 삭제 권한 + 그 계정을 관리할 수 있을 때만(자기 · 남의 그룹 사람 · «전체 관리» 아님 — DB 가 본다).
+ * 로그인한 사람의 세션으로 사용자 정보를 지우고(그룹 소속도 함께, 이력에 «누가» 가 남는다) 이어서 로그인 계정을 만능 키로 지운다.
+ * 만능 키가 없으면 지우기 전에 멈춘다 — 로그인 계정만 남지 않게.
+ */
+export const deleteUser = async (raw: unknown): Promise<ActionResult> => {
+  if (!(await actionPermission('users', 'DELETE'))) return NO_PERMISSION;
+  const input = idSchema.safeParse(raw);
+  if (!input.success) return fail('NOT_FOUND');
+  const { id } = input.data;
+  const admin = createSupabaseAdminClient();
+  if (!admin) return fail('NOT_CONFIGURED', { detail: NO_SECRET });
+  const supabase = await createSupabaseServerClient();
+  const removed = await deleteRowById(supabase, 'profiles', id);
+  if (!removed.ok) return removed;
+  // 사용자 정보가 없으면 로그인해도 아무 화면도 열리지 않는다(꺼진 계정과 같다). 로그인 계정이 남으면 같은 이메일로 다시 만들 수
+  // 없으므로(«이미 있는 이메일») 알림에 그 사실을 적고 id 를 로그에 남긴다 — 운영자가 대시보드에서 지운다
+  const { error } = await admin.auth.admin.deleteUser(id);
+  revalidatePath(LIST);
+  if (error) {
+    console.error('[deleteUser] Auth API — 로그인 계정이 남았습니다', id, error);
+    return { ok: true, message: '계정을 지웠습니다. 로그인 계정은 남았습니다.' };
+  }
+  return { ok: true, message: '계정을 지웠습니다.' };
 };

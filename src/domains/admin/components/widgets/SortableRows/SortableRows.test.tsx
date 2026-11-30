@@ -1,11 +1,15 @@
 import type { DragEndEvent } from '@dnd-kit/core';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { SortableRows } from '.';
 
 const m = vi.hoisted(() => ({
   refresh: vi.fn(),
+  deleteCategory: vi.fn(async (): Promise<{ ok: boolean; message: string }> => ({
+    ok: true,
+    message: '분류를 지웠습니다.',
+  })),
   updateMenu: vi.fn(
     async (): Promise<{ ok: boolean; data?: { updatedAt: string }; message: string }> => ({
       ok: true,
@@ -25,6 +29,8 @@ vi.mock('@/domains/admin/api/actions/itemActions', () => ({
   reorderCodes: vi.fn(),
   updateCategory: vi.fn(),
   reorderCategories: vi.fn(),
+  deleteCategory: m.deleteCategory,
+  deleteCode: vi.fn(),
 }));
 vi.mock('@/domains/admin/lib/notify', () => ({ notifyResult: m.notifyResult }));
 // 끌기(포인터 · 키보드)는 jsdom 에 자리(좌표)가 없어 흉내 낼 수 없다 — 놓았을 때(onDragEnd)를 직접 부른다
@@ -225,5 +231,38 @@ describe('SortableRows — 끌어서 순서 바꾸기', () => {
     drop(B, B);
     drop(B, null);
     expect(m.reorderMenus).not.toHaveBeenCalled();
+  });
+});
+
+describe('SortableRows — 한 번도 쓰이지 않은 줄 지우기', () => {
+  const A = { ...ROW, id: '0190a0b0-0000-7000-8000-00000000000a', label: '가', deletable: true };
+  const B = { ...ROW, id: '0190a0b0-0000-7000-8000-00000000000b', label: '나' };
+
+  it('[삭제] 는 지울 수 있는 줄에만 — 확인 창(표에 하나)을 거쳐 지운다', async () => {
+    render(<SortableRows kind="categories" rows={[A, B]} editable caption="분류" deleteColumn />);
+    expect(screen.queryByRole('button', { name: '나 삭제' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '가 삭제' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent('지울까요?');
+    fireEvent.click(screen.getByRole('button', { name: '삭제' }));
+    await waitFor(() => expect(m.deleteCategory).toHaveBeenCalledWith({ id: A.id }));
+    expect(m.refresh).not.toHaveBeenCalled();
+  });
+
+  it('지우지 못하면(그 사이 쓰임) 지금 값을 다시 읽는다', async () => {
+    m.deleteCategory.mockResolvedValueOnce({ ok: false, message: '' } as never);
+    render(<SortableRows kind="categories" rows={[A]} editable caption="분류" deleteColumn />);
+    fireEvent.click(screen.getByRole('button', { name: '가 삭제' }));
+    await screen.findByRole('alertdialog');
+    fireEvent.click(screen.getByRole('button', { name: '삭제' }));
+    await waitFor(() => expect(m.refresh).toHaveBeenCalled());
+  });
+
+  it('줄이 없으면 빈 상태를 같은 자리에 그린다', () => {
+    render(
+      <SortableRows kind="categories" rows={[]} editable caption="분류" empty={<p>비었음</p>} />
+    );
+    expect(screen.getByText('비었음')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).toBeNull();
   });
 });

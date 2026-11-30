@@ -18,7 +18,7 @@ import { Spinner } from '@/shared/components/ui/spinner';
 import { type ReactElement, useState } from 'react';
 
 export type ConfirmKind =
-  'trash' | 'purge' | 'unpublish' | 'deactivate' | 'deactivateGroup' | 'reset';
+  'trash' | 'purge' | 'delete' | 'unpublish' | 'deactivate' | 'deactivateGroup' | 'reset';
 
 // 문구는 설계 6.10 «알림 · 확인» 에 고정돼 있다. 끄기는 대상마다 뜻이 달라 사용자(deactivate) · 그룹(deactivateGroup)을 나눈다.
 const COPY: Record<ConfirmKind, { title: string; body: string; action: string; danger: boolean }> =
@@ -33,6 +33,13 @@ const COPY: Record<ConfirmKind, { title: string; body: string; action: string; d
       title: '완전히 지울까요?',
       body: '되돌릴 수 없습니다.',
       action: '완전히 지우기',
+      danger: true,
+    },
+    // 한 번도 쓰이지 않은 사용자 · 그룹 · 분류 · 코드 지우기(2026-11-30) — 메뉴 · 단추 이름 «삭제» 와 같은 말로
+    delete: {
+      title: '지울까요?',
+      body: '되돌릴 수 없습니다.',
+      action: '삭제',
       danger: true,
     },
     unpublish: {

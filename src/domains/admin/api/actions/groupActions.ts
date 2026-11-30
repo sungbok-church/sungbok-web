@@ -9,6 +9,7 @@ import { NO_PERMISSION } from '../server/adminContext.server';
 import { actionFullAdmin } from '../server/myGroups.server';
 import type { Permission } from '../../lib/adminNav';
 import { groupCreateSchema, groupSaveSchema, groupUpdateSchema } from '../../lib/input/groupInput';
+import { deleteRowById, idSchema } from '../server/rowActions.server';
 import { updateVersioned } from '../server/versionedUpdate.server';
 
 const LIST = '/admin/groups';
@@ -126,4 +127,19 @@ export const updateGroup = async (raw: unknown): Promise<ActionResult<{ updatedA
     revalidatePath(`${LIST}/${id}`);
   }
   return result;
+};
+
+/**
+ * 그룹 지우기 — «전체 관리» 만, 한 번도 쓰이지 않은 그룹만(구성원이 있거나 있었던 · 시스템이 만든 그룹은 DB 의 guard_groups 가 막는다
+ * — 끄기만, 2026-11-30 사용자 결정). 권한 표는 함께 지워진다.
+ */
+export const deleteGroup = async (raw: unknown): Promise<ActionResult> => {
+  if (!(await actionFullAdmin('groups', 'DELETE'))) return NO_PERMISSION;
+  const input = idSchema.safeParse(raw);
+  if (!input.success) return fail('NOT_FOUND');
+  const supabase = await createSupabaseServerClient();
+  const result = await deleteRowById(supabase, 'groups', input.data.id);
+  if (!result.ok) return result;
+  revalidatePath(LIST);
+  return { ok: true, message: '그룹을 지웠습니다.' };
 };

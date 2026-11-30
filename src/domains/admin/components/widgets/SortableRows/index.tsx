@@ -1,11 +1,14 @@
 'use client';
 
 import {
+  deleteCategory,
+  deleteCode,
   reorderCategories,
   reorderCodes,
   updateCategory,
   updateCode,
 } from '@/domains/admin/api/actions/itemActions';
+import { ConfirmAction } from '@/domains/admin/components/features/ConfirmAction';
 import { reorderMenus, updateMenu } from '@/domains/admin/api/actions/menuActions';
 import { useAdminAction } from '@/domains/admin/hooks/useAdminAction';
 import { Badge } from '@/shared/components/ui/badge';
@@ -41,9 +44,9 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { GripVerticalIcon, LockIcon } from 'lucide-react';
+import { GripVerticalIcon, LockIcon, Trash2Icon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useId, useOptimistic, useRef, useState } from 'react';
+import { useEffect, useId, useOptimistic, useRef, useState } from 'react';
 
 import { SORT_INSTRUCTIONS, sortAnnouncements } from './sortAnnouncements';
 
@@ -63,12 +66,14 @@ export type SortableRow = {
   /** 이름 칸 글자 수 한도(기본 50 — 홈페이지 메뉴는 더 짧다, DB check 와 같다) */
   maxLength?: number;
   updatedAt: string;
+  /** 지울 수 있는 줄(한 번도 쓰이지 않음 + 삭제 권한 — DB 의 deletable) — 분류 · 코드만 */
+  deletable?: boolean;
 };
 
 const ACTIONS = {
-  menus: { update: updateMenu, reorder: reorderMenus },
-  categories: { update: updateCategory, reorder: reorderCategories },
-  codes: { update: updateCode, reorder: reorderCodes },
+  menus: { update: updateMenu, reorder: reorderMenus, remove: null },
+  categories: { update: updateCategory, reorder: reorderCategories, remove: deleteCategory },
+  codes: { update: updateCode, reorder: reorderCodes, remove: deleteCode },
 } as const;
 
 /** 위아래로만 끈다(옆으로 밀리지 않게) */
@@ -86,6 +91,10 @@ interface Props {
   caption: string;
   /** 둘째 칸 제목(분류 «영문 이름» · 코드 «코드 값») — 없으면 둘째 칸을 그리지 않는다(메뉴는 주소가 개발용이라 넘기지 않는다) */
   detailHeader?: string;
+  /** 끝에 [삭제] 칸을 둘까(삭제 권한이 있을 때) — 단추는 지울 수 있는 줄(row.deletable)에만 */
+  deleteColumn?: boolean;
+  /** 줄이 없을 때 표 대신 보일 것 — 이 부품 안에서 그려야 마지막 줄을 지운 뒤에도 포커스 · 확인 창이 남는다 */
+  empty?: React.ReactNode;
 }
 
 /**
@@ -101,6 +110,8 @@ export const SortableRows = ({
   toggleable = true,
   caption,
   detailHeader,
+  deleteColumn = false,
+  empty,
 }: Props) => {
   const router = useRouter();
   const dndId = useId();
@@ -118,6 +129,23 @@ export const SortableRows = ({
   );
   const byId = new Map(rows.map(r => [r.id, r]));
   const ordered = ids.flatMap(id => byId.get(id) ?? []);
+  // [삭제] 의 확인 창은 표에 하나 — 줄 안에 두면 지운 줄과 함께 사라져 포커스가 갈 곳을 잃는다
+  const [deleting, setDeleting] = useState<SortableRow | null>(null);
+  const remove = ACTIONS[kind].remove;
+  const tableRef = useRef<HTMLDivElement>(null);
+  // 지운 뒤 포커스를 둘 줄(바로 아래, 없으면 위) — 지운 줄이 표에서 빠진 뒤 그 줄의 첫 조작 요소로 옮긴다(없으면 표)
+  const focusAfter = useRef<{ gone: string; next: string | null } | null>(null);
+  useEffect(() => {
+    const pending = focusAfter.current;
+    if (!pending || byId.has(pending.gone)) return;
+    focusAfter.current = null;
+    const target = pending.next
+      ? tableRef.current?.querySelector<HTMLElement>(
+          `[data-row-id="${pending.next}"] :is(button, input):not(:disabled)`
+        )
+      : null;
+    (target ?? tableRef.current)?.focus();
+  });
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;
@@ -150,42 +178,83 @@ export const SortableRows = ({
         strategy={verticalListSortingStrategy}
         disabled={!editable || saving}
       >
-        <div className="overflow-x-auto rounded-lg border">
-          {/* 칸 너비를 고정해 카드마다 같은 자리에 오게 한다. 좁은 화면은 둘째 칸을 이름 밑으로 */}
-          <Table aria-label={caption} className="table-fixed">
-            <TableHeader className="bg-muted">
-              <TableRow>
-                <TableHead className="w-12">
-                  <span className="sr-only">순서</span>
-                </TableHead>
-                <TableHead className="sm:w-2/5">이름</TableHead>
-                {detailHeader && (
-                  <TableHead className="hidden sm:table-cell">{detailHeader}</TableHead>
-                )}
-                <TableHead className="w-28">사용</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {ordered.map(row => (
-                // 줄(끌기 · 손잡이)은 id 로, 고치는 칸은 판(updatedAt)으로 새로 그린다 — 순서를 저장하면 판이 바뀌는데,
-                // 줄까지 새로 그리면 키보드로 옮긴 뒤 손잡이에 있던 포커스가 사라진다
-                <DraggableRow key={row.id} row={row} editable={editable}>
-                  <RowFields
-                    key={`${row.id}:${row.updatedAt}`}
-                    kind={kind}
-                    row={row}
-                    // 순서를 저장하는 동안에는 이름 · 사용 칸도 막는다 — 순서 저장이 옮긴 줄의 판(updatedAt)을 바꿔서,
-                    // 그 사이 보낸 이름 저장은 옛 판이라 «다른 사람이 먼저 고쳤습니다» 로 거절되고 고친 이름이 사라진다
-                    editable={editable && !saving}
-                    toggleable={toggleable}
-                    showDetail={Boolean(detailHeader)}
-                  />
-                </DraggableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        {ordered.length === 0 && empty !== undefined ? (
+          <div
+            ref={tableRef}
+            tabIndex={-1}
+            className="focus-visible:ring-ring/50 rounded-lg outline-none focus-visible:ring-[3px]"
+          >
+            {empty}
+          </div>
+        ) : (
+          <div
+            ref={tableRef}
+            tabIndex={-1}
+            className="focus-visible:ring-ring/50 overflow-x-auto rounded-lg border outline-none focus-visible:ring-[3px]"
+          >
+            {/* 칸 너비를 고정해 카드마다 같은 자리에 오게 한다. 좁은 화면은 둘째 칸을 이름 밑으로 */}
+            <Table aria-label={caption} className="table-fixed">
+              <TableHeader className="bg-muted">
+                <TableRow>
+                  <TableHead className="w-12">
+                    <span className="sr-only">순서</span>
+                  </TableHead>
+                  <TableHead className="sm:w-2/5">이름</TableHead>
+                  {detailHeader && (
+                    <TableHead className="hidden sm:table-cell">{detailHeader}</TableHead>
+                  )}
+                  <TableHead className="w-28">사용</TableHead>
+                  {deleteColumn && (
+                    <TableHead className="w-12">
+                      <span className="sr-only">삭제</span>
+                    </TableHead>
+                  )}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {ordered.map(row => (
+                  // 줄(끌기 · 손잡이)은 id 로, 고치는 칸은 판(updatedAt)으로 새로 그린다 — 순서를 저장하면 판이 바뀌는데,
+                  // 줄까지 새로 그리면 키보드로 옮긴 뒤 손잡이에 있던 포커스가 사라진다
+                  <DraggableRow key={row.id} row={row} editable={editable}>
+                    <RowFields
+                      key={`${row.id}:${row.updatedAt}`}
+                      kind={kind}
+                      row={row}
+                      // 순서를 저장하는 동안에는 이름 · 사용 칸도 막는다 — 순서 저장이 옮긴 줄의 판(updatedAt)을 바꿔서,
+                      // 그 사이 보낸 이름 저장은 옛 판이라 «다른 사람이 먼저 고쳤습니다» 로 거절되고 고친 이름이 사라진다
+                      editable={editable && !saving}
+                      toggleable={toggleable}
+                      showDetail={Boolean(detailHeader)}
+                      deleteColumn={deleteColumn}
+                      onDelete={remove && !saving ? () => setDeleting(row) : undefined}
+                    />
+                  </DraggableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
       </SortableContext>
+      {remove && (
+        <ConfirmAction
+          kind="delete"
+          open={deleting !== null}
+          onOpenChange={open => {
+            if (!open) setDeleting(null);
+          }}
+          onConfirm={async () => {
+            const target = deleting;
+            if (!target) return { ok: true };
+            const at = ids.indexOf(target.id);
+            const result = await remove({ id: target.id });
+            if (result.ok)
+              focusAfter.current = { gone: target.id, next: ids[at + 1] ?? ids[at - 1] ?? null };
+            // 그 사이 다른 사람이 그 줄을 쓰기 시작했으면(쓴 적 있음) 지금 값을 다시 읽어 [삭제] 를 거둔다
+            else router.refresh();
+            return result;
+          }}
+        />
+      )}
     </DndContext>
   );
 };
@@ -211,6 +280,7 @@ const DraggableRow = ({
   return (
     <TableRow
       ref={setNodeRef}
+      data-row-id={row.id}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       // 줄이 자리를 비켜 가는 움직임(dnd-kit 이 style 로 넣는 transition)을 움직임 줄이기 설정이면 끈다 — 인라인 style 이라 ! 로 덮는다
       className={cn(
@@ -244,12 +314,17 @@ const RowFields = ({
   editable,
   toggleable,
   showDetail,
+  deleteColumn,
+  onDelete,
 }: {
   kind: keyof typeof ACTIONS;
   row: SortableRow;
   editable: boolean;
   toggleable: boolean;
   showDetail: boolean;
+  deleteColumn: boolean;
+  /** [삭제] 를 누르면(표의 확인 창을 연다) — 순서를 저장하는 중에는 없다 */
+  onDelete?: () => void;
 }) => {
   const router = useRouter();
   const [label, setLabel] = useState(row.label);
@@ -343,6 +418,22 @@ const RowFields = ({
           />
         )}
       </TableCell>
+      {deleteColumn && (
+        <TableCell>
+          {/* 한 번도 쓰이지 않은 줄만 — 지우면 Server Action 이 표를 다시 그려 보낸다 */}
+          {row.deletable && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={`${nameOf(row)} 삭제`}
+              disabled={pending || !onDelete}
+              onClick={onDelete}
+            >
+              <Trash2Icon />
+            </Button>
+          )}
+        </TableCell>
+      )}
     </>
   );
 };

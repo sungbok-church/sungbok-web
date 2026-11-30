@@ -103,7 +103,7 @@ with spec (key, parent_key, default_label, path, sort, is_locked, actions) as (
     ('resources',     'content',      '설교 시트지',  '/admin/resources',     50, false,
        '{READ,CREATE,UPDATE,DELETE,PURGE,HISTORY}'),
     ('categories',    'content',      '분류 관리',    '/admin/categories',    60, false,
-       '{READ,CREATE,UPDATE,HISTORY}'),
+       '{READ,CREATE,UPDATE,DELETE,HISTORY}'),
     ('home-hero',     'site-screens', '홈 히어로',    '/admin/home-hero',     10, false,
        '{READ,UPDATE,HISTORY}'),
     ('departments',   'site-screens', '다음세대 부서', '/admin/departments',  20, false,
@@ -111,13 +111,13 @@ with spec (key, parent_key, default_label, path, sort, is_locked, actions) as (
     ('newcomers',     'intake',       '새가족',       '/admin/newcomers',     10, false,
        '{READ,UPDATE,EXPORT,PURGE,HISTORY}'),
     ('users',         'system',       '사용자',       '/admin/users',         10, true,
-       '{READ,CREATE,UPDATE,HISTORY}'),
+       '{READ,CREATE,UPDATE,DELETE,HISTORY}'),
     ('groups',        'system',       '그룹 · 권한',  '/admin/groups',        20, true,
        '{READ,CREATE,UPDATE,DELETE,HISTORY}'),
     ('menus',         'system',       '메뉴 관리',    '/admin/menus',         30, true,
        '{READ,UPDATE,HISTORY}'),
     ('codes',         'system',       '코드 관리',    '/admin/codes',         40, false,
-       '{READ,CREATE,UPDATE,HISTORY}')
+       '{READ,CREATE,UPDATE,DELETE,HISTORY}')
 )
 insert into public.menus (area, key, parent_id, default_label, path, sort, is_locked, actions)
 select 'ADMIN', s.key, p.id, s.default_label, s.path, s.sort, s.is_locked, s.actions

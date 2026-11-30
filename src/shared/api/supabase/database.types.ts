@@ -494,6 +494,9 @@ isOneToOne: false
 "create_group":
 { Args: { "p_description": string,"p_name": string,"p_permissions": (string)[] }; Returns: string
                            },
+"deletable":
+{ Args: { "p_ids": (string)[],"p_table": string }; Returns: (string)[]
+                           },
 "my_department_limit":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Enums']["department_slug"]
                            },

@@ -2,7 +2,7 @@ import 'server-only';
 
 import type { Database } from '@/shared/api/supabase/database.types';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { ZodType } from 'zod';
+import { z, type ZodType } from 'zod';
 
 import { fail } from '@/shared/api/result';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
@@ -97,6 +97,43 @@ export const addRowLast = async (
   const sort = (last?.[0]?.sort ?? 0) + STEP;
   const { error } = await supabase.from(table).insert({ ...row, sort } as never);
   if (error) return { ok: false, error: toActionError(error) };
+  revalidate();
+  return { ok: true, message };
+};
+
+/** 지울 수 있는 표 — 한 번도 쓰이지 않은 줄만(DB 의 private.in_use · guard_*, 2026-11-30 사용자 결정) */
+type DeletableTable = 'groups' | 'profiles' | 'categories' | 'codes';
+
+/**
+ * 한 줄 지우기 — 권한 확인은 부르는 쪽이 먼저 한다. 지울 수 있는지는 행 권한 · 지키는 규칙이 판정한다(쓰인 적 있으면
+ * «… 지울 수 없습니다 — 끄기만 됩니다» 문장 그대로). 지운 줄이 없으면(행 권한 · 이미 없음) «찾을 수 없음».
+ */
+export const deleteRowById = async (
+  supabase: SupabaseClient<Database>,
+  table: DeletableTable,
+  id: string
+): Promise<ActionResult> => {
+  const { data, error } = await supabase.from(table).delete().eq('id', id).select('id');
+  if (error) return { ok: false, error: toActionError(error) };
+  if (!data || data.length === 0) return fail('NOT_FOUND');
+  return { ok: true };
+};
+
+/** 지우기 입력 — 줄 id 하나(그룹 · 사용자 · 분류 · 코드) */
+export const idSchema = z.object({ id: z.uuid() });
+
+/** 분류 · 코드 한 줄 지우기 — 그 메뉴의 삭제 권한으로. 지우면 화면을 다시 그린다. */
+export const deleteRow = async (
+  { table, menuKey, revalidate }: RowSpec & { table: 'categories' | 'codes' },
+  raw: unknown,
+  message: string
+): Promise<ActionResult> => {
+  if (!(await actionPermission(menuKey, 'DELETE'))) return NO_PERMISSION;
+  const input = idSchema.safeParse(raw);
+  if (!input.success) return fail('NOT_FOUND');
+  const supabase = await createSupabaseServerClient();
+  const result = await deleteRowById(supabase, table, input.data.id);
+  if (!result.ok) return result;
   revalidate();
   return { ok: true, message };
 };

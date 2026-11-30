@@ -80,10 +80,22 @@ const readItems = async (supabase: Client, kind: ItemKind): Promise<Map<string, 
   return byGroup;
 };
 
+/** 받은 줄 중 지울 수 있는 것(권한 + 한 번도 쓰이지 않음 — DB 가 판정) */
+const readDeletable = async (
+  supabase: Client,
+  kind: ItemKind,
+  items: Item[]
+): Promise<Set<string>> => {
+  const ids = items.map(i => i.id);
+  if (ids.length === 0) return new Set();
+  const { data } = await supabase.rpc('deletable', { p_table: kind, p_ids: ids });
+  return new Set(data ?? []);
+};
+
 /**
  * 분류 관리(콘텐츠 › 분류 관리) · 코드 관리(시스템 › 코드 관리)의 화면 — 두 화면은 «묶음 안의 이름 목록» 으로 같다.
  * 왼쪽 묶음(분류: 주일광고 분류 · 앨범 분류 … / 코드: 직분 · 콘텐츠 상태 · 새가족 구분 …), 오른쪽 그 묶음의 줄.
- * 더하고 · 이름을 바꾸고 · 순서를 바꾸고 · 끈다. 영문 값(분류 slug · 코드 값)은 공개 주소 · 프로그램이 쓰므로 바꾸지 않는다.
+ * 더하고 · 이름을 바꾸고 · 순서를 바꾸고 · 끈다(한 번도 쓰이지 않은 줄은 지운다). 영문 값(분류 slug · 코드 값)은 공개 주소 · 프로그램이 쓰므로 바꾸지 않는다.
  * 잠긴 코드 묶음은 프로그램이 쓰는 값(enum)이라 더하거나 끌 수 없고 이름 · 순서만 바꾼다. 다른 점은 ITEM_KINDS.
  */
 export const ItemGroupsScreen = ({ kind }: { kind: ItemKind }) => {
@@ -128,6 +140,10 @@ const itemGroups = async (kind: ItemKind) => {
   ]);
   const canCreate = can(ctx.permissions, kind, 'CREATE');
   const editable = can(ctx.permissions, kind, 'UPDATE');
+  // 지울 수 있는 줄 — 삭제 권한이 있을 때만 묻는다(한 번도 쓰이지 않은 줄만, DB 의 deletable · 2026-11-30 사용자 결정)
+  const canDelete = can(ctx.permissions, kind, 'DELETE');
+  const unlocked = groups.filter(g => !g.locked).flatMap(g => itemsByGroup.get(g.key) ?? []);
+  const deletable = canDelete ? await readDeletable(supabase, kind, unlocked) : new Set<string>();
 
   // 묶음마다 오른쪽 표를 미리 그린다 — 화면은 고른 묶음의 것만 보인다(GroupPanels)
   const panels = Object.fromEntries(
@@ -153,29 +169,31 @@ const itemGroups = async (kind: ItemKind) => {
           <CardContent className="flex flex-col gap-6">
             {/* 잠긴 묶음은 머리의 «이름 · 순서만 바꿈» 표가 알린다 — 더하기 칸을 그리지 않는다 */}
             {!group.locked && canCreate && <ItemCreateForm kind={kind} groupKey={group.key} />}
-            {items.length === 0 ? (
-              <Empty className="border">
-                <EmptyHeader>
-                  <EmptyTitle>아직 {k.noun}가 없습니다</EmptyTitle>
-                </EmptyHeader>
-              </Empty>
-            ) : (
-              <SortableRows
-                kind={kind}
-                caption={`${group.name} ${k.noun}`}
-                detailHeader={k.fieldLabel}
-                editable={editable}
-                rows={items.map(item =>
-                  group.locked
-                    ? {
-                        ...item,
-                        locked: true,
-                        lockedNote: '프로그램이 쓰는 값이라 끌 수 없습니다.',
-                      }
-                    : item
-                )}
-              />
-            )}
+            {/* 줄이 없어도 표 부품을 둔다 — 마지막 줄을 지운 뒤 포커스 · 확인 창이 함께 사라지지 않게(빈 상태는 그 안에서) */}
+            <SortableRows
+              empty={
+                <Empty className="border">
+                  <EmptyHeader>
+                    <EmptyTitle>아직 {k.noun}가 없습니다</EmptyTitle>
+                  </EmptyHeader>
+                </Empty>
+              }
+              kind={kind}
+              caption={`${group.name} ${k.noun}`}
+              detailHeader={k.fieldLabel}
+              editable={editable}
+              // 잠긴 묶음도 빈 칸을 둔다 — 묶음을 바꿔도 «사용» 칸이 같은 자리에
+              deleteColumn={canDelete}
+              rows={items.map(item =>
+                group.locked
+                  ? {
+                      ...item,
+                      locked: true,
+                      lockedNote: '프로그램이 쓰는 값이라 끌 수 없습니다.',
+                    }
+                  : { ...item, deletable: deletable.has(item.id) }
+              )}
+            />
           </CardContent>
         </Card>,
       ];

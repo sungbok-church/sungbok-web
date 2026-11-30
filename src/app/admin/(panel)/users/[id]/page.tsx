@@ -40,7 +40,7 @@ const userDetail = async (params: Params) => {
   const supabase = await createSupabaseServerClient();
 
   // 권한 확인과 함께 읽는다 — users/page.tsx 와 같다
-  const [ctx, { data: profile }, { data: canManage }] = await Promise.all([
+  const [ctx, { data: profile }, { data: canManage }, { data: deletable }] = await Promise.all([
     requirePermission('users', 'READ'),
     supabase
       .from('profiles')
@@ -50,6 +50,8 @@ const userDetail = async (params: Params) => {
       .eq('id', id)
       .maybeSingle(),
     supabase.rpc('can_manage_user', { p_target: id }),
+    // 한 번도 쓰지 않은 계정이면 «더 보기» 에 [삭제](삭제 권한 + 관리할 수 있는 계정 — DB 가 판정)
+    supabase.rpc('deletable', { p_table: 'profiles', p_ids: [id] }),
   ]);
   if (!profile) notFound();
   // 다른 사람은 관리할 수 있을 때만 고친다(설계 6.4 — 남의 그룹 사람 · 내 부서 범위 밖은 DB 가 막는다). 자기 자신은 이름을 고친다
@@ -120,6 +122,7 @@ const userDetail = async (params: Params) => {
               isActive={profile.is_active}
               canManage={canManage === true}
               canHistory={can(ctx.permissions, 'users', 'HISTORY')}
+              canDelete={(deletable ?? []).includes(profile.id)}
             />
           </>
         }

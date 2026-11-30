@@ -1,7 +1,8 @@
 'use client';
 
 import { useAdminAction } from '@/domains/admin/hooks/useAdminAction';
-import { resetPassword, setUsersActive } from '@/domains/admin/api/actions/userActions';
+import { deleteUser, resetPassword, setUsersActive } from '@/domains/admin/api/actions/userActions';
+import { useAdminNavigate } from '@/domains/admin/hooks/useAdminNavigate';
 import { ConfirmAction } from '@/domains/admin/components/features/ConfirmAction';
 import { HistorySheet } from '@/domains/admin/components/features/HistorySheet';
 import { TempPasswordDialog } from '@/domains/admin/components/features/TempPasswordDialog';
@@ -14,7 +15,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/shared/components/ui/dropdown-menu';
-import { EllipsisIcon, HistoryIcon, KeyRoundIcon, PowerIcon } from 'lucide-react';
+import { EllipsisIcon, HistoryIcon, KeyRoundIcon, PowerIcon, Trash2Icon } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 interface Props {
@@ -27,10 +29,13 @@ interface Props {
   canManage: boolean;
   /** 변경 이력을 볼 수 있는가(사용자 메뉴의 «변경 이력 보기» 권한) */
   canHistory: boolean;
+  /** 지울 수 있는가(사용자 삭제 권한 + 관리할 수 있는 계정 + 한 번도 쓰지 않은 계정 — DB 의 deletable) */
+  canDelete?: boolean;
 }
 
 /**
- * 사용자 상세 머리의 «더 보기» 메뉴 — [비밀번호 초기화] · [끄기 / 켜기] · [변경 이력].
+ * 사용자 상세 머리의 «더 보기» 메뉴 — [비밀번호 초기화] · [끄기 / 켜기] · [변경 이력] · [삭제](한 번도 쓰지 않은 계정만 —
+ * 쓴 적 있으면 끄기만, 2026-11-30 사용자 결정. 지우면 목록으로).
  * 자주 쓰지 않는 동작이라 버튼을 늘어놓지 않고 메뉴 하나로 접는다(머리에는 [목록] · 이전/다음 · [수정] 만).
  * 확인 창 · 이력 창은 메뉴 밖에 둔다 — 메뉴는 고르면 닫히며 사라진다. 초기화하면 새 임시 비밀번호를 한 번 보여 준다.
  */
@@ -41,11 +46,14 @@ export const UserDetailActions = ({
   isActive,
   canManage,
   canHistory,
+  canDelete = false,
 }: Props) => {
-  const [dialog, setDialog] = useState<'reset' | 'deactivate' | 'history' | null>(null);
+  const [dialog, setDialog] = useState<'reset' | 'deactivate' | 'history' | 'delete' | null>(null);
   const [temp, setTemp] = useState<string | null>(null);
   const { pending, run } = useAdminAction();
-  if (!canManage && !canHistory) return null;
+  const navigate = useAdminNavigate();
+  const router = useRouter();
+  if (!canManage && !canHistory && !canDelete) return null;
 
   const openChange = (which: typeof dialog) => (open: boolean) => setDialog(open ? which : null);
   const turnOn = () => run(() => setUsersActive({ ids: [userId], active: true }));
@@ -85,6 +93,15 @@ export const UserDetailActions = ({
               </DropdownMenuItem>
             </DropdownMenuGroup>
           )}
+          {canDelete && (canManage || canHistory) && <DropdownMenuSeparator />}
+          {canDelete && (
+            <DropdownMenuGroup>
+              <DropdownMenuItem variant="destructive" onClick={() => setDialog('delete')}>
+                <Trash2Icon aria-hidden />
+                삭제
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 
@@ -107,6 +124,20 @@ export const UserDetailActions = ({
           onOpenChange={openChange('deactivate')}
           // 화면은 Server Action 이 다시 그려 보낸다(revalidatePath)
           onConfirm={() => setUsersActive({ ids: [userId], active: false })}
+        />
+      )}
+      {canDelete && (
+        <ConfirmAction
+          kind="delete"
+          open={dialog === 'delete'}
+          onOpenChange={openChange('delete')}
+          onConfirm={async () => {
+            const result = await deleteUser({ id: userId });
+            if (result.ok) navigate('/admin/users');
+            // 그 사이 쓰인 경우(DB 가 막음) — 지금 값을 다시 읽어 [삭제] 를 거둔다
+            else router.refresh();
+            return result;
+          }}
         />
       )}
       {canHistory && (

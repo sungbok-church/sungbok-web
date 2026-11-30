@@ -13,8 +13,9 @@
 --     연결 표(두 칸을 합친 키), 코드 묶음(key — reference.sql 에서만 생긴다).
 --   · 공개 주소에 쓰는 값(주보 날짜 · 영상 id · slug)은 id 와 따로 둔다 — 주소를 고쳐도 다른 표가 깨지지 않는다.
 --   · 달력 날짜(주보 · 설교 · 방문 예정일)는 date, 순간(등록 · 수정 시각)은 timestamptz.
---   · *_by 칸(누가)은 외래 키를 걸지 않은 uuid 다. 사용자는 지우지 않고(비활성) profiles → auth.users 가
---     on delete restrict 라 계정 자체를 지울 수 없다. 칸마다 외래 키를 걸면 인덱스가 표마다 세 개씩 는다.
+--   · *_by 칸(누가)은 외래 키를 걸지 않은 uuid 다. 사용자는 끄고, 한 번도 쓰지 않은 계정만 지운다 — 어느 *_by 칸 ·
+--     변경 이력에든 그 사람이 있으면 지우지 못한다(private.in_use 가 created_by · updated_by · deleted_by · handled_by 이름의
+--     uuid 칸을 모두 훑는다 — ⚠ 사람을 가리키는 칸을 새로 만들면 이 이름 중 하나로). 칸마다 외래 키를 걸면 인덱스가 표마다 세 개씩 는다.
 --   · created_* · updated_* · deleted_by 는 화면이 보내도 무시하고 트리거(private.stamp)가 채운다.
 --   · 공개용 키(anon)와 로그인 사용자(authenticated)에게는 기본 권한을 모두 거두고 필요한 것만 준다
 --     (Supabase 는 새 표에 모든 권한을 붙인다 — 파일 맨 끝 «권한» 절).
@@ -738,6 +739,122 @@ as $$
      )
 $$;
 
+-- 한 번도 쓰이지 않은 그룹 · 사용자 · 분류 · 코드만 지운다(2026-11-30 사용자 결정 — 실수로 만든 것을 지우려고). 쓰인 적이
+-- 있으면(구성원 · 글 · 직분 · 변경 이력이 가리키면) 지우지 않고 끈다 — 이력의 «누가» · 글의 분류가 빈칸(uuid)이 되지 않게(설계 6.6).
+-- 시스템이 만든 것(reference.sql — 그룹 key · 만든 사람 없는 분류 · 코드, 잠긴 코드 묶음)도 쓰인 것으로 본다 — 지워도 다시 적용하면
+-- 되살아난다. 지키는 규칙(guard_*)과 화면의 [삭제] 표시(deletable)가 이것 하나로 판정한다.
+
+-- 그 표들의 변경 이력(changes)에 이 id 가 칸 값으로 있었는가 — 등록 · 삭제는 {칸: 값}, 수정은 {칸: [이전, 이후]}.
+-- 표 이름으로 좁힌다(이력은 쌓이기만 한다 — audit_log_row_idx 의 table_name).
+create function private.audit_mentions(p_tables text[], p_fields text[], p_id uuid) returns boolean
+language sql stable security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+      from public.audit_log a, unnest(p_fields) f
+     where a.table_name = any (p_tables)
+       and a.changes ? f
+       and (a.changes ->> f = p_id::text or a.changes -> f @> to_jsonb(p_id::text))
+  )
+$$;
+
+create function private.in_use(p_table text, p_id uuid) returns boolean
+language plpgsql stable security definer
+set search_path = ''
+as $$
+declare
+  col record;
+  hit boolean;
+begin
+  case p_table
+    -- 그룹: 시스템 그룹 · key 가 있는 그룹(reference.sql), 구성원이 있거나 있었던 그룹(사람의 이력에 남는다). 권한 표만 고친 그룹은 쓰이지 않은 것.
+    when 'groups' then
+      return exists (select 1 from public.groups g where g.id = p_id and (g.is_system or g.key is not null))
+        or exists (select 1 from public.user_groups ug where ug.group_id = p_id)
+        or exists (
+          select 1 from public.audit_log a
+           where a.table_name = 'user_groups' and a.changes ->> 'group_id' = p_id::text
+        );
+    -- 사용자: «전체 관리» 구성원(소속은 화면에서 바꾸지 못한다), 무엇이든 바꾼 적이 있으면(이력의 «누가»), 어느 표의 *_by 칸에든
+    -- 있으면(값을 바꾸지 않고 저장하면 이력은 남지 않아도 updated_by 는 남는다 · 파일 묶음 · 새가족 처리). 남이 그 사람을 만들고
+    -- 그룹에 넣은 것은 그 사람이 쓴 것이 아니다.
+    when 'profiles' then
+      if exists (
+        select 1 from public.user_groups ug join public.groups g on g.id = ug.group_id
+         where ug.user_id = p_id and g.is_system
+      ) or exists (select 1 from public.audit_log a where a.actor_id = p_id) then
+        return true;
+      end if;
+      for col in
+        select c.relname as table_name, a.attname as column_name
+          from pg_catalog.pg_attribute a
+          join pg_catalog.pg_class c on c.oid = a.attrelid
+          join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+         where n.nspname = 'public' and c.relkind = 'r' and not a.attisdropped
+           and a.atttypid = 'uuid'::pg_catalog.regtype
+           and a.attname in ('created_by', 'updated_by', 'deleted_by', 'handled_by')
+      loop
+        execute format('select exists (select 1 from public.%I where %I = $1)', col.table_name, col.column_name)
+          into hit using p_id;
+        if hit then
+          return true;
+        end if;
+      end loop;
+      return false;
+    -- 분류: 만든 사람 없음(reference.sql), 글이 가리키거나(휴지통 포함 — 외래 키) 가리킨 적이 있으면
+    when 'categories' then
+      return exists (select 1 from public.categories c where c.id = p_id and c.created_by is null)
+        or exists (select 1 from public.news_videos n where n.category_id = p_id)
+        or exists (select 1 from public.albums n where n.category_id = p_id)
+        or exists (select 1 from public.resources n where n.series_id = p_id)
+        or private.audit_mentions(
+          array['news_videos', 'albums', 'resources'], array['category_id', 'series_id'], p_id
+        );
+    -- 코드: 만든 사람 없음 · 잠긴 묶음(enum 과 짝), 담당자 직분이 가리키거나 가리킨 적이 있으면
+    when 'codes' then
+      return exists (
+          select 1 from public.codes c join public.code_groups g on g.key = c.group_key
+           where c.id = p_id and (c.created_by is null or g.is_locked)
+        )
+        or exists (select 1 from public.department_staff s where s.role_id = p_id)
+        or private.audit_mentions(array['department_staff'], array['role_id'], p_id);
+    else
+      return true;
+  end case;
+end
+$$;
+
+-- 화면의 [삭제] 를 보일 줄 — 받은 id 중 로그인한 사람이 지울 수 있는 것만(권한 + 쓰인 적 없음). 지울 때는 행 권한 · 지키는 규칙이 다시 본다.
+-- 그룹은 «전체 관리» 만, 사용자는 그 계정을 관리할 수 있을 때만(can_manage_user — 자기 자신 · 남의 그룹 사람 아님).
+create function public.deletable(p_table text, p_ids uuid[]) returns uuid[]
+language plpgsql stable security definer
+set search_path = ''
+as $$
+declare
+  found uuid[] := '{}';
+  x uuid;
+  -- 권한부터 — 없으면 무거운 판정(in_use 는 이력 · 글 표를 훑는다)을 하지 않는다. 한 번에 500개까지(한 화면의 줄)
+  allowed boolean := case p_table
+    when 'groups' then private.has_permission('groups', 'DELETE') and private.is_full_admin()
+    when 'profiles' then private.has_permission('users', 'DELETE')
+    when 'categories' then private.has_permission('categories', 'DELETE')
+    when 'codes' then private.has_permission('codes', 'DELETE')
+    else false
+  end;
+begin
+  if not allowed then
+    return found;
+  end if;
+  foreach x in array coalesce(p_ids[1:500], '{}') loop
+    if (p_table <> 'profiles' or public.can_manage_user(x)) and not private.in_use(p_table, x) then
+      found := found || x;
+    end if;
+  end loop;
+  return found;
+end
+$$;
+
 -- 한 번에 저장하는 함수 — 여러 표를 한 트랜잭션으로 바꾼다(하나라도 막히면 전부 되돌린다).
 -- 로그인한 사람의 권한으로 돈다(security invoker — 행 권한 · 지키는 규칙 · 감사 로그가 그대로). 화면을 연 뒤 다른 사람이
 -- 바꿨으면(updated_at · 그룹 소속 · 권한 표가 그때와 다르면) 아무것도 바꾸지 않고 null — 화면은 «다른 사람이 먼저 고쳤습니다».
@@ -1330,6 +1447,12 @@ language plpgsql
 set search_path = ''
 as $$
 begin
+  if tg_op = 'DELETE' then
+    if (select auth.uid()) is not null and private.in_use('categories', old.id) then
+      raise exception '글이 쓴 적 있는 분류는 지울 수 없습니다 — 끄기만 됩니다' using errcode = '23503';
+    end if;
+    return old;
+  end if;
   if (select auth.uid()) is not null
      and (new.group_key is distinct from old.group_key or new.slug is distinct from old.slug) then
     raise exception '분류의 묶음 · 영문 이름은 바꿀 수 없습니다' using errcode = '42501';
@@ -1347,6 +1470,12 @@ as $$
 declare
   locked boolean;
 begin
+  if tg_op = 'DELETE' then
+    if (select auth.uid()) is not null and private.in_use('codes', old.id) then
+      raise exception '쓴 적 있는 코드는 지울 수 없습니다 — 끄기만 됩니다' using errcode = '23503';
+    end if;
+    return old;
+  end if;
   if (select auth.uid()) is null then
     return new;
   end if;
@@ -1413,6 +1542,11 @@ declare
   target_user uuid;
   target_group uuid;
 begin
+  -- 계정을 지우면(guard_profiles_delete 가 이미 판정했다) 그룹 소속이 함께 지워진다 — 그때는 사용자 정보가 먼저 사라져 아래 검사
+  -- (내 부서 · 관리할 수 있는 사람)가 그 사람을 찾지 못한다. 외래 키 때문에 사용자 정보가 없는 소속은 함께 지워질 때뿐이다.
+  if tg_op = 'DELETE' and not exists (select 1 from public.profiles p where p.id = old.user_id) then
+    return old;
+  end if;
   if tg_op = 'DELETE' then
     target_user := old.user_id;
     target_group := old.group_id;
@@ -1466,6 +1600,15 @@ begin
     if old.is_system then
       raise exception '시스템 그룹은 지울 수 없습니다' using errcode = '42501';
     end if;
+    -- 화면(로그인한 세션)에서는 «전체 관리» 만, 한 번도 쓰이지 않은 그룹만(private.in_use)
+    if (select auth.uid()) is not null then
+      if not private.is_full_admin() then
+        raise exception '그룹은 «전체 관리» 만 지웁니다' using errcode = '42501';
+      end if;
+      if private.in_use('groups', old.id) then
+        raise exception '구성원이 있었던 그룹은 지울 수 없습니다 — 끄기만 됩니다' using errcode = '23503';
+      end if;
+    end if;
     return old;
   end if;
   if (select auth.uid()) is not null then
@@ -1487,6 +1630,35 @@ $$;
 -- «전체 관리» 구성원을 끄거나 · 비밀번호 초기화 표시를 하거나 · 부서를 바꾸는 것은 «전체 관리» 만.
 -- «전체 관리» 가 아니면 다른 사람의 정보는 그 계정을 관리할 수 있을 때만(can_manage_user — 대상의 그룹이 모두 내 그룹).
 -- 부서 범위가 있는 사람은 다른 사람의 부서를 자기 부서로만 정하고 자기 부서의 사용자만 바꾼다(권한 올리기 방지 ③).
+-- 계정 지우기(화면): 자기 계정은 못 지우고, 그 계정을 관리할 수 있을 때만(can_manage_user), 한 번도 쓰지 않은 계정만(in_use).
+-- 그룹 소속은 함께 지워진다(on delete cascade — guard_user_groups 가 다시 본다). 로그인 계정(auth.users)은 서버가 이어서 지운다.
+-- 사람이 없는 변경(계정 만들기를 되돌리는 서버 — 서버 전용 키)은 검사하지 않는다.
+create function private.guard_profiles_delete() returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if (select auth.uid()) is not null then
+    if old.id = (select auth.uid()) then
+      raise exception '자기 계정은 지울 수 없습니다' using errcode = '42501';
+    end if;
+    if not public.can_manage_user(old.id) then
+      raise exception '이 계정을 지울 권한이 없습니다' using errcode = '42501';
+    end if;
+    if exists (
+      select 1 from public.user_groups ug join public.groups g on g.id = ug.group_id
+       where ug.user_id = old.id and g.is_system
+    ) then
+      raise exception '«전체 관리» 구성원은 지울 수 없습니다' using errcode = '42501';
+    end if;
+    if private.in_use('profiles', old.id) then
+      raise exception '쓴 적 있는 계정은 지울 수 없습니다 — 끄기만 됩니다' using errcode = '23503';
+    end if;
+  end if;
+  return old;
+end
+$$;
+
 create function private.guard_profiles() returns trigger
 language plpgsql security definer
 set search_path = ''
@@ -1802,8 +1974,8 @@ create trigger guard before update on public.news_videos for each row execute fu
 create trigger guard before update on public.albums      for each row execute function private.guard_content('album');
 create trigger guard before update on public.resources   for each row execute function private.guard_content('resources');
 create trigger guard before update on public.menus       for each row execute function private.guard_menus();
-create trigger guard before update on public.categories  for each row execute function private.guard_categories();
-create trigger guard before insert or update on public.codes for each row execute function private.guard_codes();
+create trigger guard before update or delete on public.categories for each row execute function private.guard_categories();
+create trigger guard before insert or update or delete on public.codes for each row execute function private.guard_codes();
 create trigger guard_lists before insert or update on public.bulletins
   for each row execute function private.guard_list_menu('bulletin', 'pages_list_id');
 create trigger guard_lists before insert or update on public.albums
@@ -1825,6 +1997,7 @@ create trigger guard before insert or delete on public.user_groups
 create trigger guard before insert or update or delete on public.groups
   for each row execute function private.guard_groups();
 create trigger guard before update on public.profiles for each row execute function private.guard_profiles();
+create trigger guard_delete before delete on public.profiles for each row execute function private.guard_profiles_delete();
 create constraint trigger ensure_admin_remains after delete on public.user_groups
   deferrable initially deferred for each row execute function private.ensure_admin_remains();
 create constraint trigger ensure_admin_remains after update of is_active on public.profiles
@@ -1903,13 +2076,18 @@ create policy profiles_select on public.profiles for select to authenticated
 create policy profiles_update on public.profiles for update to authenticated
   using (id = (select auth.uid()) or (select private.has_permission('users', 'UPDATE')))
   with check (id = (select auth.uid()) or (select private.has_permission('users', 'UPDATE')));
+-- 계정 지우기는 삭제 권한 + 관리할 수 있는 계정 + 쓴 적 없는 계정만(guard_profiles_delete).
+create policy profiles_delete on public.profiles for delete to authenticated
+  using ((select private.has_permission('users', 'DELETE')));
 
 create policy groups_select on public.groups for select to authenticated
   using ((select private.has_permission('groups', 'READ')) or (select private.has_permission('users', 'READ')));
 -- 그룹 · 그룹 권한을 만들고 고치는 것은 행 권한을 지나도 «전체 관리» 만 된다(guard_groups · guard_group_permissions).
 create policy groups_insert on public.groups for insert to authenticated
   with check ((select private.has_permission('groups', 'CREATE')));
--- «삭제» 는 끄기(is_active = false)다 — 행을 지우는 규칙은 두지 않는다.
+-- 끄기 · 켜기는 수정(또는 예전처럼 삭제) 권한으로. 행을 지우는 것은 삭제 권한 + «전체 관리» + 쓰인 적 없는 그룹만(guard_groups).
+create policy groups_delete on public.groups for delete to authenticated
+  using ((select private.has_permission('groups', 'DELETE')));
 create policy groups_update on public.groups for update to authenticated
   using ((select private.has_permission('groups', 'UPDATE')) or (select private.has_permission('groups', 'DELETE')))
   with check ((select private.has_permission('groups', 'UPDATE')) or (select private.has_permission('groups', 'DELETE')));
@@ -1944,7 +2122,9 @@ create policy category_groups_select on public.category_groups for select to ano
 create policy categories_select on public.categories for select to anon, authenticated using (true);
 create policy categories_insert on public.categories for insert to authenticated
   with check ((select private.has_permission('categories', 'CREATE')));
--- 분류는 지우지 않고 끈다(글이 가리킨다).
+-- 분류는 끈다(글이 가리킨다). 한 번도 쓰이지 않은 분류만 지운다(guard_categories).
+create policy categories_delete on public.categories for delete to authenticated
+  using ((select private.has_permission('categories', 'DELETE')));
 create policy categories_update on public.categories for update to authenticated
   using ((select private.has_permission('categories', 'UPDATE')))
   with check ((select private.has_permission('categories', 'UPDATE')));
@@ -1953,7 +2133,9 @@ create policy code_groups_select on public.code_groups for select to anon, authe
 create policy codes_select on public.codes for select to anon, authenticated using (true);
 create policy codes_insert on public.codes for insert to authenticated
   with check ((select private.has_permission('codes', 'CREATE')));
--- 코드는 지우지 않고 끈다(글이 가리킨다).
+-- 코드는 끈다(글이 가리킨다). 한 번도 쓰이지 않은 코드만 지운다(guard_codes).
+create policy codes_delete on public.codes for delete to authenticated
+  using ((select private.has_permission('codes', 'DELETE')));
 create policy codes_update on public.codes for update to authenticated
   using ((select private.has_permission('codes', 'UPDATE')))
   with check ((select private.has_permission('codes', 'UPDATE')));
@@ -2178,9 +2360,12 @@ grant execute on function private.can_read_list(uuid) to anon, authenticated;
 grant execute on function private.can_write_storage_path(text) to authenticated;
 grant execute on function private.file_path_in_list_menu(uuid, text, text) to authenticated;
 grant execute on function private.can_read_history(text, uuid, text, uuid) to authenticated;
+-- 지우기를 지키는 규칙(guard_*)이 부른다
+grant execute on function private.in_use(text, uuid) to authenticated;
 -- 예약 작업은 서버 전용 키만
 grant execute on function public.my_permissions() to authenticated;
 grant execute on function public.can_manage_user(uuid) to authenticated;
+grant execute on function public.deletable(text, uuid[]) to authenticated;
 grant execute on function public.my_department_limit() to authenticated;
 grant execute on function public.actor_names(uuid[]) to authenticated;
 grant execute on function public.save_user(uuid, timestamptz, text, public.department_slug, boolean, uuid[], uuid[]) to authenticated;
@@ -2205,14 +2390,14 @@ grant select on public.menus, public.category_groups, public.categories, public.
 grant select on public.youtube_videos to authenticated;
 
 -- 로그인 사용자: 표마다 필요한 동작만(행은 RLS 가 다시 거른다)
-grant select, update on public.profiles to authenticated;
-grant select, insert, update on public.groups to authenticated;
+grant select, update, delete on public.profiles to authenticated;
+grant select, insert, update, delete on public.groups to authenticated;
 grant select, insert, delete on public.user_groups, public.group_permissions to authenticated;
 grant select, update on public.menus to authenticated;
 grant select on public.category_groups to authenticated;
-grant select, insert, update on public.categories to authenticated;
+grant select, insert, update, delete on public.categories to authenticated;
 grant select on public.code_groups to authenticated;
-grant select, insert, update on public.codes to authenticated;
+grant select, insert, update, delete on public.codes to authenticated;
 grant select, insert, delete on public.file_lists to authenticated;
 grant select, insert, update, delete on public.files to authenticated;
 grant select, insert, update, delete on public.bulletins, public.news_videos, public.albums, public.resources

@@ -55,7 +55,7 @@ const groupDetail = async (params: Params) => {
   if (!group) notFound();
   const canSeeUsers = can(ctx.permissions, 'users', 'READ');
 
-  const [{ data: members }, names, matrix, { fullAdmin }] = await Promise.all([
+  const [{ data: members }, names, matrix, { fullAdmin }, { data: deletable }] = await Promise.all([
     supabase
       .from('user_groups')
       .select(canSeeUsers ? 'user_id, profiles(id, name, email, is_active)' : 'user_id')
@@ -70,6 +70,8 @@ const groupDetail = async (params: Params) => {
     actorNameMap(supabase, [group.created_by, group.updated_by]),
     group.is_system ? Promise.resolve([]) : loadGroupMatrix(supabase, group.id),
     loadMyGroups(ctx.user.id),
+    // 한 번도 쓰이지 않은 그룹이면 «더 보기» 에 [삭제](«전체 관리» 만 — DB 가 판정)
+    supabase.rpc('deletable', { p_table: 'groups', p_ids: [id] }),
   ]);
   const people = (members ?? [])
     .flatMap(m => (m.profiles ? [m.profiles] : []))
@@ -113,6 +115,7 @@ const groupDetail = async (params: Params) => {
               }}
               canToggle={fullAdmin && !group.is_system}
               canHistory={can(ctx.permissions, 'groups', 'HISTORY')}
+              canDelete={(deletable ?? []).includes(group.id)}
             />
           </>
         }

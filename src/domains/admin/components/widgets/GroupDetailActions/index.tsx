@@ -1,6 +1,7 @@
 'use client';
 
-import { updateGroup } from '@/domains/admin/api/actions/groupActions';
+import { deleteGroup, updateGroup } from '@/domains/admin/api/actions/groupActions';
+import { useAdminNavigate } from '@/domains/admin/hooks/useAdminNavigate';
 import { useAdminAction } from '@/domains/admin/hooks/useAdminAction';
 import { ConfirmAction } from '@/domains/admin/components/features/ConfirmAction';
 import { HistorySheet } from '@/domains/admin/components/features/HistorySheet';
@@ -13,7 +14,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/shared/components/ui/dropdown-menu';
-import { EllipsisIcon, HistoryIcon, PowerIcon } from 'lucide-react';
+import { EllipsisIcon, HistoryIcon, PowerIcon, Trash2Icon } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 interface Props {
@@ -22,17 +24,22 @@ interface Props {
   canToggle: boolean;
   /** 변경 이력을 볼 수 있는가(그룹 메뉴의 «변경 이력 보기» 권한) */
   canHistory: boolean;
+  /** 지울 수 있는가(«전체 관리» + 한 번도 쓰이지 않은 그룹 — DB 의 deletable) */
+  canDelete?: boolean;
 }
 
 /**
- * 그룹 상세 머리의 «더 보기» 메뉴 — [끄기 / 켜기] · [변경 이력]. 그룹의 «삭제» 는 끄기다(설계 6.4).
+ * 그룹 상세 머리의 «더 보기» 메뉴 — [끄기 / 켜기] · [변경 이력] · [삭제](한 번도 쓰이지 않은 그룹만 — 구성원이 있었으면 끄기만,
+ * 2026-11-30 사용자 결정). 지우면 목록으로 간다.
  * 끄고 켜기는 이 화면에서만 한다(수정 화면에는 없다 — 사용자와 같다). 시스템 그룹은 끌 수 없다.
  * 확인 창 · 이력 창은 메뉴 밖에 둔다 — 메뉴는 고르면 닫히며 사라진다.
  */
-export const GroupDetailActions = ({ group, canToggle, canHistory }: Props) => {
-  const [dialog, setDialog] = useState<'deactivate' | 'history' | null>(null);
+export const GroupDetailActions = ({ group, canToggle, canHistory, canDelete = false }: Props) => {
+  const [dialog, setDialog] = useState<'deactivate' | 'history' | 'delete' | null>(null);
   const { pending, run } = useAdminAction();
-  if (!canToggle && !canHistory) return null;
+  const navigate = useAdminNavigate();
+  const router = useRouter();
+  if (!canToggle && !canHistory && !canDelete) return null;
 
   const openChange = (which: typeof dialog) => (open: boolean) => setDialog(open ? which : null);
   const toggle = (isActive: boolean) =>
@@ -76,6 +83,15 @@ export const GroupDetailActions = ({ group, canToggle, canHistory }: Props) => {
               </DropdownMenuItem>
             </DropdownMenuGroup>
           )}
+          {canDelete && (canToggle || canHistory) && <DropdownMenuSeparator />}
+          {canDelete && (
+            <DropdownMenuGroup>
+              <DropdownMenuItem variant="destructive" onClick={() => setDialog('delete')}>
+                <Trash2Icon aria-hidden />
+                삭제
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 
@@ -86,6 +102,20 @@ export const GroupDetailActions = ({ group, canToggle, canHistory }: Props) => {
           onOpenChange={openChange('deactivate')}
           // 화면은 Server Action 이 다시 그려 보낸다(revalidatePath)
           onConfirm={() => toggle(false)}
+        />
+      )}
+      {canDelete && (
+        <ConfirmAction
+          kind="delete"
+          open={dialog === 'delete'}
+          onOpenChange={openChange('delete')}
+          onConfirm={async () => {
+            const result = await deleteGroup({ id: group.id });
+            if (result.ok) navigate('/admin/groups');
+            // 그 사이 쓰인 경우(DB 가 막음) — 지금 값을 다시 읽어 [삭제] 를 거둔다
+            else router.refresh();
+            return result;
+          }}
         />
       )}
       {canHistory && (

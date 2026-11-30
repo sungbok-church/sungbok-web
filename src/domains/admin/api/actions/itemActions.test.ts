@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createCategory,
   createCode,
+  deleteCategory,
+  deleteCode,
   reorderCategories,
   reorderCodes,
   updateCode,
@@ -16,6 +18,10 @@ const m = vi.hoisted(() => ({
   versioned: vi.fn(),
   reorder: vi.fn(async () => ({ ok: true, message: '순서를 바꿨습니다.' })),
   updateTag: vi.fn(),
+  deleteRow: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => ({
+    ok: true,
+    message: '지웠습니다.',
+  })),
 }));
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), updateTag: m.updateTag }));
@@ -25,6 +31,10 @@ vi.mock('../server/adminContext.server', () => ({
 }));
 vi.mock('../server/versionedUpdate.server', () => ({ updateVersioned: m.versioned }));
 vi.mock('../server/sortRows.server', () => ({ applyReorder: m.reorder }));
+vi.mock('../server/rowActions.server', async importOriginal => ({
+  ...(await importOriginal<object>()),
+  deleteRow: m.deleteRow,
+}));
 vi.mock('@/shared/api/supabase/serverClient.server', () => ({
   createSupabaseServerClient: vi.fn(async () => ({
     from: (table: string) => ({
@@ -172,5 +182,25 @@ describe('권한', () => {
       ok: false,
       error: { code: 'NO_PERMISSION', message: '권한이 없습니다.' },
     });
+  });
+});
+
+describe('deleteCategory · deleteCode — 한 번도 쓰이지 않은 줄만 지운다(DB 가 판정)', () => {
+  it('분류는 분류 관리의 삭제 권한으로, 지우면 분류 화면을 다시 그린다', async () => {
+    await deleteCategory({ id: ID });
+    expect(m.deleteRow).toHaveBeenCalledWith(
+      expect.objectContaining({ table: 'categories', menuKey: 'categories' }),
+      { id: ID },
+      '분류를 지웠습니다.'
+    );
+  });
+
+  it('코드는 코드 관리의 삭제 권한으로', async () => {
+    await deleteCode({ id: ID });
+    expect(m.deleteRow).toHaveBeenCalledWith(
+      expect.objectContaining({ table: 'codes', menuKey: 'codes' }),
+      { id: ID },
+      '코드를 지웠습니다.'
+    );
   });
 });

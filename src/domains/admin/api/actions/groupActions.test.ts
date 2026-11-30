@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { checkGroupName, createGroup, saveGroup, updateGroup } from './groupActions';
+import { checkGroupName, createGroup, deleteGroup, saveGroup, updateGroup } from './groupActions';
 
 const m = vi.hoisted(() => ({
   // «전체 관리» 인가 — (메뉴, 기능) 으로 불린다. 아니면 null
@@ -12,6 +12,7 @@ const m = vi.hoisted(() => ({
   // 이미 있는 그룹 이름들(groups 표)
   names: [] as string[],
   groupsError: null as null | { code: string; message: string },
+  deleteRowById: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => ({ ok: true })),
 }));
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -19,6 +20,10 @@ vi.mock('../server/adminContext.server', () => ({
   NO_PERMISSION: { ok: false, error: { code: 'NO_PERMISSION', message: '권한이 없습니다.' } },
 }));
 vi.mock('../server/myGroups.server', () => ({ actionFullAdmin: m.fullAdmin }));
+vi.mock('../server/rowActions.server', async () => ({
+  deleteRowById: m.deleteRowById,
+  idSchema: (await import('zod')).z.object({ id: (await import('zod')).z.uuid() }),
+}));
 vi.mock('@/shared/api/supabase/serverClient.server', () => ({
   createSupabaseServerClient: vi.fn(async () => ({
     rpc: m.rpc,
@@ -231,5 +236,42 @@ describe('권한 — 그룹 만들기 · 고치기는 «전체 관리» 만', ()
     m.rpc.mockResolvedValue({ data: SAVED, error: null });
     await saveGroup(BASE);
     expect(m.fullAdmin).toHaveBeenLastCalledWith('groups', 'UPDATE');
+  });
+});
+
+describe('deleteGroup — 한 번도 쓰이지 않은 그룹만 지운다(구성원이 있었으면 DB 가 막는다)', () => {
+  it('«전체 관리» 가 그룹 삭제 권한으로 지우고 목록을 다시 그린다', async () => {
+    expect(await deleteGroup({ id: GROUP })).toEqual({ ok: true, message: '그룹을 지웠습니다.' });
+    expect(m.fullAdmin).toHaveBeenCalledWith('groups', 'DELETE');
+    expect(m.deleteRowById).toHaveBeenCalledWith(expect.anything(), 'groups', GROUP);
+  });
+
+  it('«전체 관리» 가 아니면 DB 를 부르지 않는다', async () => {
+    m.fullAdmin.mockResolvedValue(null);
+    expect(await deleteGroup({ id: GROUP })).toMatchObject({
+      ok: false,
+      error: { code: 'NO_PERMISSION' },
+    });
+    expect(m.deleteRowById).not.toHaveBeenCalled();
+  });
+
+  it('DB 가 막으면 그 결과 그대로', async () => {
+    const blocked = {
+      ok: false,
+      error: {
+        code: 'NOT_ALLOWED',
+        message: '구성원이 있었던 그룹은 지울 수 없습니다 — 끄기만 됩니다',
+      },
+    };
+    m.deleteRowById.mockResolvedValueOnce(blocked);
+    expect(await deleteGroup({ id: GROUP })).toEqual(blocked);
+  });
+
+  it('id 가 틀리면 «찾을 수 없음»', async () => {
+    expect(await deleteGroup({ id: 'x' })).toMatchObject({
+      ok: false,
+      error: { code: 'NOT_FOUND' },
+    });
+    expect(m.deleteRowById).not.toHaveBeenCalled();
   });
 });

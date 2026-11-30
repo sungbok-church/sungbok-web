@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
-import { addRowLast, saveRow, saveRowOrder } from './rowActions.server';
+import { addRowLast, deleteRow, deleteRowById, saveRow, saveRowOrder } from './rowActions.server';
 
 const m = vi.hoisted(() => ({
   permission: vi.fn(async () => ({ user: { id: 'actor' } }) as unknown),
@@ -9,6 +9,8 @@ const m = vi.hoisted(() => ({
   reorder: vi.fn(),
   last: [] as { sort: number }[],
   inserted: vi.fn(),
+  deleted: vi.fn(),
+  deleteClient: null as unknown,
 }));
 
 vi.mock('./adminContext.server', () => ({
@@ -18,7 +20,7 @@ vi.mock('./adminContext.server', () => ({
 vi.mock('./versionedUpdate.server', () => ({ updateVersioned: m.versioned }));
 vi.mock('./sortRows.server', () => ({ applyReorder: m.reorder }));
 vi.mock('@/shared/api/supabase/serverClient.server', () => ({
-  createSupabaseServerClient: vi.fn(async () => ({})),
+  createSupabaseServerClient: vi.fn(async () => m.deleteClient ?? {}),
 }));
 
 const ID = '0190a0b0-0000-7000-8000-000000000001';
@@ -136,6 +138,86 @@ describe('addRowLast', () => {
       )
     ).toEqual({ ok: false, error: { code: 'DUPLICATE', message: '이미 있는 값입니다.' } });
     expect(m.inserted).toHaveBeenCalledWith({ group_key: 'A', code: 'X', label: '가', sort: 10 });
+    expect(revalidate).not.toHaveBeenCalled();
+  });
+});
+
+// 지우는 쪽 — .from(표).delete().eq('id', id).select('id')
+const deleting = () => ({
+  from: (table: string) => ({
+    delete: () => ({
+      eq: (_c: string, id: string) => ({ select: async () => m.deleted(table, id) }),
+    }),
+  }),
+});
+
+describe('deleteRowById — 한 줄 지우기(행 권한 · 지키는 규칙이 판정)', () => {
+  it('지우면 ok', async () => {
+    m.deleted.mockResolvedValue({ data: [{ id: ID }], error: null });
+    expect(await deleteRowById(deleting() as never, 'groups', ID)).toEqual({ ok: true });
+    expect(m.deleted).toHaveBeenCalledWith('groups', ID);
+  });
+
+  it('지운 줄이 없으면(행 권한 · 없는 줄) «찾을 수 없음»', async () => {
+    m.deleted.mockResolvedValue({ data: [], error: null });
+    expect(await deleteRowById(deleting() as never, 'groups', ID)).toMatchObject({
+      ok: false,
+      error: { code: 'NOT_FOUND' },
+    });
+  });
+
+  it('쓰인 적 있어 지키는 규칙이 막으면 그 문장 그대로', async () => {
+    m.deleted.mockResolvedValue({
+      data: null,
+      error: { code: '23503', message: '쓴 적 있는 코드는 지울 수 없습니다 — 끄기만 됩니다' },
+    });
+    expect(await deleteRowById(deleting() as never, 'codes', ID)).toEqual({
+      ok: false,
+      error: { code: 'NOT_ALLOWED', message: '쓴 적 있는 코드는 지울 수 없습니다 — 끄기만 됩니다' },
+    });
+  });
+});
+
+describe('deleteRow — 분류 · 코드 한 줄 지우기(삭제 권한)', () => {
+  const spec = { table: 'categories' as const, menuKey: 'categories', revalidate };
+
+  beforeEach(() => {
+    m.deleteClient = deleting();
+    m.deleted.mockResolvedValue({ data: [{ id: ID }], error: null });
+  });
+  afterEach(() => {
+    m.deleteClient = null;
+  });
+
+  it('삭제 권한으로 지우고 다시 그린다', async () => {
+    expect(await deleteRow(spec, { id: ID }, '분류를 지웠습니다.')).toEqual({
+      ok: true,
+      message: '분류를 지웠습니다.',
+    });
+    expect(m.permission).toHaveBeenCalledWith('categories', 'DELETE');
+    expect(revalidate).toHaveBeenCalledOnce();
+  });
+
+  it('권한이 없으면 DB 를 부르지 않는다', async () => {
+    m.permission.mockResolvedValueOnce(null);
+    expect(await deleteRow(spec, { id: ID }, '분류를 지웠습니다.')).toMatchObject({
+      ok: false,
+      error: { code: 'NO_PERMISSION' },
+    });
+    expect(m.deleted).not.toHaveBeenCalled();
+  });
+
+  it('id 가 틀리면 «찾을 수 없음»', async () => {
+    expect(await deleteRow(spec, { id: 'x' }, '분류를 지웠습니다.')).toMatchObject({
+      ok: false,
+      error: { code: 'NOT_FOUND' },
+    });
+    expect(m.deleted).not.toHaveBeenCalled();
+  });
+
+  it('막히면 다시 그리지 않는다', async () => {
+    m.deleted.mockResolvedValue({ data: [], error: null });
+    await deleteRow(spec, { id: ID }, '분류를 지웠습니다.');
     expect(revalidate).not.toHaveBeenCalled();
   });
 });

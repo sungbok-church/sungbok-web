@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createUser, resetPassword, setUsersActive, updateUser } from './userActions';
+import { createUser, deleteUser, resetPassword, setUsersActive, updateUser } from './userActions';
 
 const m = vi.hoisted(() => ({
   // (메뉴, 기능) 으로 불린다 — 기능마다 다르게 답하는 시험이 mockImplementation 으로 바꾼다
@@ -25,6 +25,7 @@ const m = vi.hoisted(() => ({
   myGroups: vi.fn(),
   // «전체 관리» 그룹 id(loadSystemGroupIds)
   systemGroups: vi.fn(),
+  deleteRowById: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => ({ ok: true })),
 }));
 
 const cache = vi.hoisted(() => ({ revalidatePath: vi.fn() }));
@@ -58,6 +59,10 @@ vi.mock('@/shared/api/supabase/serverClient.server', () => ({
   })),
 }));
 vi.mock('../../lib/tempPassword', () => ({ generateTempPassword: () => 'Temp-Pass-123' }));
+vi.mock('../server/rowActions.server', async () => ({
+  deleteRowById: m.deleteRowById,
+  idSchema: (await import('zod')).z.object({ id: (await import('zod')).z.uuid() }),
+}));
 
 const G = '0190a0b0-0000-7000-8000-000000000001';
 const OTHER = '0190a0b0-0000-7000-8000-000000000002'; // 로그인한 사람이 속하지 않은 그룹
@@ -321,7 +326,9 @@ describe('setUsersActive', () => {
   });
 
   it('미리 확인하지 않고 DB 에 맡긴다 — 다른 사람의 줄이 막히면(42501) «내가 관리할 수 없는 사용자» 로 건너뛴다', async () => {
-    m.updateProfile.mockResolvedValueOnce({ error: null }).mockResolvedValueOnce({ error: NOT_MINE });
+    m.updateProfile
+      .mockResolvedValueOnce({ error: null })
+      .mockResolvedValueOnce({ error: NOT_MINE });
     expect(await setUsersActive({ ids: [A, B], active: true })).toEqual({
       ok: true,
       message:
@@ -460,6 +467,63 @@ describe('updateUser — 사용자 정보와 그룹 소속을 한 번에(save_us
     m.rpc.mockResolvedValue({ data: SAVED, error: null });
     expect(await updateUser({ ...EDIT, groupIds: [SYS, G], seenGroupIds: [SYS] })).toMatchObject({
       ok: true,
+    });
+  });
+});
+
+describe('deleteUser — 한 번도 쓰지 않은 계정만 지운다(DB 가 판정)', () => {
+  const U = '0190a0b0-0000-7000-8000-0000000000aa';
+
+  it('사용자 삭제 권한으로, 로그인한 사람의 세션으로 사용자 정보를 지우고 로그인 계정도 지운다', async () => {
+    expect(await deleteUser({ id: U })).toEqual({ ok: true, message: '계정을 지웠습니다.' });
+    expect(m.permission).toHaveBeenCalledWith('users', 'DELETE');
+    expect(m.deleteRowById).toHaveBeenCalledWith(expect.anything(), 'profiles', U);
+    expect(m.admin?.auth.admin.deleteUser).toHaveBeenCalledWith(U);
+    expect(cache.revalidatePath).toHaveBeenCalledWith('/admin/users');
+  });
+
+  it('권한이 없으면 아무것도 하지 않는다', async () => {
+    m.permission.mockResolvedValueOnce(null);
+    expect(await deleteUser({ id: U })).toMatchObject({
+      ok: false,
+      error: { code: 'NO_PERMISSION' },
+    });
+    expect(m.deleteRowById).not.toHaveBeenCalled();
+  });
+
+  it('서버 전용 키가 없으면 지우기 전에 멈춘다(로그인 계정만 남지 않게)', async () => {
+    m.admin = null;
+    expect(await deleteUser({ id: U })).toMatchObject({
+      ok: false,
+      error: { code: 'NOT_CONFIGURED' },
+    });
+    expect(m.deleteRowById).not.toHaveBeenCalled();
+  });
+
+  it('DB 가 막으면(쓴 적 있음 · 관리할 수 없음) 로그인 계정은 그대로', async () => {
+    const blocked = {
+      ok: false,
+      error: { code: 'NOT_ALLOWED', message: '쓴 적 있는 계정은 지울 수 없습니다 — 끄기만 됩니다' },
+    };
+    m.deleteRowById.mockResolvedValueOnce(blocked);
+    expect(await deleteUser({ id: U })).toEqual(blocked);
+    expect(m.admin?.auth.admin.deleteUser).not.toHaveBeenCalled();
+  });
+
+  it('로그인 계정을 지우지 못해도 사용자 정보는 이미 없다 — 지운 것으로 알리되 로그인 계정이 남았다고 적고 로그를 남긴다', async () => {
+    m.admin!.auth.admin.deleteUser.mockResolvedValueOnce({ error: { message: 'boom' } });
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await deleteUser({ id: U })).toEqual({
+      ok: true,
+      message: '계정을 지웠습니다. 로그인 계정은 남았습니다.',
+    });
+    expect(log).toHaveBeenCalled();
+  });
+
+  it('id 가 틀리면 «찾을 수 없음»', async () => {
+    expect(await deleteUser({ id: 'x' })).toMatchObject({
+      ok: false,
+      error: { code: 'NOT_FOUND' },
     });
   });
 });
