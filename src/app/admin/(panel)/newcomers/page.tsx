@@ -40,7 +40,7 @@ export default function AdminNewcomersPage({ searchParams }: { searchParams: Sea
               <Deferred
                 content={exportButton(searchParams)}
                 fallback={
-                  <Button variant="outline" disabled>
+                  <Button variant="success" disabled>
                     <DownloadIcon data-icon="inline-start" />
                     엑셀
                   </Button>
@@ -69,7 +69,7 @@ const exportButton = async (searchParams: SearchParams) => {
   );
   return (
     <Button
-      variant="outline"
+      variant="success"
       nativeButton={false}
       render={<a href={`${PATH}/export?${exportParams}`} download />}
     >

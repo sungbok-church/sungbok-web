@@ -99,7 +99,7 @@ const groupDetail = async (params: Params) => {
           <>
             <ListNav listPath={PATH} id={group.id} />
             {fullAdmin && (
-              <Button nativeButton={false} render={<Link href={`${PATH}/${group.id}/edit`} />}>
+              <Button variant="accent" nativeButton={false} render={<Link href={`${PATH}/${group.id}/edit`} />}>
                 <PencilIcon data-icon="inline-start" />
                 수정
               </Button>

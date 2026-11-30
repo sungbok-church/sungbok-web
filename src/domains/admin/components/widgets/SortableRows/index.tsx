@@ -44,7 +44,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { GripVerticalIcon, LockIcon, Trash2Icon } from 'lucide-react';
+import { ArrowDownIcon, ArrowUpIcon, GripVerticalIcon, LockIcon, Trash2Icon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useOptimistic, useRef, useState } from 'react';
 
@@ -147,9 +147,10 @@ export const SortableRows = ({
     (target ?? tableRef.current)?.focus();
   });
 
-  const onDragEnd = ({ active, over }: DragEndEvent) => {
-    if (!over || active.id === over.id) return;
-    const next = reorder(ids, ids.indexOf(String(active.id)), ids.indexOf(String(over.id)));
+  // 끌기 · 화살표가 같은 길로 저장한다 — 놓는 즉시 그 순서로 보이고, 무리 전체를 한 번에 저장한다
+  const moveRow = (from: number, to: number) => {
+    if (from === to || to < 0 || to >= ids.length) return;
+    const next = reorder(ids, from, to);
     run(
       async () => {
         setOptimisticIds(next);
@@ -159,6 +160,25 @@ export const SortableRows = ({
         if (!result.ok) router.refresh();
       }
     );
+  };
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return;
+    moveRow(ids.indexOf(String(active.id)), ids.indexOf(String(over.id)));
+  };
+  // 화살표로 옮긴 뒤 — 끝에 닿아 누른 화살표가 꺼지면 반대쪽 화살표로 포커스를 옮긴다(화면 맨 위로 빠지지 않게)
+  const moveByArrow = (id: string, d: -1 | 1) => {
+    const from = ids.indexOf(id);
+    const to = from + d;
+    moveRow(from, to);
+    const atEnd = to === 0 || to === ids.length - 1;
+    if (atEnd)
+      requestAnimationFrame(() =>
+        tableRef.current
+          ?.querySelector<HTMLElement>(
+            `[data-row-id="${id}"] [data-sort="${d < 0 ? 'down' : 'up'}"]`
+          )
+          ?.focus()
+      );
   };
 
   return (
@@ -196,7 +216,7 @@ export const SortableRows = ({
             <Table aria-label={caption} className="table-fixed">
               <TableHeader className="bg-muted">
                 <TableRow>
-                  <TableHead className="w-12">
+                  <TableHead className="w-28">
                     <span className="sr-only">순서</span>
                   </TableHead>
                   <TableHead className="sm:w-2/5">이름</TableHead>
@@ -215,7 +235,14 @@ export const SortableRows = ({
                 {ordered.map(row => (
                   // 줄(끌기 · 손잡이)은 id 로, 고치는 칸은 판(updatedAt)으로 새로 그린다 — 순서를 저장하면 판이 바뀌는데,
                   // 줄까지 새로 그리면 키보드로 옮긴 뒤 손잡이에 있던 포커스가 사라진다
-                  <DraggableRow key={row.id} row={row} editable={editable}>
+                  <DraggableRow
+                    key={row.id}
+                    row={row}
+                    editable={editable}
+                    first={row.id === ids[0]}
+                    last={row.id === ids.at(-1)}
+                    onArrow={d => moveByArrow(row.id, d)}
+                  >
                     <RowFields
                       key={`${row.id}:${row.updatedAt}`}
                       kind={kind}
@@ -262,10 +289,17 @@ export const SortableRows = ({
 const DraggableRow = ({
   row,
   editable,
+  first,
+  last,
+  onArrow,
   children,
 }: {
   row: SortableRow;
   editable: boolean;
+  first: boolean;
+  last: boolean;
+  /** 화살표로 한 칸 위(-1) · 아래(+1) — 끌기 어려운 손 · 휴대폰에서도(2026-11-30 사용자) */
+  onArrow: (d: -1 | 1) => void;
   children: React.ReactNode;
 }) => {
   const {
@@ -288,7 +322,7 @@ const DraggableRow = ({
         isDragging && 'bg-background relative z-10 shadow-md'
       )}
     >
-      <TableCell>
+      <TableCell className="whitespace-nowrap">
         {/* 순서 저장 중에는 SortableContext 가 끌기를 멈춘다 — 손잡이를 끄면(disabled) 키보드 포커스가 빠지므로 끄지 않는다 */}
         <Button
           ref={setActivatorNodeRef}
@@ -301,6 +335,28 @@ const DraggableRow = ({
           {...listeners}
         >
           <GripVerticalIcon />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          data-sort="up"
+          aria-label={`${nameOf(row)} 위로`}
+          disabled={!editable || first}
+          onClick={() => onArrow(-1)}
+        >
+          <ArrowUpIcon />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          data-sort="down"
+          aria-label={`${nameOf(row)} 아래로`}
+          disabled={!editable || last}
+          onClick={() => onArrow(1)}
+        >
+          <ArrowDownIcon />
         </Button>
       </TableCell>
       {children}

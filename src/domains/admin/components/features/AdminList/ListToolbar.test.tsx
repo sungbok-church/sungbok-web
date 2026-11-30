@@ -141,6 +141,13 @@ describe('ListToolbar — 검색어', () => {
     expect(lastHref()).toBe('/admin/users?q=%EA%B9%80&status=active');
   });
 
+  it('[검색] 단추로도 적용한다 — Enter 를 모르는 사람도 찾는다', () => {
+    render(toolbar(q({ status: 'active' })));
+    type('검색어', '김');
+    fireEvent.click(screen.getByRole('button', { name: '검색' }));
+    expect(lastHref()).toBe('/admin/users?q=%EA%B9%80&status=active');
+  });
+
   it('바꾼 것 없이 Enter 를 누르면 가지 않는다(3쪽에서 1쪽으로 튀지 않는다)', () => {
     render(toolbar(q({ q: '홍', page: '3' })));
     enter('검색어');

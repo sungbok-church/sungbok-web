@@ -81,7 +81,7 @@ const bulletinDetail = async (params: Params) => {
                 </Button>
               )}
               {!bulletin.trashed && can(ctx.permissions, 'bulletin', 'UPDATE') && (
-                <Button nativeButton={false} render={<Link href={`${PATH}/${bulletin.id}/edit`} />}>
+                <Button variant="accent" nativeButton={false} render={<Link href={`${PATH}/${bulletin.id}/edit`} />}>
                   <PencilIcon data-icon="inline-start" />
                   수정
                 </Button>

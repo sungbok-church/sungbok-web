@@ -11,6 +11,11 @@ import {
   zodFormValidator,
 } from '@/domains/admin/components/features/AdminForm';
 import { FileListField } from '@/domains/admin/components/features/FileListField';
+import {
+  SortableArea,
+  SortableItem,
+  SortHandle,
+} from '@/domains/admin/components/features/SortableArea';
 import { PreviewDialog } from '@/domains/admin/components/features/PreviewDialog';
 import {
   useFormDraft,
@@ -227,161 +232,185 @@ export const DepartmentForm = ({ userId, slug, updatedAt, initial, roles, cancel
           <form.Field name="staff" mode="array">
             {list => (
               <FieldGroup>
-                {list.state.value.map((s, i) => (
-                  <FieldSet key={s.key} className="rounded-lg border p-4">
-                    {/* 칸 이름(이름 · 직분 …)이 담당자마다 같다 — 낭독기가 몇 번째 담당자의 칸인지 알게 */}
-                    <FieldLegend variant="label" className="sr-only">
-                      {i + 1}번째 담당자
-                    </FieldLegend>
-                    <div className="flex items-center justify-between gap-2">
-                      <span aria-hidden className="text-sm font-medium">
-                        {i + 1}
-                      </span>
-                      <div className="flex gap-1">
-                        <Button
-                          type="button"
-                          size="icon-sm"
-                          variant="ghost"
-                          aria-label={`${i + 1}번째 담당자 위로`}
-                          disabled={i === 0 || submitting}
-                          ref={staffRef(`${s.key}:up`)}
-                          onClick={() => {
-                            focusNext.current = `${s.key}:${i - 1 === 0 ? 'down' : 'up'}`;
-                            setNote(n => ({
-                              text: `${i + 1}번째 담당자를 ${i}번째로`,
-                              seq: n.seq + 1,
-                            }));
-                            list.moveValue(i, i - 1);
-                          }}
-                        >
-                          <ArrowUpIcon />
-                        </Button>
-                        <Button
-                          type="button"
-                          size="icon-sm"
-                          variant="ghost"
-                          aria-label={`${i + 1}번째 담당자 아래로`}
-                          disabled={i === list.state.value.length - 1 || submitting}
-                          ref={staffRef(`${s.key}:down`)}
-                          onClick={() => {
-                            const last = list.state.value.length - 1;
-                            focusNext.current = `${s.key}:${i + 1 === last ? 'up' : 'down'}`;
-                            setNote(n => ({
-                              text: `${i + 1}번째 담당자를 ${i + 2}번째로`,
-                              seq: n.seq + 1,
-                            }));
-                            list.moveValue(i, i + 1);
-                          }}
-                        >
-                          <ArrowDownIcon />
-                        </Button>
-                        <Button
-                          type="button"
-                          size="icon-sm"
-                          variant="ghost"
-                          aria-label={`${i + 1}번째 담당자 빼기`}
-                          disabled={submitting}
-                          ref={staffRef(`${s.key}:remove`)}
-                          onClick={() => {
-                            const rest = list.state.value.filter((_, k) => k !== i);
-                            const next = rest[Math.min(i, rest.length - 1)];
-                            focusNext.current = next ? `${next.key}:remove` : 'add';
-                            setNote(n => ({
-                              text: `${i + 1}번째 담당자를 뺐습니다`,
-                              seq: n.seq + 1,
-                            }));
-                            list.removeValue(i);
-                          }}
-                        >
-                          <XIcon />
-                        </Button>
-                      </div>
-                    </div>
-                    <div className="grid gap-6 sm:grid-cols-2">
-                      <form.Field name={`staff[${i}].name`}>
-                        {field => (
-                          <TextField
-                            field={field}
-                            id={`dept-staff-${s.key}-name`}
-                            label="이름"
-                            required
-                            max={50}
-                          />
-                        )}
-                      </form.Field>
-                      <form.Field name={`staff[${i}].roleId`}>
-                        {field => {
-                          const invalid = !field.state.meta.isValid || undefined;
-                          const id = `dept-staff-${s.key}-role`;
-                          return (
-                            <Field data-invalid={invalid}>
-                              <FieldLabel htmlFor={id}>
-                                직분 <RequiredMark />
-                              </FieldLabel>
-                              <Select
-                                items={roles}
-                                value={field.state.value || null}
-                                onValueChange={next => field.handleChange(String(next ?? ''))}
+                <SortableArea
+                  ids={list.state.value.map(s => s.key)}
+                  nameOf={key => {
+                    const at = list.state.value.findIndex(s => s.key === key);
+                    return list.state.value[at]?.name || `${at + 1}번째 담당자`;
+                  }}
+                  onMove={(i, j) => {
+                    // 끌어서 옮기면 손잡이에 포커스를 둔다(알림은 dnd-kit 이 한다)
+                    focusNext.current = `${list.state.value[i].key}:grip`;
+                    list.moveValue(i, j);
+                  }}
+                  disabled={submitting}
+                >
+                  {list.state.value.map((s, i) => (
+                    <SortableItem key={s.key} id={s.key} as="div">
+                      <FieldSet className="bg-card rounded-lg border p-4">
+                        {/* 칸 이름(이름 · 직분 …)이 담당자마다 같다 — 낭독기가 몇 번째 담당자의 칸인지 알게 */}
+                        <FieldLegend variant="label" className="sr-only">
+                          {i + 1}번째 담당자
+                        </FieldLegend>
+                        <div className="flex items-center justify-between gap-2">
+                          <span aria-hidden className="text-sm font-medium">
+                            {i + 1}
+                          </span>
+                          <div className="flex gap-1">
+                            <SortHandle
+                              label={`${i + 1}번째 담당자 순서 옮기기`}
+                              buttonRef={staffRef(`${s.key}:grip`)}
+                            />
+                            <Button
+                              type="button"
+                              size="icon-sm"
+                              variant="ghost"
+                              aria-label={`${i + 1}번째 담당자 위로`}
+                              disabled={i === 0 || submitting}
+                              ref={staffRef(`${s.key}:up`)}
+                              onClick={() => {
+                                focusNext.current = `${s.key}:${i - 1 === 0 ? 'down' : 'up'}`;
+                                setNote(n => ({
+                                  text: `${i + 1}번째 담당자를 ${i}번째로`,
+                                  seq: n.seq + 1,
+                                }));
+                                list.moveValue(i, i - 1);
+                              }}
+                            >
+                              <ArrowUpIcon />
+                            </Button>
+                            <Button
+                              type="button"
+                              size="icon-sm"
+                              variant="ghost"
+                              aria-label={`${i + 1}번째 담당자 아래로`}
+                              disabled={i === list.state.value.length - 1 || submitting}
+                              ref={staffRef(`${s.key}:down`)}
+                              onClick={() => {
+                                const last = list.state.value.length - 1;
+                                focusNext.current = `${s.key}:${i + 1 === last ? 'up' : 'down'}`;
+                                setNote(n => ({
+                                  text: `${i + 1}번째 담당자를 ${i + 2}번째로`,
+                                  seq: n.seq + 1,
+                                }));
+                                list.moveValue(i, i + 1);
+                              }}
+                            >
+                              <ArrowDownIcon />
+                            </Button>
+                            <Button
+                              type="button"
+                              size="icon-sm"
+                              variant="destructive"
+                              aria-label={`${i + 1}번째 담당자 빼기`}
+                              disabled={submitting}
+                              ref={staffRef(`${s.key}:remove`)}
+                              onClick={() => {
+                                const rest = list.state.value.filter((_, k) => k !== i);
+                                const next = rest[Math.min(i, rest.length - 1)];
+                                focusNext.current = next ? `${next.key}:remove` : 'add';
+                                setNote(n => ({
+                                  text: `${i + 1}번째 담당자를 뺐습니다`,
+                                  seq: n.seq + 1,
+                                }));
+                                list.removeValue(i);
+                              }}
+                            >
+                              <XIcon />
+                            </Button>
+                          </div>
+                        </div>
+                        <div className="grid gap-6 sm:grid-cols-2">
+                          <form.Field name={`staff[${i}].name`}>
+                            {field => (
+                              <TextField
+                                field={field}
+                                id={`dept-staff-${s.key}-name`}
+                                label="이름"
+                                required
+                                max={50}
+                              />
+                            )}
+                          </form.Field>
+                          <form.Field name={`staff[${i}].roleId`}>
+                            {field => {
+                              const invalid = !field.state.meta.isValid || undefined;
+                              const id = `dept-staff-${s.key}-role`;
+                              return (
+                                <Field data-invalid={invalid}>
+                                  <FieldLabel htmlFor={id}>
+                                    직분 <RequiredMark />
+                                  </FieldLabel>
+                                  <Select
+                                    items={roles}
+                                    value={field.state.value || null}
+                                    onValueChange={next => field.handleChange(String(next ?? ''))}
+                                  >
+                                    <SelectTrigger
+                                      id={id}
+                                      aria-invalid={invalid}
+                                      className="w-full"
+                                    >
+                                      <SelectValue placeholder="직분" />
+                                    </SelectTrigger>
+                                    <SelectContent alignItemWithTrigger={false} align="start">
+                                      <SelectGroup>
+                                        {roles.map(r => (
+                                          <SelectItem key={r.value} value={r.value}>
+                                            {r.label}
+                                          </SelectItem>
+                                        ))}
+                                      </SelectGroup>
+                                    </SelectContent>
+                                  </Select>
+                                  <FieldError errors={field.state.meta.errors} />
+                                </Field>
+                              );
+                            }}
+                          </form.Field>
+                        </div>
+                        <form.Field name={`staff[${i}].greeting`}>
+                          {field => (
+                            <TextField
+                              field={field}
+                              id={`dept-staff-${s.key}-greeting`}
+                              label="인사말"
+                              multiline
+                              max={1000}
+                            />
+                          )}
+                        </form.Field>
+                        <form.Field name={`staff[${i}].photo`}>
+                          {field => (
+                            <Field data-invalid={!field.state.meta.isValid || undefined}>
+                              <FieldLabel
+                                id={`dept-staff-${s.key}-photo-label`}
+                                htmlFor={`dept-staff-${s.key}-photo`}
                               >
-                                <SelectTrigger id={id} aria-invalid={invalid} className="w-full">
-                                  <SelectValue placeholder="직분" />
-                                </SelectTrigger>
-                                <SelectContent alignItemWithTrigger={false} align="start">
-                                  <SelectGroup>
-                                    {roles.map(r => (
-                                      <SelectItem key={r.value} value={r.value}>
-                                        {r.label}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectGroup>
-                                </SelectContent>
-                              </Select>
+                                사진
+                              </FieldLabel>
+                              <FileListField
+                                id={`dept-staff-${s.key}-photo`}
+                                labelId={`dept-staff-${s.key}-photo-label`}
+                                menuKey="departments"
+                                kinds={['IMAGE']}
+                                max={1}
+                                itemLabel="번째 사진"
+                                variants
+                                value={field.state.value}
+                                onChange={next => field.handleChange(next)}
+                                onBusyChange={onBusy(s.key)}
+                                disabled={submitting}
+                                invalid={!field.state.meta.isValid}
+                              />
                               <FieldError errors={field.state.meta.errors} />
                             </Field>
-                          );
-                        }}
-                      </form.Field>
-                    </div>
-                    <form.Field name={`staff[${i}].greeting`}>
-                      {field => (
-                        <TextField
-                          field={field}
-                          id={`dept-staff-${s.key}-greeting`}
-                          label="인사말"
-                          multiline
-                          max={1000}
-                        />
-                      )}
-                    </form.Field>
-                    <form.Field name={`staff[${i}].photo`}>
-                      {field => (
-                        <Field data-invalid={!field.state.meta.isValid || undefined}>
-                          <FieldLabel
-                            id={`dept-staff-${s.key}-photo-label`}
-                            htmlFor={`dept-staff-${s.key}-photo`}
-                          >
-                            사진
-                          </FieldLabel>
-                          <FileListField
-                            id={`dept-staff-${s.key}-photo`}
-                            labelId={`dept-staff-${s.key}-photo-label`}
-                            menuKey="departments"
-                            kinds={['IMAGE']}
-                            max={1}
-                            itemLabel="번째 사진"
-                            variants
-                            value={field.state.value}
-                            onChange={next => field.handleChange(next)}
-                            onBusyChange={onBusy(s.key)}
-                            disabled={submitting}
-                            invalid={!field.state.meta.isValid}
-                          />
-                          <FieldError errors={field.state.meta.errors} />
-                        </Field>
-                      )}
-                    </form.Field>
-                  </FieldSet>
-                ))}
+                          )}
+                        </form.Field>
+                      </FieldSet>
+                    </SortableItem>
+                  ))}
+                </SortableArea>
                 <FieldError errors={list.state.meta.errors} />
                 <p aria-live="polite" className="sr-only">
                   <span key={note.seq}>{note.text}</span>

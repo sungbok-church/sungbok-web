@@ -315,7 +315,7 @@ const newsVideoDetail = async (feed: NewsFeedKey, params: Promise<{ id: string }
                 </Button>
               )}
               {!video.trashed && can(ctx.permissions, cfg.menuKey, 'UPDATE') && (
-                <Button
+                <Button variant="accent"
                   nativeButton={false}
                   render={<Link href={`${cfg.adminPath}/${video.id}/edit`} />}
                 >

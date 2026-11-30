@@ -192,7 +192,7 @@ export const ListToolbar = ({
       // 브라우저 입력 검사(min · max · 반쯤 친 날짜) 말풍선이 검색을 막지 않게 — 날짜는 [적용] 이 직접 본다
       noValidate
       className="flex flex-wrap items-center gap-2"
-      // 검색 버튼이 없다 — 칸마다 Enter 를 직접 받고, 한글 입력 중의 Enter(칸이 건너뛴 것)는 여기서 받는다.
+      // [검색] 단추와 한글 입력 중의 Enter(칸이 건너뛴 것)는 여기서 받는다 — 칸의 Enter 는 칸이 직접 받는다.
       // 날짜 칸의 Enter 는 칸에서 막아(preventDefault) 이 제출로 오지 않는다.
       onSubmit={e => {
         e.preventDefault();
@@ -266,6 +266,13 @@ export const ListToolbar = ({
             </div>
           )}
         </div>
+      )}
+      {spec.searchInUrl !== false && (
+        // Enter 를 모르는 사람도 찾을 수 있게(2026-11-30 사용자) — 찾기는 회색(ADR 0029)
+        <Button type="submit" variant="neutral">
+          <SearchIcon data-icon="inline-start" />
+          검색
+        </Button>
       )}
 
       {filters.map(f => (
@@ -358,7 +365,7 @@ export const ListToolbar = ({
       )}
 
       {resettable && (
-        <Button type="button" variant="ghost" size="sm" onClick={reset}>
+        <Button type="button" variant="neutral" size="sm" onClick={reset}>
           <RotateCcwIcon data-icon="inline-start" />
           초기화
         </Button>

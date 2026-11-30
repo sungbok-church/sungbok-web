@@ -21,52 +21,53 @@ export type ConfirmKind =
   'trash' | 'purge' | 'delete' | 'unpublish' | 'deactivate' | 'deactivateGroup' | 'reset';
 
 // 문구는 설계 6.10 «알림 · 확인» 에 고정돼 있다. 끄기는 대상마다 뜻이 달라 사용자(deactivate) · 그룹(deactivateGroup)을 나눈다.
-const COPY: Record<ConfirmKind, { title: string; body: string; action: string; danger: boolean }> =
-  {
-    trash: {
-      title: '휴지통으로 보낼까요?',
-      body: '30일 안에 복구할 수 있습니다.',
-      action: '휴지통으로',
-      danger: false,
-    },
-    purge: {
-      title: '완전히 지울까요?',
-      body: '되돌릴 수 없습니다.',
-      action: '완전히 지우기',
-      danger: true,
-    },
-    // 한 번도 쓰이지 않은 사용자 · 그룹 · 분류 · 코드 지우기(2026-11-30) — 메뉴 · 단추 이름 «삭제» 와 같은 말로
-    delete: {
-      title: '지울까요?',
-      body: '되돌릴 수 없습니다.',
-      action: '삭제',
-      danger: true,
-    },
-    unpublish: {
-      title: '임시저장으로 바꿀까요?',
-      body: '사이트에서 사라집니다.',
-      action: '임시저장으로',
-      danger: false,
-    },
-    reset: {
-      title: '비밀번호를 초기화할까요?',
-      body: '지금 비밀번호로는 더 로그인할 수 없고, 새 임시 비밀번호를 전달해야 합니다.',
-      action: '초기화',
-      danger: false,
-    },
-    deactivate: {
-      title: '끌까요?',
-      body: '끄면 로그인 · 선택 목록에서 빠집니다. 다시 켤 수 있습니다.',
-      action: '끄기',
-      danger: false,
-    },
-    deactivateGroup: {
-      title: '그룹을 끌까요?',
-      body: '끄면 구성원이 이 그룹으로 받은 권한을 쓸 수 없고, 선택 목록에서 빠집니다. 다시 켤 수 있습니다.',
-      action: '끄기',
-      danger: false,
-    },
-  };
+// 확인 단추 색(ADR 0029 — 하는 일별 색): 되돌릴 수 있는 지우기(휴지통)는 연한 빨강, 되돌릴 수 없는 지우기는 빨강 채움.
+type Tone = 'default' | 'destructive' | 'danger';
+const COPY: Record<ConfirmKind, { title: string; body: string; action: string; tone: Tone }> = {
+  trash: {
+    title: '휴지통으로 보낼까요?',
+    body: '30일 안에 복구할 수 있습니다.',
+    action: '휴지통으로',
+    tone: 'destructive',
+  },
+  purge: {
+    title: '완전히 지울까요?',
+    body: '되돌릴 수 없습니다.',
+    action: '완전히 지우기',
+    tone: 'danger',
+  },
+  // 한 번도 쓰이지 않은 사용자 · 그룹 · 분류 · 코드 지우기(2026-11-30) — 메뉴 · 단추 이름 «삭제» 와 같은 말로
+  delete: {
+    title: '지울까요?',
+    body: '되돌릴 수 없습니다.',
+    action: '삭제',
+    tone: 'danger',
+  },
+  unpublish: {
+    title: '임시저장으로 바꿀까요?',
+    body: '사이트에서 사라집니다.',
+    action: '임시저장으로',
+    tone: 'default',
+  },
+  reset: {
+    title: '비밀번호를 초기화할까요?',
+    body: '지금 비밀번호로는 더 로그인할 수 없고, 새 임시 비밀번호를 전달해야 합니다.',
+    action: '초기화',
+    tone: 'default',
+  },
+  deactivate: {
+    title: '끌까요?',
+    body: '끄면 로그인 · 선택 목록에서 빠집니다. 다시 켤 수 있습니다.',
+    action: '끄기',
+    tone: 'default',
+  },
+  deactivateGroup: {
+    title: '그룹을 끌까요?',
+    body: '끄면 구성원이 이 그룹으로 받은 권한을 쓸 수 없고, 선택 목록에서 빠집니다. 다시 켤 수 있습니다.',
+    action: '끄기',
+    tone: 'default',
+  },
+};
 
 type Props = {
   kind: ConfirmKind;
@@ -115,11 +116,7 @@ export const ConfirmAction = ({ kind, trigger, onConfirm, undo, ...controlled }:
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>취소</AlertDialogCancel>
-          <AlertDialogAction
-            variant={copy.danger ? 'destructive' : 'default'}
-            disabled={pending}
-            onClick={confirm}
-          >
+          <AlertDialogAction variant={copy.tone} disabled={pending} onClick={confirm}>
             {pending && <Spinner data-icon="inline-start" />}
             {copy.action}
           </AlertDialogAction>

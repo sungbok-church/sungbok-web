@@ -77,7 +77,7 @@ const albumDetail = async (params: Params) => {
                 </Button>
               )}
               {!album.trashed && can(ctx.permissions, 'album', 'UPDATE') && (
-                <Button nativeButton={false} render={<Link href={`${PATH}/${album.id}/edit`} />}>
+                <Button variant="accent" nativeButton={false} render={<Link href={`${PATH}/${album.id}/edit`} />}>
                   <PencilIcon data-icon="inline-start" />
                   수정
                 </Button>

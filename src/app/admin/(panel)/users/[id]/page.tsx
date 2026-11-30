@@ -109,7 +109,7 @@ const userDetail = async (params: Params) => {
           <>
             <ListNav listPath={PATH} id={profile.id} />
             {canEdit && (
-              <Button nativeButton={false} render={<Link href={`${PATH}/${profile.id}/edit`} />}>
+              <Button variant="accent" nativeButton={false} render={<Link href={`${PATH}/${profile.id}/edit`} />}>
                 <PencilIcon data-icon="inline-start" />
                 수정
               </Button>

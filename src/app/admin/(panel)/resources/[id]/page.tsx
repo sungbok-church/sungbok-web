@@ -87,7 +87,7 @@ const resourceDetail = async (params: Params) => {
                 </Button>
               )}
               {!r.trashed && can(ctx.permissions, 'resources', 'UPDATE') && (
-                <Button nativeButton={false} render={<Link href={`${PATH}/${r.id}/edit`} />}>
+                <Button variant="accent" nativeButton={false} render={<Link href={`${PATH}/${r.id}/edit`} />}>
                   <PencilIcon data-icon="inline-start" />
                   수정
                 </Button>

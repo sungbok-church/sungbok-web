@@ -189,11 +189,22 @@ const drop = (active: string, over: string | null) =>
   );
 
 describe('SortableRows — 끌어서 순서 바꾸기', () => {
-  it('줄마다 이름을 단 손잡이가 있고, 위로 · 아래로 버튼은 없다', () => {
+  it('줄마다 이름을 단 손잡이와 위로 · 아래로 버튼이 있다 — 끝 줄의 바깥쪽 화살표는 꺼진다(ADR 0030)', () => {
     render(<SortableRows kind="menus" rows={ROWS} editable caption="메뉴" detailHeader="주소" />);
     expect(screen.getByRole('button', { name: 'a 순서 옮기기' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '위로' })).toBeNull();
-    expect(screen.queryByRole('button', { name: '아래로' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'a 위로' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'a 아래로' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'c 아래로' })).toBeDisabled();
+  });
+
+  it('화살표로 옮겨도 끌기와 같이 무리 전체의 새 순서를 한 번에 저장한다', async () => {
+    let finish!: (v: { ok: true; message: string }) => void;
+    m.reorderMenus.mockReturnValue(new Promise(r => (finish = r)));
+    render(<SortableRows kind="menus" rows={ROWS} editable caption="메뉴" detailHeader="주소" />);
+    fireEvent.click(screen.getByRole('button', { name: 'a 아래로' }));
+    expect(m.reorderMenus).toHaveBeenCalledWith({ ids: [B, A, C] });
+    expect(order()).toEqual(['b', 'a', 'c']);
+    await act(async () => finish({ ok: true, message: '순서를 바꿨습니다.' }));
   });
 
   it('고칠 권한이 없으면 손잡이를 쓸 수 없다', () => {
