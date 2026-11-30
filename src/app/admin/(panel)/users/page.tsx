@@ -38,6 +38,8 @@ const SPEC: ListSpec = {
     active: ['1', '0'],
     department: [...DEPARTMENTS.map(d => d.value), 'all'],
   },
+  // 꺼진 계정은 기본 목록에서 숨긴다 — 상태 «꺼짐» · «전체» 로 찾는다(2026-11-30 사용자 결정)
+  filterDefaults: { active: '1' },
 };
 
 const departmentLabel = (slug: string | null) =>

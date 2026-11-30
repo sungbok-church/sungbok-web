@@ -32,6 +32,8 @@ const SPEC: ListSpec = {
   defaultSort: 'name',
   defaultDir: 'asc',
   filters: { active: ['1', '0'] },
+  // 꺼진 그룹은 기본 목록에서 숨긴다 — 상태 «꺼짐» · «전체» 로 찾는다(2026-11-30 사용자 결정)
+  filterDefaults: { active: '1' },
 };
 
 // 그룹 목록(설계 6.10 «화면 흐름 표준 › 목록») — 줄을 누르면 상세. «전체 관리» 는 늘 맨 위.

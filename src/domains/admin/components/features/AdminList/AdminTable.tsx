@@ -106,7 +106,7 @@ export const AdminTable = ({ query, spec, columns, rows, total, bulk, empty }: P
   const [selected, setSelected] = useState<string[]>([]);
   const href = (patch: Partial<ListQuery>) => listQueryHref(pathname, query, patch, spec);
   const pages = Math.max(1, Math.ceil(total / query.size));
-  const filtered = hasConditions(query);
+  const filtered = hasConditions(query, spec);
 
   // 상세의 [목록] · 이전/다음이 쓰는 기억 — 그린 쪽이 바뀔 때마다
   const ids = useMemo(() => rows.map(r => r.id), [rows]);

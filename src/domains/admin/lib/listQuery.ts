@@ -18,6 +18,12 @@ export type ListSpec = {
   defaultDir: 'asc' | 'desc';
   /** 필터 이름 → 받을 값(null 이면 영문 · 숫자 · `-` · `_` 100자 안의 아무 값) */
   filters: Record<string, readonly string[] | null>;
+  /**
+   * 필터 이름 → 주소에 없을 때 쓸 값(그 필터가 받을 값 중 하나 — 예: 상태 «사용 중» — 꺼진 계정 · 그룹은 기본 목록에서 숨긴다, 2026-11-30 사용자 결정).
+   * 이 필터의 «전체»(제한 없음)는 주소에 `all` 로 싣는다 — 그래서 기본값을 주는 필터는 `all` 을 값으로 쓰면 안 된다
+   * (사용자 목록의 부서 필터는 `all` 이 «모든 부서» 라는 값이라 기본값을 주지 않는다).
+   */
+  filterDefaults?: Record<string, string>;
   /** false 면 검색어를 주소에 싣지도 읽지도 않는다(개인정보 목록) */
   searchInUrl?: boolean;
   /** 기간 조건(from · to, YYYY-MM-DD)을 쓰는 목록 */
@@ -44,6 +50,16 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 
 const isSize = (n: number) => (PAGE_SIZES as readonly number[]).includes(n);
 
+/** 기본값이 있는 필터의 «전체»(제한 없음) — 주소 값 */
+const ANY = 'all';
+
+/** 필터 상태가 목록의 기본과 다른 필터 이름들 — 기본값이 있는 필터는 «전체»(값 없음)도 다른 것이다 */
+const changedFilters = (query: ListQuery, spec: ListSpec): string[] => {
+  const defaults = spec.filterDefaults ?? {};
+  const names = new Set([...Object.keys(query.filters), ...Object.keys(defaults)]);
+  return [...names].filter(name => query.filters[name] !== defaults[name]);
+};
+
 /**
  * 주소 쿼리 → 목록 상태. 틀린 값은 버리고 기본값을 쓴다(던지지 않는다).
  * defaults.size: 주소에 쪽당 개수가 없을 때 쓸 값(사용자가 마지막에 고른 값 — 쿠키).
@@ -61,8 +77,11 @@ export const parseListQuery = (
   const filters: Record<string, string> = {};
   for (const [name, allowed] of Object.entries(spec.filters)) {
     const value = first(sp[name]);
-    if (value === undefined) continue;
-    if (allowed ? allowed.includes(value) : FREE_VALUE.test(value)) filters[name] = value;
+    const fallback = spec.filterDefaults?.[name];
+    if (fallback !== undefined && value === ANY) continue;
+    if (value !== undefined && (allowed ? allowed.includes(value) : FREE_VALUE.test(value)))
+      filters[name] = value;
+    else if (fallback !== undefined) filters[name] = fallback;
   }
   return {
     q: spec.searchInUrl === false ? '' : (first(sp.q) ?? '').trim().slice(0, MAX_Q),
@@ -78,7 +97,7 @@ export const parseListQuery = (
 };
 
 /**
- * 목록 상태 → 주소. 기본값은 싣지 않는다. 검색 · 필터 · 정렬 · 휴지통이 바뀌면 1쪽으로 돌아간다
+ * 목록 상태 → 주소. 기본값은 싣지 않는다(기본값이 있는 필터를 «전체» 로 바꾸면 `<이름>=all` 을 싣는다). 검색 · 필터 · 정렬 · 휴지통이 바뀌면 1쪽으로 돌아간다
  * (patch 에 page 가 없을 때).
  */
 export const listQueryHref = (
@@ -95,7 +114,10 @@ export const listQueryHref = (
   };
   const params = new URLSearchParams();
   if (spec.searchInUrl !== false && next.q) params.set('q', next.q);
-  for (const [name, value] of Object.entries(next.filters)) if (value) params.set(name, value);
+  for (const [name, value] of Object.entries(next.filters))
+    if (value && value !== spec.filterDefaults?.[name]) params.set(name, value);
+  for (const name of Object.keys(spec.filterDefaults ?? {}))
+    if (!next.filters[name]) params.set(name, ANY);
   if (next.sort !== spec.defaultSort) params.set('sort', next.sort);
   if (next.dir !== spec.defaultDir) params.set('dir', next.dir);
   if (next.trash) params.set('trash', '1');
@@ -113,10 +135,13 @@ export const rangeOf = (page: number, size: number = PAGE_SIZE): [number, number
   page * size - 1,
 ];
 
-/** 적용된 조건(검색어 · 필터 · 기간 · 휴지통)이 하나라도 있는가 — 빈 목록이 «조건에 맞는 항목이 없습니다» 를 띄울지 */
-export const hasConditions = (query: ListQuery): boolean =>
+/**
+ * 적용된 조건(검색어 · 필터 · 기간 · 휴지통)이 하나라도 있는가 — 빈 목록이 «조건에 맞는 항목이 없습니다» 를 띄울지.
+ * 필터는 목록의 기본(spec.filterDefaults)과 다를 때만 조건이다.
+ */
+export const hasConditions = (query: ListQuery, spec: ListSpec): boolean =>
   query.q !== '' ||
-  Object.keys(query.filters).length > 0 ||
+  changedFilters(query, spec).length > 0 ||
   query.from !== '' ||
   query.to !== '' ||
   query.trash;
@@ -126,7 +151,7 @@ export const hasConditions = (query: ListQuery): boolean =>
  * 쪽 번호만 넘긴 것은 «조건» 이 아니라 넣지 않는다.
  */
 export const canResetList = (query: ListQuery, spec: ListSpec): boolean =>
-  hasConditions(query) ||
+  hasConditions(query, spec) ||
   query.sort !== spec.defaultSort ||
   query.dir !== spec.defaultDir ||
   query.size !== PAGE_SIZE;
@@ -165,13 +190,20 @@ export type Condition = { key: string; label: string; value: string };
  */
 export const activeConditions = (
   query: ListQuery,
-  filterLabels: Record<string, { label: string; options?: Record<string, string> }>
+  filterLabels: Record<string, { label: string; options?: Record<string, string> }>,
+  spec: ListSpec
 ): Condition[] => {
   const out: Condition[] = [];
   if (query.q) out.push({ key: 'q', label: '검색어', value: query.q });
-  for (const [name, value] of Object.entries(query.filters)) {
+  // 목록의 기본과 다른 필터만 — 기본값이 있는 필터를 «전체» 로 바꾼 것도 조건이다
+  for (const name of changedFilters(query, spec)) {
     const meta = filterLabels[name];
-    out.push({ key: name, label: meta?.label ?? name, value: meta?.options?.[value] ?? value });
+    const value = query.filters[name];
+    out.push({
+      key: name,
+      label: meta?.label ?? name,
+      value: value === undefined ? '전체' : (meta?.options?.[value] ?? value),
+    });
   }
   if (query.from) out.push({ key: 'from', label: '시작일', value: query.from });
   if (query.to) out.push({ key: 'to', label: '끝일', value: query.to });

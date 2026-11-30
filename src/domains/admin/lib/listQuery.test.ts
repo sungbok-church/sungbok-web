@@ -190,7 +190,7 @@ describe('activeConditions', () => {
     const DATED: ListSpec = { ...SPEC, dateRange: true };
     const q = parseListQuery({ q: '홍', status: 'draft', from: '2026-11-01' }, DATED);
     expect(
-      activeConditions(q, { status: { label: '상태', options: { draft: '임시저장' } } })
+      activeConditions(q, { status: { label: '상태', options: { draft: '임시저장' } } }, DATED)
     ).toEqual([
       { key: 'q', label: '검색어', value: '홍' },
       { key: 'status', label: '상태', value: '임시저장' },
@@ -203,7 +203,7 @@ describe('hasConditions · canResetList', () => {
   const base = parseListQuery({}, SPEC);
 
   it('기본 상태면 조건도 없고 [초기화] 도 없다', () => {
-    expect(hasConditions(base)).toBe(false);
+    expect(hasConditions(base, SPEC)).toBe(false);
     expect(canResetList(base, SPEC)).toBe(false);
   });
 
@@ -216,7 +216,7 @@ describe('hasConditions · canResetList', () => {
       { trash: true },
     ]) {
       const query = { ...base, ...patch };
-      expect(hasConditions(query)).toBe(true);
+      expect(hasConditions(query, SPEC)).toBe(true);
       expect(canResetList(query, SPEC)).toBe(true);
     }
   });
@@ -224,7 +224,7 @@ describe('hasConditions · canResetList', () => {
   it('정렬 · 방향 · 쪽당 개수가 기본값과 다르면 조건은 아니지만 [초기화] 를 보인다', () => {
     for (const patch of [{ sort: 'name' }, { dir: 'asc' as const }, { size: 50 }]) {
       const query = { ...base, ...patch };
-      expect(hasConditions(query)).toBe(false);
+      expect(hasConditions(query, SPEC)).toBe(false);
       expect(canResetList(query, SPEC)).toBe(true);
     }
   });
@@ -274,5 +274,75 @@ describe('canApplyDates', () => {
   it('치는 중인 값(연도 0002 · 틀린 날짜)이 한 칸이라도 있으면 아니다', () => {
     expect(canApplyDates({ from: '0002-01-01', to: '' }, applied)).toBe(false);
     expect(canApplyDates({ from: '2026-02-01', to: '2026-13-01' }, applied)).toBe(false);
+  });
+});
+
+describe('기본값이 있는 필터(filterDefaults) — 꺼진 계정 · 그룹은 기본 목록에서 숨긴다', () => {
+  const ACTIVE: ListSpec = {
+    sorts: ['name'],
+    defaultSort: 'name',
+    defaultDir: 'asc',
+    filters: { active: ['1', '0'] },
+    filterDefaults: { active: '1' },
+  };
+  const LABELS = { active: { label: '상태', options: { '1': '사용 중', '0': '꺼짐' } } };
+
+  it('주소에 없으면 기본값(사용 중)으로 읽는다', () => {
+    expect(parseListQuery({}, ACTIVE).filters).toEqual({ active: '1' });
+  });
+
+  it('틀린 값이면 기본값으로', () => {
+    expect(parseListQuery({ active: '2' }, ACTIVE).filters).toEqual({ active: '1' });
+    expect(parseListQuery({ active: '' }, ACTIVE).filters).toEqual({ active: '1' });
+  });
+
+  it('다른 필터의 «all» 값(사용자 목록의 «모든 부서»)은 그대로 값이다', () => {
+    const USERS: ListSpec = {
+      ...ACTIVE,
+      filters: { ...ACTIVE.filters, department: ['kids', 'all'] },
+    };
+    expect(parseListQuery({ department: 'all' }, USERS).filters).toEqual({
+      department: 'all',
+      active: '1',
+    });
+  });
+
+  it('«all» 이면 제한 없음 — 필터에 넣지 않는다', () => {
+    expect(parseListQuery({ active: 'all' }, ACTIVE).filters).toEqual({});
+    expect(parseListQuery({ active: '0' }, ACTIVE).filters).toEqual({ active: '0' });
+  });
+
+  it('주소: 기본값은 빼고, 제한 없음은 all 로 싣는다 — 왕복하면 같은 상태', () => {
+    const base = parseListQuery({}, ACTIVE);
+    expect(listQueryHref('/x', base, {}, ACTIVE)).toBe('/x');
+    expect(listQueryHref('/x', base, { filters: {} }, ACTIVE)).toBe('/x?active=all');
+    expect(listQueryHref('/x', base, { filters: { active: '0' } }, ACTIVE)).toBe('/x?active=0');
+    for (const sp of [{}, { active: 'all' }, { active: '0' }]) {
+      const q = parseListQuery(sp, ACTIVE);
+      expect(
+        parseListQuery(
+          Object.fromEntries(new URL(listQueryHref('/x', q, {}, ACTIVE), 'http://h').searchParams),
+          ACTIVE
+        )
+      ).toEqual(q);
+    }
+  });
+
+  it('기본값 그대로면 조건이 아니고 [초기화] 도 없다 — 바꾸면(꺼짐 · 전체) 조건이다', () => {
+    const base = parseListQuery({}, ACTIVE);
+    expect(hasConditions(base, ACTIVE)).toBe(false);
+    expect(canResetList(base, ACTIVE)).toBe(false);
+    expect(activeConditions(base, LABELS, ACTIVE)).toEqual([]);
+    const off = parseListQuery({ active: '0' }, ACTIVE);
+    expect(hasConditions(off, ACTIVE)).toBe(true);
+    expect(activeConditions(off, LABELS, ACTIVE)).toEqual([
+      { key: 'active', label: '상태', value: '꺼짐' },
+    ]);
+    const all = parseListQuery({ active: 'all' }, ACTIVE);
+    expect(hasConditions(all, ACTIVE)).toBe(true);
+    expect(canResetList(all, ACTIVE)).toBe(true);
+    expect(activeConditions(all, LABELS, ACTIVE)).toEqual([
+      { key: 'active', label: '상태', value: '전체' },
+    ]);
   });
 });

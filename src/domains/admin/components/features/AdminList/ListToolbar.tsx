@@ -130,8 +130,8 @@ export const ListToolbar = ({
   const go = (next: ListQuery) => {
     const href = listQueryHref(pathname, next, {}, spec);
     setSent(next);
-    if (remember && hasConditions(next)) {
-      const label = activeConditions(next, filterLabels)
+    if (remember && hasConditions(next, spec)) {
+      const label = activeConditions(next, filterLabels, spec)
         .map(c => `${c.label}: ${c.value}`)
         .join(' · ');
       pushRecentSearch(window.localStorage, storeKey, { query: href.split('?')[1] ?? '', label });
