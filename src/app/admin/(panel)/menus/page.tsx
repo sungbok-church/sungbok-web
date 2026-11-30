@@ -1,6 +1,6 @@
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { loadMyGroups } from '@/domains/admin/api/server/myGroups.server';
-import { can } from '@/domains/admin/lib/adminNav';
+import { can, NAV_HIDDEN } from '@/domains/admin/lib/adminNav';
 import {
   IfCan,
   ScreenHeader,
@@ -142,6 +142,9 @@ const MenusBodySkeleton = () => (
  * 하위 메뉴 줄 — 홈페이지 메뉴는 켜진 하위가 하나 남으면 그것을 끌 수 없게 한다(다 끄면 공개 화면에서 대메뉴도 빠지는데
  * 대메뉴 스위치는 켜진 채로 보여 화면과 공개 결과가 어긋난다 — 대메뉴를 끄면 된다).
  */
+/** 관리자 메뉴 중 왼쪽 메뉴에 그리지 않는 것(분류 관리 · 코드 관리) */
+const hidden = (area: 'ADMIN' | 'SITE', m: MenuRow) => area === 'ADMIN' && NAV_HIDDEN.has(m.key);
+
 const childRows = (area: 'ADMIN' | 'SITE', children: MenuRow[]): SortableRow[] => {
   const lastOn = area === 'SITE' && children.filter(c => c.is_active).length === 1;
   return children.map(c =>
@@ -199,10 +202,14 @@ function AreaMenus({
             <SortableRows
               kind="menus"
               caption={`${group.label ?? group.default_label} 메뉴`}
+              // 분류 관리 · 코드 관리는 그리지 않는다(NAV_HIDDEN — 각 화면의 [○○ 편집] 창) — 순서 저장 때만 맨 뒤에 붙인다
               rows={childRows(
                 area,
-                menus.filter(m => m.parent_id === group.id)
+                menus.filter(m => m.parent_id === group.id && !hidden(area, m))
               )}
+              hiddenIds={menus
+                .filter(m => m.parent_id === group.id && hidden(area, m))
+                .map(m => m.id)}
               editable={editable}
               toggleable={toggleable}
             />

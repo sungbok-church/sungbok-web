@@ -52,7 +52,7 @@ const readGroups = async (supabase: Client, kind: ItemKind): Promise<Group[]> =>
 
 /** 모든 묶음의 줄을 한 번에(묶음마다 순서대로) — 줄이 몇십 개라 묶음을 누를 때마다 서버에 묻지 않게 처음에 다 받는다.
  *  둘째 칸(detail)은 영문 값(분류: slug · 코드: code) */
-const readItems = async (supabase: Client, kind: ItemKind): Promise<Map<string, Item[]>> => {
+export const readItems = async (supabase: Client, kind: ItemKind): Promise<Map<string, Item[]>> => {
   const { data } =
     kind === 'codes'
       ? await supabase
@@ -81,7 +81,7 @@ const readItems = async (supabase: Client, kind: ItemKind): Promise<Map<string, 
 };
 
 /** 받은 줄 중 지울 수 있는 것(권한 + 한 번도 쓰이지 않음 — DB 가 판정) */
-const readDeletable = async (
+export const readDeletable = async (
   supabase: Client,
   kind: ItemKind,
   items: Item[]

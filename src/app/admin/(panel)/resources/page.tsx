@@ -14,6 +14,7 @@ import {
   CONTENT_STATUS_OPTIONS,
   ContentStatusBadge,
 } from '@/domains/admin/components/features/StatusBadge';
+import { ItemEditDialog } from '@/domains/admin/components/widgets/ItemEditDialog';
 import { ContentRowActions } from '@/domains/admin/components/widgets/ContentRowActions';
 import { can } from '@/domains/admin/lib/adminNav';
 import { formatShortTime } from '@/domains/admin/lib/adminTime';
@@ -157,6 +158,19 @@ const resourceList = async (searchParams: SearchParams) => {
           { name: 'section', label: '분류', options: SECTION_OPTIONS },
           { name: 'status', label: '상태', options: CONTENT_STATUS_OPTIONS },
         ]}
+        actions={
+          // 묶음 편집 — 분류(주일 강해 · 시리즈 · 가정·명절·절기)마다 탭
+          <ItemEditDialog
+            kind="categories"
+            groups={[
+              { key: 'RESOURCE_SUNDAY', name: '주일 강해' },
+              { key: 'RESOURCE_SERIES', name: '시리즈' },
+              { key: 'RESOURCE_SEASONAL', name: '가정 · 명절 · 절기' },
+            ]}
+            title="묶음 편집"
+            noun="묶음"
+          />
+        }
       />
       <AdminTable
         query={query}

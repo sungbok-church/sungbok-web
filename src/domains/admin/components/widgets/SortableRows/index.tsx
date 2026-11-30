@@ -91,6 +91,11 @@ interface Props {
   caption: string;
   /** 둘째 칸 제목(분류 «영문 이름» · 코드 «코드 값») — 없으면 둘째 칸을 그리지 않는다(메뉴는 주소가 개발용이라 넘기지 않는다) */
   detailHeader?: string;
+  /**
+   * 이 무리에 있지만 화면에 그리지 않는 줄(왼쪽 메뉴에서 숨긴 분류 관리 · 코드 관리 — NAV_HIDDEN). 순서를 저장할 때
+   * 맨 뒤에 붙인다 — DB(reorder_rows)는 무리 전부를 받아야 순서를 바꾼다
+   */
+  hiddenIds?: readonly string[];
   /** 끝에 [삭제] 칸을 둘까(삭제 권한이 있을 때) — 단추는 지울 수 있는 줄(row.deletable)에만 */
   deleteColumn?: boolean;
   /** 줄이 없을 때 표 대신 보일 것 — 이 부품 안에서 그려야 마지막 줄을 지운 뒤에도 포커스 · 확인 창이 남는다 */
@@ -110,6 +115,7 @@ export const SortableRows = ({
   toggleable = true,
   caption,
   detailHeader,
+  hiddenIds = [],
   deleteColumn = false,
   empty,
 }: Props) => {
@@ -154,7 +160,7 @@ export const SortableRows = ({
     run(
       async () => {
         setOptimisticIds(next);
-        return ACTIONS[kind].reorder({ ids: next });
+        return ACTIONS[kind].reorder({ ids: [...next, ...hiddenIds] });
       },
       result => {
         if (!result.ok) router.refresh();
@@ -479,7 +485,7 @@ const RowFields = ({
           {/* 한 번도 쓰이지 않은 줄만 — 지우면 Server Action 이 표를 다시 그려 보낸다 */}
           {row.deletable && (
             <Button
-              variant="ghost"
+              variant="destructive"
               size="icon"
               aria-label={`${nameOf(row)} 삭제`}
               disabled={pending || !onDelete}

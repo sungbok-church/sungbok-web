@@ -38,6 +38,13 @@ const DASHBOARD = 'dashboard';
 export const SCREENS_READY: ReadonlySet<string> = ADMIN_SCREENS_READY;
 const ROOT = '/admin';
 
+/**
+ * 왼쪽 메뉴 · 메뉴 관리에 그리지 않는 메뉴 — 분류 · 코드는 각 화면의 [○○ 편집] 창에서 고친다(2026-11-30 사용자).
+ * 메뉴 행은 남긴다: DB 의 행 권한 규칙과 그룹 · 권한 화면이 이 메뉴의 권한(만들기 · 고치기 · 지우기)을 본다.
+ * 주소(/admin/categories · /admin/codes)는 남아 있다 — 개발자가 잠긴 코드 묶음을 볼 때.
+ */
+export const NAV_HIDDEN: ReadonlySet<string> = new Set(['categories', 'codes']);
+
 export const can = (perms: readonly Permission[], menuKey: string, action: PermissionAction) =>
   perms.some(p => p.menuKey === menuKey && p.action === action);
 
@@ -59,6 +66,7 @@ export const buildAdminNav = (
   const visible = (m: MenuRow): m is MenuRow & { path: string } =>
     m.isActive &&
     m.path !== null &&
+    !NAV_HIDDEN.has(m.key) &&
     (!ready || ready.has(m.key)) &&
     (m.key === DASHBOARD || can(perms, m.key, 'READ'));
   const toItem = (m: MenuRow & { path: string }): AdminNavItem => ({

@@ -53,6 +53,20 @@ describe('categoryCreateSchema', () => {
   });
 });
 
+describe('영문 값을 비우면 서버가 정한다(각 화면의 [○○ 편집] 창 — 2026-11-30 사용자)', () => {
+  it('분류 영문 값 · 코드 값은 없거나 빈 글자면 비운 것(undefined)', () => {
+    expect(
+      categoryCreateSchema.parse({ groupKey: 'ALBUM_CATEGORY', label: '행사' }).slug
+    ).toBeUndefined();
+    expect(
+      categoryCreateSchema.parse({ groupKey: 'ALBUM_CATEGORY', slug: ' ', label: '행사' }).slug
+    ).toBeUndefined();
+    expect(
+      codeCreateSchema.parse({ groupKey: 'STAFF_ROLE', code: '', label: '장로' }).code
+    ).toBeUndefined();
+  });
+});
+
 describe('itemUpdateSchema', () => {
   it('코드 · 분류 공통: 이름 · 사용 여부', () => {
     expect(

@@ -23,7 +23,16 @@ const ACTIONS = {
 } as const;
 
 /** 분류 · 공통코드 더하기(이름 · 영문 값). 화면에는 이름만 보이고, 영문 값은 프로그램 · 공개 주소가 쓴다. */
-export const ItemCreateForm = ({ kind, groupKey }: { kind: ItemKind; groupKey: string }) => {
+export const ItemCreateForm = ({
+  kind,
+  groupKey,
+  autoValue,
+}: {
+  kind: ItemKind;
+  groupKey: string;
+  /** 영문 값 칸을 그리지 않는다 — 서버가 이름으로 정한다(각 화면의 [○○ 편집] 창, 2026-11-30 사용자) */
+  autoValue?: boolean;
+}) => {
   const k = { ...ITEM_KINDS[kind], ...ACTIONS[kind] };
   // 두 종류의 영문 칸(slug · code)을 다 두고 그 종류의 칸만 그린다 — 스키마는 모르는 칸을 버린다
   const empty = { groupKey, slug: '', code: '', label: '' };
@@ -33,7 +42,7 @@ export const ItemCreateForm = ({ kind, groupKey }: { kind: ItemKind; groupKey: s
     onSubmit: async ({ value, formApi }) => {
       const result = await k.create({
         groupKey,
-        [k.field]: value[k.field],
+        ...(autoValue ? {} : { [k.field]: value[k.field] }),
         label: value.label,
       });
       notifyResult(result);
@@ -64,21 +73,23 @@ export const ItemCreateForm = ({ kind, groupKey }: { kind: ItemKind; groupKey: s
           />
         )}
       </form.Field>
-      <form.Field name={k.field}>
-        {field => (
-          <TextField
-            field={field}
-            id={`${kind}-new-value`}
-            label={k.fieldLabel}
-            required
-            maxLength={50}
-            autoCapitalize={kind === 'codes' ? 'characters' : 'none'}
-            placeholder={k.placeholder}
-            description={k.fieldHint}
-            className="sm:w-64"
-          />
-        )}
-      </form.Field>
+      {!autoValue && (
+        <form.Field name={k.field}>
+          {field => (
+            <TextField
+              field={field}
+              id={`${kind}-new-value`}
+              label={k.fieldLabel}
+              required
+              maxLength={50}
+              autoCapitalize={kind === 'codes' ? 'characters' : 'none'}
+              placeholder={k.placeholder}
+              description={k.fieldHint}
+              className="sm:w-64"
+            />
+          )}
+        </form.Field>
+      )}
       <form.Subscribe selector={s => s.isSubmitting}>
         {submitting => (
           <Button type="submit" disabled={submitting} className="sm:mt-6">

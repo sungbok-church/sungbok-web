@@ -4,6 +4,7 @@ import {
   activeNavItem,
   type AdminNavItem,
   buildAdminNav,
+  NAV_HIDDEN,
   buildBreadcrumbs,
   can,
   flattenNav,
@@ -126,6 +127,33 @@ describe('buildAdminNav', () => {
         items: [{ key: 'dashboard', href: '/admin', label: '첫 화면' }],
       },
     ]);
+  });
+
+  it('분류 관리 · 코드 관리는 왼쪽 메뉴에 그리지 않는다 — 각 화면의 [○○ 편집] 창이 대신하고, 메뉴는 권한의 그릇으로 남는다(2026-11-30 사용자)', () => {
+    const menus = [
+      ...MENUS,
+      menu({
+        id: 'c4',
+        key: 'categories',
+        defaultLabel: '분류 관리',
+        path: '/admin/categories',
+        parentId: 'g1',
+        sort: 50,
+      }),
+      menu({
+        id: 's2',
+        key: 'codes',
+        defaultLabel: '코드 관리',
+        path: '/admin/codes',
+        parentId: 'g2',
+        sort: 20,
+      }),
+    ];
+    const keys = buildAdminNav(menus, read('bulletin', 'categories', 'codes', 'users'))
+      .flatMap(g => g.items)
+      .map(i => i.key);
+    expect(keys).toEqual(['dashboard', 'bulletin', 'users']);
+    expect(NAV_HIDDEN.has('categories')).toBe(true);
   });
 
   it('조회가 아닌 권한만으로는 메뉴가 보이지 않는다', () => {

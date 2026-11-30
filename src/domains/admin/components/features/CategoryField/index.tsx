@@ -58,7 +58,6 @@ export const CategoryField = ({
   const { pending, run } = useAdminAction();
   const [open, setOpen] = useState(false);
   const [label, setLabel] = useState('');
-  const [slug, setSlug] = useState('');
   // 더한 분류의 이름 — 다시 읽은 선택지에 나타나면 골라 둔다
   const added = useRef<string | null>(null);
 
@@ -73,13 +72,13 @@ export const CategoryField = ({
 
   const add = () =>
     run(
-      () => createCategory({ groupKey, slug, label }),
+      // 영문 값(공개 주소)은 서버가 이름으로 정한다 — 사람이 짓지 않는다(2026-11-30 사용자)
+      () => createCategory({ groupKey, label }),
       result => {
         if (!result.ok) return;
         added.current = label.trim();
         setOpen(false);
         setLabel('');
-        setSlug('');
         router.refresh();
       }
     );
@@ -124,7 +123,7 @@ export const CategoryField = ({
                 onSubmit={e => {
                   e.preventDefault();
                   e.stopPropagation();
-                  if (!pending && label.trim() && slug.trim()) void add();
+                  if (!pending && label.trim()) void add();
                 }}
               >
                 <FieldGroup>
@@ -137,19 +136,9 @@ export const CategoryField = ({
                       onChange={e => setLabel(e.target.value)}
                     />
                   </Field>
-                  <Field>
-                    <FieldLabel htmlFor={`${id}-new-slug`}>영문 이름</FieldLabel>
-                    <Input
-                      id={`${id}-new-slug`}
-                      value={slug}
-                      maxLength={50}
-                      placeholder="church-news"
-                      onChange={e => setSlug(e.target.value)}
-                    />
-                  </Field>
                 </FieldGroup>
                 <DialogFooter>
-                  <Button type="submit" disabled={pending || !label.trim() || !slug.trim()}>
+                  <Button type="submit" disabled={pending || !label.trim()}>
                     {pending && <Spinner data-icon="inline-start" />}
                     더하기
                   </Button>

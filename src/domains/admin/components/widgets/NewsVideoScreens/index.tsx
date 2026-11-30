@@ -24,6 +24,7 @@ import {
   CONTENT_STATUS_OPTIONS,
   ContentStatusBadge,
 } from '@/domains/admin/components/features/StatusBadge';
+import { ItemEditDialog } from '@/domains/admin/components/widgets/ItemEditDialog';
 import { ContentRowActions } from '@/domains/admin/components/widgets/ContentRowActions';
 import { ContentDetailActions } from '@/domains/admin/components/widgets/ContentDetailActions';
 import { NewsVideoForm } from '@/domains/admin/components/widgets/NewsVideoForm';
@@ -194,6 +195,15 @@ const newsVideoList = async (feed: NewsFeedKey, searchParams: SearchParams) => {
           { name: 'status', label: '상태', options: CONTENT_STATUS_OPTIONS },
           { name: 'year', label: '연도', options: years.map(y => ({ value: y, label: `${y}년` })) },
         ]}
+        actions={
+          // 분류 편집 — «분류 관리» 메뉴 대신 이 목록에서(2026-11-30 사용자)
+          <ItemEditDialog
+            kind="categories"
+            groups={[{ key: cfg.categoryGroup, name: '분류' }]}
+            title="분류 편집"
+            noun="분류"
+          />
+        }
       />
       <AdminTable
         query={query}

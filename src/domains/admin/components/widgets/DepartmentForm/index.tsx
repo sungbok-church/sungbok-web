@@ -50,7 +50,7 @@ import {
 } from '@/shared/components/ui/select';
 import { useForm, useStore } from '@tanstack/react-form';
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, XIcon } from 'lucide-react';
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 export type DepartmentStaffValues = {
   /** 화면에서 줄을 가르는 값(저장하지 않는다) */
@@ -79,6 +79,8 @@ interface Props {
   roles: { value: string; label: string }[];
   /** [취소] 로 갈 곳 — 담당 부서가 정해진 사람은 목록이 이 화면으로 되돌려 보내므로 첫 화면 */
   cancelHref: string;
+  /** [직분 편집] — 직분 목록(공통코드 STAFF_ROLE)을 이 화면에서 고친다(서버가 그려 넘긴다, 권한이 없으면 없음) */
+  roleEditor?: ReactNode;
 }
 
 const formSchema = departmentSaveSchema.omit({ slug: true, updatedAt: true });
@@ -89,7 +91,15 @@ const newKey = () => `new-${crypto.randomUUID()}`;
  * 사진은 첫 장이 도입부, 나머지가 쇼케이스(순서 · 대체 텍스트 · 폭별 파일). 담당자는 0명도 된다(그 구역을 그리지 않는다).
  * 올리는 중 · 바뀐 것 없으면 저장하지 않는다. 쓰던 내용은 임시 보관한다.
  */
-export const DepartmentForm = ({ userId, slug, updatedAt, initial, roles, cancelHref }: Props) => {
+export const DepartmentForm = ({
+  userId,
+  slug,
+  updatedAt,
+  initial,
+  roles,
+  cancelHref,
+  roleEditor,
+}: Props) => {
   // 올리기 칸이 여럿(사진 · 담당자마다) — 하나라도 올리는 중이면 저장을 막는다
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const onBusy = useCallback(
@@ -415,28 +425,31 @@ export const DepartmentForm = ({ userId, slug, updatedAt, initial, roles, cancel
                 <p aria-live="polite" className="sr-only">
                   <span key={note.seq}>{note.text}</span>
                 </p>
-                {list.state.value.length < MAX_DEPARTMENT_STAFF && (
-                  <Button
-                    id="dept-staff-add"
-                    type="button"
-                    variant="outline"
-                    className="self-start"
-                    disabled={submitting}
-                    onClick={() =>
-                      list.pushValue({
-                        key: newKey(),
-                        id: null,
-                        name: '',
-                        roleId: '',
-                        greeting: '',
-                        photo: [],
-                      })
-                    }
-                  >
-                    <PlusIcon data-icon="inline-start" />
-                    담당자 더하기
-                  </Button>
-                )}
+                <div className="flex flex-wrap gap-2">
+                  {list.state.value.length < MAX_DEPARTMENT_STAFF && (
+                    <Button
+                      id="dept-staff-add"
+                      type="button"
+                      variant="outline"
+                      className="self-start"
+                      disabled={submitting}
+                      onClick={() =>
+                        list.pushValue({
+                          key: newKey(),
+                          id: null,
+                          name: '',
+                          roleId: '',
+                          greeting: '',
+                          photo: [],
+                        })
+                      }
+                    >
+                      <PlusIcon data-icon="inline-start" />
+                      담당자 더하기
+                    </Button>
+                  )}
+                  {roleEditor}
+                </div>
               </FieldGroup>
             )}
           </form.Field>

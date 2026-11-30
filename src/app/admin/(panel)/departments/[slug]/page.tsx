@@ -1,3 +1,4 @@
+import { ItemEditDialog } from '@/domains/admin/components/widgets/ItemEditDialog';
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { loadDepartment, loadStaffRoles } from '@/domains/admin/api/server/department.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
@@ -74,6 +75,14 @@ const departmentScreen = async (params: Params) => {
         updatedAt={dept.updatedAt}
         roles={roles}
         cancelHref={limit.data ? '/admin' : '/admin/departments'}
+        roleEditor={
+          <ItemEditDialog
+            kind="codes"
+            groups={[{ key: 'STAFF_ROLE', name: '직분' }]}
+            title="직분 편집"
+            noun="직분"
+          />
+        }
         initial={{
           ages: dept.ages,
           tagline: dept.tagline,

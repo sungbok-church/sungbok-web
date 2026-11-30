@@ -14,6 +14,7 @@ import {
   CONTENT_STATUS_OPTIONS,
   ContentStatusBadge,
 } from '@/domains/admin/components/features/StatusBadge';
+import { ItemEditDialog } from '@/domains/admin/components/widgets/ItemEditDialog';
 import { ContentRowActions } from '@/domains/admin/components/widgets/ContentRowActions';
 import { can } from '@/domains/admin/lib/adminNav';
 import { formatShortTime } from '@/domains/admin/lib/adminTime';
@@ -152,6 +153,14 @@ const albumList = async (searchParams: SearchParams) => {
           { name: 'category', label: '분류', options: categories },
           { name: 'status', label: '상태', options: CONTENT_STATUS_OPTIONS },
         ]}
+        actions={
+          <ItemEditDialog
+            kind="categories"
+            groups={[{ key: 'ALBUM_CATEGORY', name: '분류' }]}
+            title="분류 편집"
+            noun="분류"
+          />
+        }
       />
       <AdminTable
         query={query}

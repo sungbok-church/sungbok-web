@@ -32,7 +32,7 @@ import {
 import { Switch } from '@/shared/components/ui/switch';
 import { HistoryIcon, RotateCcwIcon, SearchIcon } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
-import { type KeyboardEvent, useRef, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useRef, useState } from 'react';
 
 export type ListFilter = {
   name: string;
@@ -50,6 +50,8 @@ interface Props {
   /** 휴지통이 있는 목록이면 «삭제된 항목» 스위치를 그린다 */
   trashable?: boolean;
   searchPlaceholder?: string;
+  /** 막대 끝의 단추(분류 편집 등 — 서버가 그려 넘긴다) */
+  actions?: ReactNode;
 }
 
 const ALL = '__all__';
@@ -85,6 +87,7 @@ export const ListToolbar = ({
   filters = [],
   trashable,
   searchPlaceholder,
+  actions,
 }: Props) => {
   const navigate = useAdminNavigate();
   const router = useRouter();
@@ -342,6 +345,7 @@ export const ListToolbar = ({
           초기화
         </Button>
       )}
+      {actions}
       {/* 보이지 않는 제출 버튼 — 입력칸(조건 고르기가 넣는 숨은 칸 포함)이 여럿인 폼은 제출 버튼이 없으면 브라우저가
           Enter 로 제출하지 않는다. 그러면 한글 입력 중의 Enter · 휴대폰 «검색» 키(칸이 건너뛴 것)가 아무 일도 하지 않는다 */}
       <button type="submit" tabIndex={-1} aria-hidden className="sr-only" />

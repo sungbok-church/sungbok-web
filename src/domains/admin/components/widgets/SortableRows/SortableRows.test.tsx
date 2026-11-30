@@ -237,6 +237,24 @@ describe('SortableRows — 끌어서 순서 바꾸기', () => {
     expect(order()).toEqual(['a', 'b', 'c']);
   });
 
+  it('화면에 그리지 않는 줄(hiddenIds)은 무리의 맨 뒤에 붙여 저장한다 — DB 는 무리 전부를 받아야 순서를 바꾼다', async () => {
+    let finish!: (v: { ok: true; message: string }) => void;
+    m.reorderMenus.mockReturnValue(new Promise(r => (finish = r)));
+    render(
+      <SortableRows
+        kind="menus"
+        rows={ROWS}
+        editable
+        caption="메뉴"
+        detailHeader="주소"
+        hiddenIds={['hidden-1']}
+      />
+    );
+    drop(A, C);
+    expect(m.reorderMenus).toHaveBeenCalledWith({ ids: [B, C, A, 'hidden-1'] });
+    await act(async () => finish({ ok: true, message: '순서를 바꿨습니다.' }));
+  });
+
   it('제자리 · 목록 밖에 놓으면 저장하지 않는다', () => {
     render(<SortableRows kind="menus" rows={ROWS} editable caption="메뉴" detailHeader="주소" />);
     drop(B, B);
