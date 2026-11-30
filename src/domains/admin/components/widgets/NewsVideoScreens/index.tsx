@@ -24,6 +24,7 @@ import {
   CONTENT_STATUS_OPTIONS,
   ContentStatusBadge,
 } from '@/domains/admin/components/features/StatusBadge';
+import { ContentRowActions } from '@/domains/admin/components/widgets/ContentRowActions';
 import { ContentDetailActions } from '@/domains/admin/components/widgets/ContentDetailActions';
 import { NewsVideoForm } from '@/domains/admin/components/widgets/NewsVideoForm';
 import {
@@ -130,6 +131,9 @@ const newsVideoList = async (feed: NewsFeedKey, searchParams: SearchParams) => {
     (data ?? []).map(v => v.updated_by)
   );
   const canCreate = can(ctx.permissions, cfg.menuKey, 'CREATE');
+  // 줄 끝 «⋯» 작업 메뉴(ContentRowActions — 수정 · 휴지통으로 · 복구)
+  const canUpdate = can(ctx.permissions, cfg.menuKey, 'UPDATE');
+  const canTrash = can(ctx.permissions, cfg.menuKey, 'DELETE');
 
   const rows: TableRowData[] = (data ?? []).map(v => {
     const href = `${cfg.adminPath}/${v.id}`;
@@ -140,6 +144,17 @@ const newsVideoList = async (feed: NewsFeedKey, searchParams: SearchParams) => {
       id: v.id,
       href,
       cells: {
+        actions: (
+          <ContentRowActions
+            kind={feed}
+            id={v.id}
+            subject={v.title}
+            editHref={`${cfg.adminPath}/${v.id}/edit`}
+            trashed={v.deleted_at !== null}
+            canUpdate={canUpdate}
+            canTrash={canTrash}
+          />
+        ),
         date: <span className="tabular-nums">{v.date}</span>,
         title: (
           <Link href={href} className="font-medium underline-offset-4 hover:underline">
@@ -191,6 +206,7 @@ const newsVideoList = async (feed: NewsFeedKey, searchParams: SearchParams) => {
           { key: 'category', header: '분류', className: 'w-32' },
           { key: 'status', header: '상태', className: 'w-28' },
           { key: 'updated', header: '수정', sortField: 'updated_at', className: 'w-44' },
+          { key: 'actions', header: '작업', srOnly: true, className: 'w-12 text-right' },
         ]}
         empty={{
           title: query.trash ? '휴지통이 비었습니다' : `${cfg.label} 글이 없습니다`,
@@ -315,7 +331,8 @@ const newsVideoDetail = async (feed: NewsFeedKey, params: Promise<{ id: string }
                 </Button>
               )}
               {!video.trashed && can(ctx.permissions, cfg.menuKey, 'UPDATE') && (
-                <Button variant="accent"
+                <Button
+                  variant="accent"
                   nativeButton={false}
                   render={<Link href={`${cfg.adminPath}/${video.id}/edit`} />}
                 >

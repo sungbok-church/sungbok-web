@@ -14,6 +14,7 @@ import {
   CONTENT_STATUS_OPTIONS,
   ContentStatusBadge,
 } from '@/domains/admin/components/features/StatusBadge';
+import { ContentRowActions } from '@/domains/admin/components/widgets/ContentRowActions';
 import { can } from '@/domains/admin/lib/adminNav';
 import { formatShortTime } from '@/domains/admin/lib/adminTime';
 import { type ListSpec, orIlike, parseListQuery, rangeOf } from '@/domains/admin/lib/listQuery';
@@ -91,6 +92,9 @@ const resourceList = async (searchParams: SearchParams) => {
     (data ?? []).map(r => r.updated_by)
   );
   const canCreate = can(ctx.permissions, 'resources', 'CREATE');
+  // 줄 끝 «⋯» 작업 메뉴(ContentRowActions — 수정 · 휴지통으로 · 복구)
+  const canUpdate = can(ctx.permissions, 'resources', 'UPDATE');
+  const canTrash = can(ctx.permissions, 'resources', 'DELETE');
 
   const rows: TableRowData[] = (data ?? []).map(r => {
     const href = `${PATH}/${r.id}`;
@@ -103,6 +107,17 @@ const resourceList = async (searchParams: SearchParams) => {
       id: r.id,
       href,
       cells: {
+        actions: (
+          <ContentRowActions
+            kind={'resources'}
+            id={r.id}
+            subject={r.title}
+            editHref={`${PATH}/${r.id}/edit`}
+            trashed={r.deleted_at !== null}
+            canUpdate={canUpdate}
+            canTrash={canTrash}
+          />
+        ),
         date: <span className="tabular-nums">{when}</span>,
         title: (
           <Link href={href} className="font-medium underline-offset-4 hover:underline">
@@ -155,6 +170,7 @@ const resourceList = async (searchParams: SearchParams) => {
           { key: 'section', header: '분류', className: 'w-36' },
           { key: 'status', header: '상태', className: 'w-28' },
           { key: 'updated', header: '수정', sortField: 'updated_at', className: 'w-44' },
+          { key: 'actions', header: '작업', srOnly: true, className: 'w-12 text-right' },
         ]}
         empty={{
           title: query.trash ? '휴지통이 비었습니다' : '시트지가 없습니다',

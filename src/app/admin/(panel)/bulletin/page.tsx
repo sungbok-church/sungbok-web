@@ -14,6 +14,7 @@ import {
   CONTENT_STATUS_OPTIONS,
   ContentStatusBadge,
 } from '@/domains/admin/components/features/StatusBadge';
+import { ContentRowActions } from '@/domains/admin/components/widgets/ContentRowActions';
 import { can } from '@/domains/admin/lib/adminNav';
 import { formatShortTime } from '@/domains/admin/lib/adminTime';
 import { seoulToday } from '@/domains/admin/lib/content';
@@ -90,6 +91,9 @@ const bulletinList = async (searchParams: SearchParams) => {
     (data ?? []).map(b => b.updated_by)
   );
   const canCreate = can(ctx.permissions, 'bulletin', 'CREATE');
+  // 줄 끝 «⋯» 작업 메뉴(ContentRowActions — 수정 · 휴지통으로 · 복구)
+  const canUpdate = can(ctx.permissions, 'bulletin', 'UPDATE');
+  const canTrash = can(ctx.permissions, 'bulletin', 'DELETE');
 
   const rows: TableRowData[] = (data ?? []).map(b => {
     const href = `${PATH}/${b.id}`;
@@ -100,6 +104,17 @@ const bulletinList = async (searchParams: SearchParams) => {
       id: b.id,
       href,
       cells: {
+        actions: (
+          <ContentRowActions
+            kind={'bulletin'}
+            id={b.id}
+            subject={`${issueLongDate(b.date)} 주보`}
+            editHref={`${PATH}/${b.id}/edit`}
+            trashed={b.deleted_at !== null}
+            canUpdate={canUpdate}
+            canTrash={canTrash}
+          />
+        ),
         date: (
           <Link href={href} className="font-medium tabular-nums underline-offset-4 hover:underline">
             {issueLongDate(b.date)}
@@ -147,6 +162,7 @@ const bulletinList = async (searchParams: SearchParams) => {
           { key: 'pages', header: '쪽', className: 'w-20' },
           { key: 'status', header: '상태', className: 'w-28' },
           { key: 'updated', header: '수정', sortField: 'updated_at' },
+          { key: 'actions', header: '작업', srOnly: true, className: 'w-12 text-right' },
         ]}
         empty={{
           title: query.trash ? '휴지통이 비었습니다' : '주보가 없습니다',

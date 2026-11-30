@@ -62,7 +62,7 @@ const newsKind = (feed: NewsFeedKey) => ({
 });
 
 /** 콘텐츠 종류마다 표 · 목록 주소 · Server Action — 화면이 생길 때 더한다 */
-const KINDS = {
+export const CONTENT_KINDS = {
   bulletin: {
     table: 'bulletins' as const,
     list: '/admin/bulletin',
@@ -92,7 +92,7 @@ const KINDS = {
 };
 
 interface Props {
-  kind: keyof typeof KINDS;
+  kind: keyof typeof CONTENT_KINDS;
   id: string;
   /** 이력 창 제목에 쓰는 이름(«11월 29일 주보») */
   subject: string;
@@ -127,7 +127,7 @@ export const ContentDetailActions = ({
   canHistory,
   children,
 }: Props) => {
-  const k = KINDS[kind];
+  const k = CONTENT_KINDS[kind];
   const navigate = useAdminNavigate();
   const [dialog, setDialog] = useState<'trash' | 'purge' | 'history' | null>(null);
   const { pending, run } = useAdminAction();
