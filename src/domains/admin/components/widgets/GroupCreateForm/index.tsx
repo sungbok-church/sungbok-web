@@ -1,6 +1,6 @@
 'use client';
 
-import { createGroup } from '@/domains/admin/api/actions/groupActions';
+import { checkGroupName, createGroup } from '@/domains/admin/api/actions/groupActions';
 import {
   applyStepServerErrors,
   checkFields,
@@ -31,6 +31,7 @@ import {
   type MatrixRow,
   toggleCells,
 } from '@/domains/admin/lib/permissionMatrix';
+import { fail } from '@/shared/api/result';
 import { Button } from '@/shared/components/ui/button';
 import { Card, CardContent, CardFooter } from '@/shared/components/ui/card';
 import { FieldGroup } from '@/shared/components/ui/field';
@@ -72,6 +73,8 @@ export const GroupCreateForm = ({ userId, matrix }: Props) => {
   const navigate = useAdminNavigate();
   const [steps, setSteps] = useState(() => startSteps(STEPS.length));
   const [keys, setKeys] = useState<ReadonlySet<string>>(NONE);
+  // «다음» 이 서버에 이름을 물어보는 중
+  const [checking, setChecking] = useState(false);
 
   const form = useForm({
     defaultValues: EMPTY,
@@ -107,11 +110,25 @@ export const GroupCreateForm = ({ userId, matrix }: Props) => {
   });
   useUnsavedGuard(dirty);
 
-  // 주 버튼(다음 · 그룹 만들기) — Enter · Ctrl/⌘+S 도 이것. 다음은 이름 · 설명만 먼저 검사하고(틀린 칸에 오류, 고쳐진 칸은 지운다),
-  // 낼 때는 지난번 서버 오류를 지우고 다시 본다
+  // 다음 — 이름 · 설명을 검사하고(틀린 칸에 오류, 고쳐진 칸은 지운다) 같은 이름의 그룹이 있는지 서버에 물어본다.
+  // 있으면 이름 칸에 알리고 머문다. 확인하지 못해도(서버 오류 · 배포 뒤 예전 화면 · 망 끊김) 머문다 — 알림으로 알린다
+  const next = async () => {
+    if (checking || !checkFields(form, groupCreateSchema, BASIC_FIELDS)) return;
+    setChecking(true);
+    const result = await checkGroupName({ name: form.state.values.name })
+      .catch(() => fail('INTERNAL'))
+      .finally(() => setChecking(false));
+    if (result.ok) {
+      setSteps(nextStep);
+      return;
+    }
+    if (applyStepServerErrors(result, form, STEP_OF) === null) notifyResult(result);
+  };
+
+  // 주 버튼(다음 · 그룹 만들기) — Enter · Ctrl/⌘+S 도 이것. 낼 때는 지난번 서버 오류를 지우고 다시 본다
   const primary = () => {
     if (!isLastStep(steps)) {
-      if (checkFields(form, groupCreateSchema, BASIC_FIELDS)) setSteps(nextStep);
+      void next();
       return;
     }
     // 권한 표가 오기 전에는 만들지 않는다 — 표를 보지도 못한 채 권한 없는 그룹이 생긴다
@@ -209,13 +226,16 @@ export const GroupCreateForm = ({ userId, matrix }: Props) => {
               이전
             </Button>
           )}
+          {/* 두 단추는 같은 자리라 key 로 다른 단추임을 알린다 — 없으면 React 가 누른 «다음» 단추를 그대로 두고 종류만
+              submit 으로 바꿔, 브라우저가 그 누름을 제출로 처리한다(다음을 누르면 바로 만들어지던 문제) */}
           {first ? (
-            <Button type="button" onClick={primary}>
+            <Button key="next" type="button" onClick={primary} disabled={checking}>
+              {checking && <Spinner data-icon="inline-start" />}
               다음
               <ArrowRightIcon data-icon="inline-end" />
             </Button>
           ) : (
-            <Button type="submit" disabled={submitting || !matrix}>
+            <Button key="create" type="submit" disabled={submitting || !matrix}>
               {submitting && <Spinner data-icon="inline-start" />}
               그룹 만들기
             </Button>

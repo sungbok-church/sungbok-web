@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createGroup, saveGroup, updateGroup } from './groupActions';
+import { checkGroupName, createGroup, saveGroup, updateGroup } from './groupActions';
 
 const m = vi.hoisted(() => ({
   // «전체 관리» 인가 — (메뉴, 기능) 으로 불린다. 아니면 null
@@ -9,6 +9,9 @@ const m = vi.hoisted(() => ({
   })),
   rpc: vi.fn(),
   menus: [] as { key: string }[],
+  // 이미 있는 그룹 이름들(groups 표)
+  names: [] as string[],
+  groupsError: null as null | { code: string; message: string },
 }));
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -19,7 +22,21 @@ vi.mock('../server/myGroups.server', () => ({ actionFullAdmin: m.fullAdmin }));
 vi.mock('@/shared/api/supabase/serverClient.server', () => ({
   createSupabaseServerClient: vi.fn(async () => ({
     rpc: m.rpc,
-    from: () => ({ select: () => ({ eq: async () => ({ data: m.menus, error: null }) }) }),
+    from: (table: string) =>
+      table === 'groups'
+        ? {
+            select: () => ({
+              eq: (_col: string, value: string) => ({
+                limit: async () => ({
+                  data: m.groupsError
+                    ? null
+                    : m.names.filter(n => n === value).map(() => ({ id: 'g' })),
+                  error: m.groupsError,
+                }),
+              }),
+            }),
+          }
+        : { select: () => ({ eq: async () => ({ data: m.menus, error: null }) }) },
   })),
 }));
 
@@ -32,6 +49,59 @@ beforeEach(() => {
   m.fullAdmin.mockImplementation(async () => ({ user: { id: 'actor' } }));
   m.menus = [{ key: 'bulletin' }, { key: 'users' }];
   m.rpc.mockResolvedValue({ data: GROUP, error: null });
+  m.names = [];
+  m.groupsError = null;
+});
+
+const NAME_TAKEN = {
+  ok: false,
+  error: {
+    code: 'DUPLICATE',
+    message: '이미 있는 값입니다.',
+    fields: { name: ['이미 있는 그룹 이름입니다.'] },
+  },
+};
+// DB 의 유일 제약 위반(groups.name)
+const NAME_23505 = {
+  code: '23505',
+  message: 'duplicate key value violates unique constraint "groups_name_key"',
+};
+
+describe('checkGroupName — 새 그룹의 «다음» 에서 이름이 이미 있는지 먼저 본다', () => {
+  it('없으면 통과', async () => {
+    m.names = ['주보 담당'];
+    expect(await checkGroupName({ name: '찬양팀 담당' })).toEqual({ ok: true });
+  });
+
+  it('있으면 이름 칸의 문장으로(앞뒤 공백은 빼고 본다)', async () => {
+    m.names = ['주보 담당'];
+    expect(await checkGroupName({ name: '  주보 담당 ' })).toEqual(NAME_TAKEN);
+  });
+
+  it('이름이 틀리면 그 칸의 문장', async () => {
+    expect(await checkGroupName({ name: ' ' })).toMatchObject({
+      ok: false,
+      error: { code: 'INVALID_INPUT', fields: { name: ['그룹 이름을 넣어 주세요.'] } },
+    });
+  });
+
+  it('«전체 관리» 만 — 그룹 등록 권한으로 확인한다', async () => {
+    m.fullAdmin.mockResolvedValue(null);
+    expect(await checkGroupName({ name: '가' })).toMatchObject({
+      ok: false,
+      error: { code: 'NO_PERMISSION' },
+    });
+    expect(m.fullAdmin).toHaveBeenCalledWith('groups', 'CREATE');
+  });
+
+  it('읽지 못하면 오류(통과시키지 않는다)', async () => {
+    m.groupsError = { code: 'XX000', message: 'boom' };
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await checkGroupName({ name: '가' })).toMatchObject({
+      ok: false,
+      error: { code: 'INTERNAL' },
+    });
+  });
 });
 afterEach(() => vi.clearAllMocks());
 
@@ -51,7 +121,12 @@ describe('createGroup — 그룹과 처음 권한을 한 번에(create_group)', 
     });
   });
 
-  it('같은 이름이면 «이미 있는 값»', async () => {
+  it('같은 이름이면 이름 칸의 문장으로(그사이 다른 사람이 먼저 만든 경우 — 화면이 첫 단계를 연다)', async () => {
+    m.rpc.mockResolvedValue({ data: null, error: NAME_23505 });
+    expect(await createGroup({ name: '주보 담당', description: null })).toEqual(NAME_TAKEN);
+  });
+
+  it('이름이 아닌 유일 제약이면 그냥 «이미 있는 값»', async () => {
     m.rpc.mockResolvedValue({ data: null, error: { code: '23505', message: 'dup' } });
     expect(await createGroup({ name: '주보 담당', description: null })).toEqual({
       ok: false,
@@ -104,6 +179,11 @@ describe('saveGroup — 이름 · 설명 · 사용 여부와 권한 표를 한 �
       'save_group',
       expect.objectContaining({ p_permissions: null, p_seen_permissions: null })
     );
+  });
+
+  it('다른 그룹과 같은 이름으로 바꾸면 이름 칸의 문장으로', async () => {
+    m.rpc.mockResolvedValue({ data: null, error: NAME_23505 });
+    expect(await saveGroup(BASE)).toEqual(NAME_TAKEN);
   });
 
   it('다른 사람이 먼저 고쳤으면(DB 가 null) «다른 사람이 먼저 고쳤습니다»', async () => {
