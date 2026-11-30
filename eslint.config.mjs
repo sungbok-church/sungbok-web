@@ -140,8 +140,8 @@ const eslintConfig = defineConfig([
     files: [NEWCOMER_SUBMIT, DAILY_CRON, YOUTUBE_SYNC],
     rules: { 'no-restricted-imports': ['error', { patterns: PUBLIC_IMPORT_BANS }] },
   },
-  // 관리자 화면의 링크는 손을 올렸을 때만 미리 받는다(IntentLink) — next/link 기본(보이면 미리 받기)이면 첫 화면 카드 · 목록 줄마다
-  // 서버 요청이 나가고(운영 실측: 첫 화면 12건), 무엇을 저장할 때마다 그것들이 다시 받아진다. 로그인 화면 쪽(로그인 전)은 예외.
+  // 관리자 화면의 링크는 IntentLink 를 쓴다 — 미리 받기 방식을 한 곳에서 정하려고(지금은 Next 기본: 보이는 링크의 틀, ADR 0027 3번).
+  // 로그인 화면 쪽(로그인 전)은 예외.
   {
     files: ['src/domains/admin/**/*.{ts,tsx}', 'src/app/admin/**/*.{ts,tsx}'],
     ignores: [
@@ -158,7 +158,7 @@ const eslintConfig = defineConfig([
             {
               name: 'next/link',
               message:
-                '관리자 화면은 IntentLink 를 쓴다(@/domains/admin/components/features/IntentLink) — 보이는 링크마다 미리 받지 않게.',
+                '관리자 화면은 IntentLink 를 쓴다(@/domains/admin/components/features/IntentLink) — 미리 받기 방식을 한 곳에서 정한다.',
             },
           ],
         },

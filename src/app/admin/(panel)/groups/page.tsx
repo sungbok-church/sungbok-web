@@ -56,7 +56,7 @@ const newGroupButton = async () => {
   const ctx = await requirePermission('groups', 'READ');
   const { fullAdmin } = await loadMyGroups(ctx.user.id);
   return fullAdmin ? (
-    <Button nativeButton={false} render={<Link href={`${PATH}/new`} eager />}>
+    <Button nativeButton={false} render={<Link href={`${PATH}/new`} />}>
       <PlusIcon data-icon="inline-start" />새 그룹
     </Button>
   ) : null;

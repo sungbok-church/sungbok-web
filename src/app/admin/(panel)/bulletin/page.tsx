@@ -42,7 +42,7 @@ export default function AdminBulletinPage({ searchParams }: { searchParams: Sear
         fallback="주보"
         actions={
           <IfCan menuKey="bulletin" action="CREATE">
-            <Button nativeButton={false} render={<Link href={`${PATH}/new`} eager />}>
+            <Button nativeButton={false} render={<Link href={`${PATH}/new`} />}>
               <PlusIcon data-icon="inline-start" />새 주보
             </Button>
           </IfCan>

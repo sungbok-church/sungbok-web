@@ -72,7 +72,7 @@ export const NewsVideoListScreen = ({
         fallback={cfg.label}
         actions={
           <IfCan menuKey={cfg.menuKey} action="CREATE">
-            <Button nativeButton={false} render={<Link href={`${cfg.adminPath}/new`} eager />}>
+            <Button nativeButton={false} render={<Link href={`${cfg.adminPath}/new`} />}>
               <PlusIcon data-icon="inline-start" />새 {cfg.label}
             </Button>
           </IfCan>

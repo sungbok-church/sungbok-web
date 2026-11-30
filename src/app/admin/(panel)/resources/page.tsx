@@ -43,7 +43,7 @@ export default function AdminResourcesPage({ searchParams }: { searchParams: Sea
         fallback="설교 시트지"
         actions={
           <IfCan menuKey="resources" action="CREATE">
-            <Button nativeButton={false} render={<Link href={`${PATH}/new`} eager />}>
+            <Button nativeButton={false} render={<Link href={`${PATH}/new`} />}>
               <PlusIcon data-icon="inline-start" />새 시트지
             </Button>
           </IfCan>

@@ -52,7 +52,7 @@ export default function AdminUsersPage({ searchParams }: { searchParams: SearchP
         fallback="사용자"
         actions={
           <IfCan menuKey="users" action="CREATE">
-            <Button nativeButton={false} render={<Link href={`${PATH}/new`} eager />}>
+            <Button nativeButton={false} render={<Link href={`${PATH}/new`} />}>
               <PlusIcon data-icon="inline-start" />새 사용자
             </Button>
           </IfCan>

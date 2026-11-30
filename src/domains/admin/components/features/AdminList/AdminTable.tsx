@@ -239,8 +239,8 @@ export const AdminTable = ({ query, spec, columns, rows, total, bulk, empty }: P
                   data-state={selected.includes(row.id) ? 'selected' : undefined}
                   className={row.href ? 'cursor-pointer' : undefined}
                   onClick={e => openRow(e, row.href)}
-                  // 줄은 링크가 아니라 미리 받기가 없다 — 이름 칸 링크(IntentLink)처럼 마우스를 올리면 그 화면을 미리 받기
-                  // 시작한다. 누르는 순간의 뼈대는 브라우저가 바로 그린다(PendingScreen)
+                  // 줄은 링크가 아니라 스스로 미리 받지 않는다 — 보통은 이름 칸 링크(IntentLink)가 보일 때 이미 받아 두었고,
+                  // 아직이면 마우스를 올릴 때 받기 시작한다(겹치면 Next 가 한 번만 받는다)
                   onMouseEnter={row.href ? () => router.prefetch(row.href!) : undefined}
                 >
                   {bulk && (

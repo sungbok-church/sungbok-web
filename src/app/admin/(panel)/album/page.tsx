@@ -40,7 +40,7 @@ export default function AdminAlbumPage({ searchParams }: { searchParams: SearchP
         fallback="교회앨범"
         actions={
           <IfCan menuKey="album" action="CREATE">
-            <Button nativeButton={false} render={<Link href={`${PATH}/new`} eager />}>
+            <Button nativeButton={false} render={<Link href={`${PATH}/new`} />}>
               <PlusIcon data-icon="inline-start" />새 앨범
             </Button>
           </IfCan>
