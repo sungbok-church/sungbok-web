@@ -19,6 +19,7 @@ import {
 import { useAdminNavigate } from '@/domains/admin/hooks/useAdminNavigate';
 import { useKeyShortcut } from '@/domains/admin/hooks/useKeyShortcut';
 import { Button } from '@/shared/components/ui/button';
+import { DatePicker } from '@/domains/admin/components/features/DateField';
 import { Input } from '@/shared/components/ui/input';
 import {
   Select,
@@ -89,8 +90,6 @@ export const ListToolbar = ({
   const router = useRouter();
   const pathname = usePathname();
   const inputRef = useRef<HTMLInputElement>(null);
-  const fromRef = useRef<HTMLInputElement>(null);
-  const toRef = useRef<HTMLInputElement>(null);
   const [drafts, setDrafts] = useState<Drafts>({ q: query.q, from: query.from, to: query.to });
   // 적용한 뒤 손댄 칸 — 주소가 바뀌어도 이 칸의 값은 지우지 않는다
   const [dirty, setDirty] = useState(CLEAN);
@@ -124,8 +123,8 @@ export const ListToolbar = ({
     ])
   );
   const resettable = canResetList(query, spec);
-  const [partialDates, setPartialDates] = useState<{ from?: boolean; to?: boolean }>({});
-  const datesReady = canApplyDates(drafts, applied, partialDates);
+  // 기간은 달력으로 고른다 — 반쯤 친 날짜가 생기지 않는다(예전 날짜 칸의 badInput 처리는 없앴다)
+  const datesReady = canApplyDates(drafts, applied);
 
   const go = (next: ListQuery) => {
     const href = listQueryHref(pathname, next, {}, spec);
@@ -153,9 +152,7 @@ export const ListToolbar = ({
     if (value !== applied.q) apply({ q: value });
   };
   const applyDates = () => {
-    // 빈 칸에 연도만 친 것처럼 값('')이 안 바뀐 반쯤 입력은 onChange 가 오지 않는다 — 누르는 순간 칸을 직접 본다
-    if (!datesReady || fromRef.current?.validity.badInput || toRef.current?.validity.badInput)
-      return;
+    if (!datesReady) return;
     setDirty(d => ({ ...d, from: false, to: false }));
     apply({ from: drafts.from, to: drafts.to });
   };
@@ -163,9 +160,6 @@ export const ListToolbar = ({
   const replaceAll = (next: ListQuery) => {
     setDrafts({ q: next.q, from: next.from, to: next.to });
     // 반쯤 친 날짜 칸은 값이 '' 라 React 가 다시 쓰지 않는다 — 칸을 직접 비우고 «반쯤» 표시도 지운다
-    if (fromRef.current && fromRef.current.validity.badInput) fromRef.current.value = '';
-    if (toRef.current && toRef.current.validity.badInput) toRef.current.value = '';
-    setPartialDates({});
     setDirty(CLEAN);
     setSent(next);
   };
@@ -306,48 +300,26 @@ export const ListToolbar = ({
 
       {spec.dateRange && (
         <div className="flex items-center gap-1">
-          <label htmlFor="list-from" className="sr-only">
-            시작일
-          </label>
-          <Input
-            ref={fromRef}
+          <DatePicker
             id="list-from"
-            type="date"
+            aria-label="시작일"
+            placeholder="시작일"
             value={drafts.from}
             max={drafts.to || undefined}
-            onChange={e => {
-              edit('from', e.target.value);
-              setPartialDates(p => ({ ...p, from: e.target.validity.badInput }));
-            }}
-            onKeyDown={e => {
-              if (!isEnter(e)) return;
-              e.preventDefault();
-              applyDates();
-            }}
-            className="w-36"
+            onChange={v => edit('from', v)}
+            className="w-44"
           />
           <span aria-hidden className="text-muted-foreground text-sm">
             ~
           </span>
-          <label htmlFor="list-to" className="sr-only">
-            끝일
-          </label>
-          <Input
-            ref={toRef}
+          <DatePicker
             id="list-to"
-            type="date"
+            aria-label="끝일"
+            placeholder="끝일"
             value={drafts.to}
             min={drafts.from || undefined}
-            onChange={e => {
-              edit('to', e.target.value);
-              setPartialDates(p => ({ ...p, to: e.target.validity.badInput }));
-            }}
-            onKeyDown={e => {
-              if (!isEnter(e)) return;
-              e.preventDefault();
-              applyDates();
-            }}
-            className="w-36"
+            onChange={v => edit('to', v)}
+            className="w-44"
           />
           {datesReady && (
             <Button type="button" variant="outline" onClick={applyDates}>

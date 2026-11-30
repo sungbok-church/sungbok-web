@@ -6,9 +6,9 @@ import {
   DraftNotice,
   RequiredMark,
   serverFieldError,
-  TextField,
   zodFormValidator,
 } from '@/domains/admin/components/features/AdminForm';
+import { DateField } from '@/domains/admin/components/features/DateField';
 import { ContentFormActions } from '@/domains/admin/components/features/ContentFormActions';
 import { FileListField } from '@/domains/admin/components/features/FileListField';
 import { PreviewDialog } from '@/domains/admin/components/features/PreviewDialog';
@@ -137,13 +137,12 @@ export const BulletinForm = ({ userId, initial, editing, pending = false, arrive
             )}
             <form.Field name="date">
               {field => (
-                <TextField
+                <DateField
                   field={field}
                   id="bulletin-date"
                   label="주일 날짜"
                   required
-                  type="date"
-                  className="max-w-48"
+                  className="max-w-64"
                 />
               )}
             </form.Field>

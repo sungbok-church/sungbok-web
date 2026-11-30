@@ -9,6 +9,7 @@ import {
   TextField,
   zodFormValidator,
 } from '@/domains/admin/components/features/AdminForm';
+import { DateField } from '@/domains/admin/components/features/DateField';
 import { CategoryField } from '@/domains/admin/components/features/CategoryField';
 import { ContentFormActions } from '@/domains/admin/components/features/ContentFormActions';
 import {
@@ -297,7 +298,7 @@ export const ResourceForm = ({
             </div>
             <div className="grid gap-6 sm:grid-cols-3">
               <form.Field name="date">
-                {field => <TextField field={field} id="resource-date" label="날짜" type="date" />}
+                {field => <DateField field={field} id="resource-date" label="날짜" />}
               </form.Field>
               <form.Field name="year">
                 {field => (

@@ -71,7 +71,8 @@
     ├── 0027-admin-instant-navigation.md
     ├── 0028-delete-unused-admin-records.md
     ├── 0029-admin-action-button-colors.md
-    └── 0030-reorder-handle-and-arrows.md
+    ├── 0030-reorder-handle-and-arrows.md
+    └── 0031-admin-date-picker.md
 ```
 
 향후 추가될 카테고리(빈 폴더는 미리 만들지 않음):
@@ -164,6 +165,7 @@
 - [0028-delete-unused-admin-records.md](decisions/0028-delete-unused-admin-records.md) — 2026-11-30 — 사용자 · 그룹 · 분류 · 코드는 «한 번도 쓰이지 않은 것만» 지운다(설계 6.6 «지우지 않고 끈다» 를 좁힘). 판정은 DB 의 `private.in_use` 하나 — 지키는 규칙과 화면 [삭제] 표시가 같이 쓴다. 메뉴는 지우지 않는다
 - [0029-admin-action-button-colors.md](decisions/0029-admin-action-button-colors.md) — 2026-11-30 — 관리자 단추는 하는 일별 색(스타터에 없는 추가 — 사용자 선택): 만들기 · 확정 파랑 / 수정 연한 파랑(accent) / 휴지통 연한 빨강 / 완전 삭제 빨강 채움(danger) / 복구 주황(warning) / 엑셀 초록(success) / 검색 · 초기화 회색(neutral) / 보기 · 도구 흰 테두리 / 취소 글자만. `Button` 에 변형 5개(B1 토큰), className 덮어쓰기 금지
 - [0030-reorder-handle-and-arrows.md](decisions/0030-reorder-handle-and-arrows.md) — 2026-11-30 — 순서 바꾸기는 모든 곳에 점 손잡이 끌기 + 화살표(줄 ↑↓ · 격자 ←→). 공용 `SortableArea`, 파일 칸 · 부서 담당자 · 메뉴/분류/코드 관리. ADR 0025 의 «↑/↓ 없앰» 만 대체 — 화살표도 끌기와 같은 저장 길
+- [0031-admin-date-picker.md](decisions/0031-admin-date-picker.md) — 2026-11-30 — 관리자 날짜 칸은 달력(shadcn calendar · popover · react-day-picker, 스타터 방식), 값은 «YYYY-MM-DD» 글자 그대로. 변환은 `calendarDate`, 표시는 Intl — 우리 코드에 date-fns · Temporal 없음(react-day-picker 내부 의존성만). 목록 기간도 달력, 반쯤 친 날짜 처리 없앰
 
 ## 컨벤션
 

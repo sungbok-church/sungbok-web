@@ -12,6 +12,23 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: m.refresh }),
 }));
 vi.mock('@/domains/admin/hooks/useAdminNavigate', () => ({ useAdminNavigate: () => m.navigate }));
+// 기간은 달력(DatePicker — Popover + Calendar)으로 고른다. jsdom 에서 달력을 누르는 대신 «값을 주고받는 칸» 으로 바꿔
+// 이 막대의 규칙(고르기만 해서는 가지 않음 · [적용] · 초기화 · 주소 맞추기)을 본다. 달력 자체의 날짜 변환은 calendarDate 테스트
+vi.mock('@/domains/admin/components/features/DateField', () => ({
+  DatePicker: (p: {
+    id: string;
+    value: string;
+    onChange: (v: string) => void;
+    'aria-label'?: string;
+  }) => (
+    <input
+      id={p.id}
+      aria-label={p['aria-label']}
+      value={p.value}
+      onChange={e => p.onChange(e.target.value)}
+    />
+  ),
+}));
 // Base UI 의 Select 는 jsdom 에서 열고 고르기 어렵다 — 같은 값 · 이름을 쓰는 기본 <select> 로 바꾼다
 vi.mock('@/shared/components/ui/select', async () => {
   const React = await import('react');
@@ -165,17 +182,14 @@ describe('ListToolbar — 검색어', () => {
   });
 });
 
-describe('ListToolbar — 기간', () => {
-  it('[적용] 은 바뀐 값이 비었거나 다 고른 날짜일 때만 보이고, 고르는 것만으로는 가지 않는다', () => {
+describe('ListToolbar — 기간(달력)', () => {
+  it('[적용] 은 바뀐 날짜일 때만 보이고, 고르는 것만으로는 가지 않는다', () => {
     render(toolbar(q({ from: '2026-01-05' })));
-    expect(applyButton()).toBeNull();
-    type('시작일', '0002-01-05');
     expect(applyButton()).toBeNull();
     type('시작일', '2026-02-05');
     expect(applyButton()).toBeInTheDocument();
     type('시작일', '2026-01-05');
     expect(applyButton()).toBeNull();
-    fireEvent.blur(screen.getByLabelText('시작일'));
     expect(m.navigate).not.toHaveBeenCalled();
   });
 
@@ -189,19 +203,19 @@ describe('ListToolbar — 기간', () => {
     expect(lastHref()).toBe('/admin/users?q=%ED%99%8D&from=2026-01-05&to=2026-01-31');
   });
 
-  it('날짜 칸에서 Enter 로도 적용한다(비운 값도)', () => {
+  it('고른 날을 지워도(달력에서 같은 날을 다시 누름) [적용] 으로 비운 값을 보낸다', () => {
     render(toolbar(q({ from: '2026-01-05' })));
     type('시작일', '');
     expect(m.navigate).not.toHaveBeenCalled();
-    enter('시작일');
+    fireEvent.click(applyButton()!);
     expect(lastHref()).toBe('/admin/users');
   });
 
-  it('치는 중인 날짜에서 Enter 는 가지 않는다', () => {
+  it('시작일이 끝일보다 늦으면 적용하지 않는다(늘 빈 목록)', () => {
     render(toolbar(q({})));
-    type('시작일', '0002-01-05');
-    enter('시작일');
-    expect(m.navigate).not.toHaveBeenCalled();
+    type('시작일', '2026-02-01');
+    type('끝일', '2026-01-01');
+    expect(applyButton()).toBeNull();
   });
 });
 

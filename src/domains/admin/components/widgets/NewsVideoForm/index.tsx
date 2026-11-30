@@ -8,6 +8,7 @@ import {
   TextField,
   zodFormValidator,
 } from '@/domains/admin/components/features/AdminForm';
+import { DateField } from '@/domains/admin/components/features/DateField';
 import { CategoryField } from '@/domains/admin/components/features/CategoryField';
 import { ContentFormActions } from '@/domains/admin/components/features/ContentFormActions';
 import { PreviewDialog } from '@/domains/admin/components/features/PreviewDialog';
@@ -184,13 +185,12 @@ export const NewsVideoForm = ({
               </form.Field>
               <form.Field name="date">
                 {field => (
-                  <TextField
+                  <DateField
                     field={field}
                     id="news-date"
                     label="날짜"
                     required
-                    type="date"
-                    className="max-w-48"
+                    className="max-w-64"
                   />
                 )}
               </form.Field>
