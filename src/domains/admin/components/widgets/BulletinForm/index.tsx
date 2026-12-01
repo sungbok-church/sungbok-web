@@ -10,8 +10,10 @@ import {
 } from '@/domains/admin/components/features/AdminForm';
 import { DateField } from '@/domains/admin/components/features/DateField';
 import { ContentFormActions } from '@/domains/admin/components/features/ContentFormActions';
+import { EditWithPreview } from '@/domains/admin/components/features/EditWithPreview';
 import { FileListField } from '@/domains/admin/components/features/FileListField';
 import { PreviewDialog } from '@/domains/admin/components/features/PreviewDialog';
+import { UploadChecks } from '@/domains/admin/components/features/UploadChecks';
 import { useAdminNavigate } from '@/domains/admin/hooks/useAdminNavigate';
 import {
   useFormDraft,
@@ -22,6 +24,7 @@ import type { ActionResult } from '@/domains/admin/lib/actionResult';
 import { bulletinCreateSchema, MAX_BULLETIN_PAGES } from '@/domains/admin/lib/input/bulletinInput';
 import type { FileItem } from '@/domains/admin/lib/input/fileInput';
 import { notifyResult } from '@/domains/admin/lib/notify';
+import { bulletinChecks, previousBulletin } from '@/domains/admin/lib/uploadChecks';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/shared/components/ui/field';
 import { useForm, useStore } from '@tanstack/react-form';
@@ -39,6 +42,8 @@ interface Props {
   pending?: boolean;
   /** 새 주보: 서버가 정한 날짜(주소의 ?date= · 없으면 이번 주일) — 오면 아직 손대지 않은 날짜 칸에 넣는다(고친 것으로 치지 않는다) */
   arrivedDate?: string;
+  /** 다른 주보(휴지통 제외 · 고치는 주보 빼고)의 날짜 · 장수 — «올리기 전 확인»(같은 날 주보 · 지난주 장수) */
+  others?: readonly { date: string; pages: number }[] | null;
 }
 
 const LIST = '/admin/bulletin';
@@ -49,7 +54,14 @@ const LIST = '/admin/bulletin';
  * Enter 로 제출되면 지금 상태 그대로(새 글은 임시저장) — 공개는 [공개] 단추로만 한다. 파일을 올리는 중에는 저장을 막는다.
  * 쓰던 내용은 임시 보관한다(사용자별 · 저장하면 지움 — 설계 6.10).
  */
-export const BulletinForm = ({ userId, initial, editing, pending = false, arrivedDate }: Props) => {
+export const BulletinForm = ({
+  userId,
+  initial,
+  editing,
+  pending = false,
+  arrivedDate,
+  others = [],
+}: Props) => {
   const navigate = useAdminNavigate();
   const [uploading, setUploading] = useState(false);
   const current: Status = editing?.status ?? 'DRAFT';
@@ -89,6 +101,7 @@ export const BulletinForm = ({ userId, initial, editing, pending = false, arrive
   };
 
   const values = useStore(form.store, s => s.values);
+  const attempted = useStore(form.store, s => s.submissionAttempts > 0);
   const dirty = useStore(form.store, s => s.isDirty);
   const submitting = useStore(form.store, s => s.isSubmitting);
   const draft = useFormDraft<Values>({
@@ -121,58 +134,79 @@ export const BulletinForm = ({ userId, initial, editing, pending = false, arrive
         saveAsIs();
       }}
     >
-      <Card>
-        <CardContent>
-          <FieldGroup>
-            {draft.available && (
-              <DraftNotice
-                onDiscard={draft.discard}
-                onRestore={() =>
-                  draft.restore(saved => {
-                    if (saved.date) form.setFieldValue('date', saved.date);
-                    if (saved.pages) form.setFieldValue('pages', saved.pages);
-                  })
-                }
-              />
-            )}
-            <form.Field name="date">
-              {field => (
-                <DateField
-                  field={field}
-                  id="bulletin-date"
-                  label="주일 날짜"
-                  required
-                  className="max-w-64"
+      {draft.available && (
+        <DraftNotice
+          onDiscard={draft.discard}
+          onRestore={() =>
+            draft.restore(saved => {
+              if (saved.date) form.setFieldValue('date', saved.date);
+              if (saved.pages) form.setFieldValue('pages', saved.pages);
+            })
+          }
+        />
+      )}
+      <EditWithPreview
+        payload={values.pages.length > 0 ? { menu: 'bulletin', values } : null}
+        empty="주보 파일을 올리면 공개 주보 화면이 여기에 보입니다."
+        title="주보 미리보기"
+      >
+        <Card>
+          <CardContent>
+            <FieldGroup>
+              <form.Field name="date">
+                {field => (
+                  <DateField
+                    field={field}
+                    id="bulletin-date"
+                    label="주일 날짜"
+                    required
+                    className="max-w-64"
+                  />
+                )}
+              </form.Field>
+              <form.Field name="pages">
+                {field => (
+                  <Field data-invalid={!field.state.meta.isValid || undefined}>
+                    <FieldLabel id="bulletin-pages-label" htmlFor="bulletin-pages">
+                      주보 파일 <RequiredMark />
+                    </FieldLabel>
+                    <FileListField
+                      id="bulletin-pages"
+                      labelId="bulletin-pages-label"
+                      menuKey="bulletin"
+                      kinds={['IMAGE']}
+                      pickLabel="주보 파일 올리기"
+                      // 폭별 파일(640 · 960 · 1280 · 1920)도 만든다 — 공개 목록 · 썸네일이 작은 파일을 받게(2026-12-01 사용자)
+                      variants
+                      value={field.state.value}
+                      onChange={next => field.handleChange(next)}
+                      onBusyChange={setUploading}
+                      max={MAX_BULLETIN_PAGES}
+                      disabled={submitting}
+                      invalid={!field.state.meta.isValid}
+                    />
+                    <FieldError errors={field.state.meta.errors} />
+                  </Field>
+                )}
+              </form.Field>
+              {/* 다른 주보를 받기 전(새 주보 화면이 막 열린 때)에는 «같은 날 주보» 를 판단할 수 없어 그리지 않는다 */}
+              {/* 매주 놓치기 쉬운 것 — 주일 날짜 · 같은 날 주보 · 지난주 장수 · 펼친 두 면(2026-11-30 사용자) */}
+              {!pending && (
+                <UploadChecks
+                  attempted={attempted}
+                  checks={bulletinChecks({
+                    date: values.date,
+                    pages: values.pages,
+                    // 다른 주보를 읽지 못했으면(null) «같은 날 주보» · 지난주 비교를 하지 않는다
+                    existingDates: others ? others.map(o => o.date) : null,
+                    last: others ? previousBulletin(others, values.date) : null,
+                  })}
                 />
               )}
-            </form.Field>
-            <form.Field name="pages">
-              {field => (
-                <Field data-invalid={!field.state.meta.isValid || undefined}>
-                  <FieldLabel id="bulletin-pages-label" htmlFor="bulletin-pages">
-                    쪽 <RequiredMark />
-                  </FieldLabel>
-                  <FileListField
-                    id="bulletin-pages"
-                    labelId="bulletin-pages-label"
-                    menuKey="bulletin"
-                    kinds={['IMAGE']}
-                    // 폭별 파일(640 · 960 · 1280 · 1920)도 만든다 — 공개 목록 · 썸네일이 작은 파일을 받게(2026-12-01 사용자)
-                    variants
-                    value={field.state.value}
-                    onChange={next => field.handleChange(next)}
-                    onBusyChange={setUploading}
-                    max={MAX_BULLETIN_PAGES}
-                    disabled={submitting}
-                    invalid={!field.state.meta.isValid}
-                  />
-                  <FieldError errors={field.state.meta.errors} />
-                </Field>
-              )}
-            </form.Field>
-          </FieldGroup>
-        </CardContent>
-      </Card>
+            </FieldGroup>
+          </CardContent>
+        </Card>
+      </EditWithPreview>
 
       <form.Subscribe selector={s => s.isSubmitting}>
         {submitting => (

@@ -55,3 +55,15 @@ export const loadAlbum = async (
     images: toFileItems(list?.files ?? []),
   };
 };
+
+/** «올리기 전 확인» 이 쓰는 다른 앨범(휴지통 제외)의 제목 — 같은 제목 알림. 고치는 앨범은 뺀다 */
+export const loadOtherAlbumTitles = async (
+  client: SupabaseClient<Database>,
+  excludeId?: string
+): Promise<string[] | null> => {
+  const q = client.from('albums').select('title').is('deleted_at', null);
+  const { data, error } = await (excludeId ? q.neq('id', excludeId) : q);
+  // 읽지 못하면 null — 화면은 «같은 제목» 을 판단하지 않는다
+  if (error || !data) return null;
+  return data.map(a => a.title);
+};

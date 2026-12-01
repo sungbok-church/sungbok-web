@@ -290,7 +290,7 @@ export default function Landing({ photos }: { photos: Photo[] }) {
       `}</style>
 
       {flow.length > 0 ? (
-        <div ref={flowRef} className="ld-flow">
+        <div ref={flowRef} className="ld-flow" data-preview-target="photos">
           {flow.map((p, i) => {
             const c = CYCLE[i % CYCLE.length];
             const span = spanOf(c.col);

@@ -1,5 +1,5 @@
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
-import { loadAlbum } from '@/domains/admin/api/server/album.server';
+import { loadAlbum, loadOtherAlbumTitles } from '@/domains/admin/api/server/album.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
 import { FormScreenSkeleton } from '@/domains/admin/components/features/ScreenSkeleton';
 import { PageHeader } from '@/domains/admin/components/features/PageHeader';
@@ -26,10 +26,11 @@ const albumEdit = async (params: Params) => {
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
   const supabase = await createSupabaseServerClient();
-  const [ctx, album, book] = await Promise.all([
+  const [ctx, album, book, existingTitles] = await Promise.all([
     requirePermission('album', 'UPDATE'),
     loadAlbum(supabase, id),
     getCategoryBook(),
+    loadOtherAlbumTitles(supabase, id),
   ]);
   if (!album || album.trashed) notFound();
   return (
@@ -42,6 +43,7 @@ const albumEdit = async (params: Params) => {
         canAddCategory={can(ctx.permissions, 'categories', 'CREATE')}
         initial={{ title: album.title, categoryId: album.categoryId, images: album.images }}
         editing={{ id: album.id, updatedAt: album.updatedAt, status: album.status }}
+        existingTitles={existingTitles}
       />
     </>
   );

@@ -188,6 +188,11 @@
   - 목록 줄은 공개 목록처럼 — 썸네일([ListThumb](../../src/domains/admin/components/features/ListThumb/index.tsx): 주보 첫 장 · 앨범 표지 · 유튜브 썸네일 · 시트지 파일 표시. 표지는 묶음의 첫 장 하나만 읽고 장수는 따로 센다 — [listThumb](../../src/domains/admin/lib/listThumb.ts)) + 글 덩어리([ListTitle](../../src/domains/admin/components/features/ListTitle/index.tsx): 묶음 · 분류 / 날짜 / 제목 / 본문). 상태는 공개가 아닐 때만(임시저장 · 휴지통 — `ContentStatusMark`). «수정»(마지막 수정 시각 · 사람) 칸은 없다 — 상세의 «기록». 새 글 단추는 «주보 올리기 · 앨범 올리기 · 시트지 올리기 · 영상 올리기». 정렬 머리는 날짜(앨범은 올린 날).
   - 상세 몸은 [DetailWithPreview](../../src/domains/admin/components/features/Detail/DetailWithPreview.tsx) — 왼쪽은 공개 화면 그대로([PreviewPane](../../src/domains/admin/components/features/PreviewPane/index.tsx): 저장된 값을 미리보기 틀에 보내 PC · 태블릿 · 휴대폰 폭 그대로 그리고 칸에 맞게 줄인다), 오른쪽은 «기록»(분류 · 원본 · 영상 · 주소 · 수정 시각). 영상이 없는 임시저장 글은 미리보기 대신 안내 한 줄 + «기록» 에 설명. 고치기는 머리의 [수정] 하나(구역마다 [수정] 없음). 미리보기 틀 안의 링크는 따라가지 않는다(공개 주소는 iframe 에 들어갈 수 없다).
   - 틀(iframe) 부품은 [PreviewIframe](../../src/domains/admin/components/features/PreviewIframe/index.tsx), 폭 고르기는 [PreviewWidthToggle](../../src/domains/admin/components/features/PreviewWidthToggle/index.tsx) — [미리보기] 창과 상세가 같이 쓴다.
+- **등록 · 수정 화면(C안, 2026-12-01)**: [EditWithPreview](../../src/domains/admin/components/features/EditWithPreview/index.tsx) — 왼쪽은 고치는 값 그대로의 공개 화면(PreviewPane, 칸을 고치면 바로 바뀐다), 오른쪽은 좁은 편집 패널(넓은 화면에서 머리 밑에 붙어 따라오고, 좁은 화면에서는 패널이 먼저). 탭이 있는 화면은 탭을 바꾸면 미리보기가 그 자리로 옮긴다(`PREVIEW_SCROLL` — 공개 화면의 `data-preview-target`: 홈 LP · 부서 정보 · 부서 사진). 저장을 눌렀는데 오류가 다른 탭에 있으면 그 탭을 연다. 탭 안의 칸은 옮겨도 남는다(`keepMounted`).
+  - 홈 히어로: «첫 화면»(종류 · 대표 사진 · 유튜브) · «LP 영상»(유튜브 주소 — 썸네일이 바로 보인다 · 윗줄 · 제목 · 채널 칩 글자 · 주소, 칩은 끌 수 있다 — `home_hero.youth_*`, 공개 홈 LP 턴테이블이 그대로 쓴다). 미리보기는 히어로 · 예배 시간 · LP 턴테이블까지.
+  - 다음세대 부서: 첫 화면(사진 위 한 줄) · 예배(예배 줄 · 대상 나이) · 소개 · 담당자 · 사진.
+  - 설교 시트지: 기본 · 파일(원본 · 쪽 그림) · 설교 영상.
+  - 주보 · 앨범: 한 패널 + «올리기 전 확인»([uploadChecks](../../src/domains/admin/lib/uploadChecks.ts) — 주보: 주일 날짜 · 같은 날 주보 · 지난주와 장수 · 펼친 두 면(가로), 앨범: 제목 · 같은 제목 · 장수 한도 · 목록 썸네일이 될 첫 장. 맞음 · 확인 필요 · 저장할 수 없음). 고르기 단추는 «주보 파일 올리기» · «사진 올리기».
 - **변경 이력**: 글의 파일 묶음 칸(쪽 · 사진 · 파일)은 «파일 4개 → 파일 3개» 로, 상태는 «공개 · 임시저장» 으로, 시각 칸은 서울 시각으로 보인다. 등록 때 늘 빈 휴지통 칸은 보이지 않는다.
 
 ### 주보

@@ -1,5 +1,5 @@
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
-import { loadBulletin } from '@/domains/admin/api/server/bulletin.server';
+import { loadBulletin, loadOtherBulletins } from '@/domains/admin/api/server/bulletin.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
 import { FormScreenSkeleton } from '@/domains/admin/components/features/ScreenSkeleton';
 import { PageHeader } from '@/domains/admin/components/features/PageHeader';
@@ -25,9 +25,10 @@ const bulletinEdit = async (params: Params) => {
   if (!z.uuid().safeParse(id).success) notFound();
   const supabase = await createSupabaseServerClient();
   // 권한 확인과 함께 읽는다 — 권한이 없으면 404 로 끊고 읽은 값은 버린다(막는 것은 RLS)
-  const [{ user }, bulletin] = await Promise.all([
+  const [{ user }, bulletin, others] = await Promise.all([
     requirePermission('bulletin', 'UPDATE'),
     loadBulletin(supabase, id),
+    loadOtherBulletins(supabase, id),
   ]);
   if (!bulletin || bulletin.trashed) notFound();
 
@@ -39,6 +40,7 @@ const bulletinEdit = async (params: Params) => {
         userId={user.id}
         initial={{ date: bulletin.date, pages: bulletin.pages }}
         editing={{ id: bulletin.id, updatedAt: bulletin.updatedAt, status: bulletin.status }}
+        others={others}
       />
     </>
   );

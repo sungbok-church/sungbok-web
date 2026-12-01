@@ -35,7 +35,7 @@ describe('bulletinCreateSchema', () => {
   it('쪽이 없거나 너무 많으면, 다른 메뉴의 파일이면 안 된다', () => {
     const r = bulletinCreateSchema.safeParse({ ...valid, pages: [] });
     expect(r.success).toBe(false);
-    expect(r.error?.issues[0]?.message).toBe('쪽을 한 장 이상 올려 주세요.');
+    expect(r.error?.issues[0]?.message).toBe('주보 파일을 한 장 이상 올려 주세요.');
     const many = Array.from({ length: MAX_BULLETIN_PAGES + 1 }, () => page(2));
     expect(bulletinCreateSchema.safeParse({ ...valid, pages: many }).success).toBe(false);
     const other = { ...page(2), path: page(2).path.replace('bulletin/', 'album/') };

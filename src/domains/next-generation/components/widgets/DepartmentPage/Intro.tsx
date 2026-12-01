@@ -180,7 +180,8 @@ export default function Intro({ dept, door, children }: IntroProps) {
   );
 
   return (
-    <section className="en-root">
+    // data-preview-target — 관리자 수정 화면의 «예배 · 소개 · 담당자» 탭이 미리보기를 이 구역 끝(정보가 다 보이는 자리)으로 옮긴다
+    <section className="en-root" data-preview-target="info">
       <style>{`
         .en-root { --en-ease: cubic-bezier(0.23, 1, 0.32, 1); }
         .en-stage {

@@ -4,6 +4,7 @@ import { Deferred } from '@/domains/admin/components/features/Deferred';
 import { HistorySheet } from '@/domains/admin/components/features/HistorySheet';
 import { PageHeader } from '@/domains/admin/components/features/PageHeader';
 import { FormScreenSkeleton } from '@/domains/admin/components/features/ScreenSkeleton';
+import { YOUTH_LABELS_DEFAULT } from '@/domains/home/api/homeHero';
 import { HomeHeroForm } from '@/domains/admin/components/widgets/HomeHeroForm';
 import { can, screenLabel } from '@/domains/admin/lib/adminNav';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
@@ -58,6 +59,12 @@ const homeHeroScreen = async () => {
           photo: hero.photo,
           video: hero.videoId ? `https://youtu.be/${hero.videoId}` : '',
           youthVideo: `https://youtu.be/${hero.youthVideoId}`,
+          youthEyebrow: hero.youthEyebrow,
+          youthTitle: hero.youthTitle,
+          // 칩을 꺼 둔 채면 켤 때 채울 글자 · 주소는 처음 값(청년부 채널)
+          youthChannelOn: hero.youthChannelLabel !== null,
+          youthChannelLabel: hero.youthChannelLabel ?? YOUTH_LABELS_DEFAULT.channel?.label ?? '',
+          youthChannelHref: hero.youthChannelHref ?? YOUTH_LABELS_DEFAULT.channel?.href ?? '',
         }}
       />
     </>

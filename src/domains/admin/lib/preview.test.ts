@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   PREVIEW_READY,
+  PREVIEW_SCROLL,
   PREVIEW_VALUES,
   PREVIEW_WIDTHS,
   readPreviewMessage,
@@ -30,6 +31,24 @@ describe('readPreviewMessage', () => {
     ).toBeNull();
     expect(readPreviewMessage({ origin: ORIGIN, data: 'hello' }, ORIGIN)).toBeNull();
     expect(readPreviewMessage({ origin: ORIGIN, data: { type: 'other' } }, ORIGIN)).toBeNull();
+  });
+});
+
+describe('readPreviewMessage — 고치는 자리로 미리보기를 옮기기(수정 화면 C안의 탭)', () => {
+  it('정한 자리 이름만 받는다(맨 위 · LP · 부서의 정보 · 사진)', () => {
+    for (const target of ['info', 'photos'])
+      expect(
+        readPreviewMessage({ origin: ORIGIN, data: { type: PREVIEW_SCROLL, target } }, ORIGIN)
+      ).toEqual({ type: PREVIEW_SCROLL, target });
+    expect(
+      readPreviewMessage({ origin: ORIGIN, data: { type: PREVIEW_SCROLL, target: 'lp' } }, ORIGIN)
+    ).toEqual({ type: PREVIEW_SCROLL, target: 'lp' });
+    expect(
+      readPreviewMessage({ origin: ORIGIN, data: { type: PREVIEW_SCROLL, target: 'top' } }, ORIGIN)
+    ).toEqual({ type: PREVIEW_SCROLL, target: 'top' });
+    expect(
+      readPreviewMessage({ origin: ORIGIN, data: { type: PREVIEW_SCROLL, target: 'body' } }, ORIGIN)
+    ).toBeNull();
   });
 });
 

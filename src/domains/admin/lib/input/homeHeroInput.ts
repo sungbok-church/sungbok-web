@@ -1,5 +1,6 @@
 // 홈 히어로 저장의 입력(화면 · Server Action 이 같은 스키마, 설계 6.12). 종류는 사진 · 유튜브, 대표 사진은 어느 종류에서나
 // 꼭 한 장(영상 전 · 좁은 화면 · 동작 줄이기 · 사진 띠에 내려앉는 카드). 유튜브는 주소나 id 를 받아 영상 id 로 바꾼다.
+// LP 영상(홈 턴테이블)은 영상 · 위 글자(윗줄 · 제목) · 채널 칩(글자 · 주소, 끌 수 있다)을 함께 고친다. 칸 제한은 DB check 와 같다.
 import { parseYoutubeVideoId } from '@/domains/resources/api/resourceInput';
 import { z } from 'zod';
 
@@ -17,6 +18,17 @@ export const homeHeroSaveSchema = z
     video: z.string().trim().max(200),
     /** 청년 예배 영상(홈 LP 턴테이블)의 유튜브 주소나 id — 늘 있어야 한다 */
     youthVideo: z.string().trim().max(200),
+    /** LP 영상 위 글자(2026-12-01) — 작은 윗줄(비어도 된다) · 큰 제목 */
+    youthEyebrow: z.string().trim().max(60, '윗줄은 60자까지입니다.'),
+    youthTitle: z
+      .string()
+      .trim()
+      .min(1, 'LP 영상 제목을 넣어 주세요.')
+      .max(40, 'LP 영상 제목은 40자까지입니다.'),
+    /** 오른쪽 아래 채널 칩 — 끄면 글자 · 주소를 저장하지 않는다 */
+    youthChannelOn: z.boolean(),
+    youthChannelLabel: z.string().trim().max(40, '채널 칩 글자는 40자까지입니다.'),
+    youthChannelHref: z.string().trim().max(300, '주소는 300자까지입니다.'),
     /** 화면이 열었을 때의 수정 시각(동시 수정 막기) */
     updatedAt: z.string().min(1),
   })
@@ -32,8 +44,30 @@ export const homeHeroSaveSchema = z
         path: ['youthVideo'],
         message: '청년 예배 영상의 유튜브 주소를 넣어 주세요.',
       });
-    if ((v.kind === 'YOUTUBE' && !videoId) || !youthVideoId) return z.NEVER;
-    return { ...v, videoId: videoId ?? null, youthVideoId };
+    // 채널 칩을 켰으면 글자 · https 주소가 꼭 있어야 한다(DB 도 둘이 함께 있거나 함께 없다)
+    const channelOk =
+      !v.youthChannelOn || (v.youthChannelLabel && /^https:\/\/\S+$/.test(v.youthChannelHref));
+    if (v.youthChannelOn && !v.youthChannelLabel)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['youthChannelLabel'],
+        message: '채널 칩 글자를 넣어 주세요.',
+      });
+    if (v.youthChannelOn && !/^https:\/\/\S+$/.test(v.youthChannelHref))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['youthChannelHref'],
+        message: 'https:// 로 시작하는 주소를 넣어 주세요.',
+      });
+    if ((v.kind === 'YOUTUBE' && !videoId) || !youthVideoId || !channelOk) return z.NEVER;
+    return {
+      ...v,
+      videoId: videoId ?? null,
+      youthVideoId,
+      youthChannel: v.youthChannelOn
+        ? { label: v.youthChannelLabel, href: v.youthChannelHref }
+        : null,
+    };
   });
 
 export type HomeHeroSaveInput = z.input<typeof homeHeroSaveSchema>;

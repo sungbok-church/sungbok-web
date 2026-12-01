@@ -73,6 +73,7 @@ export default async function Home() {
           <TurntableStage
             key={hero.youthVideoId}
             videoId={hero.youthVideoId}
+            labels={hero.youthLabels}
             endW={80}
             endH={45}
             endRadiusPx={16}

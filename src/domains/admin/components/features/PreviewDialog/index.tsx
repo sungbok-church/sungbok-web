@@ -21,8 +21,8 @@ export const PreviewDialog = ({
   payload,
   disabled,
 }: {
-  /** 메뉴와 저장 전 값 */
-  payload: PreviewPayload;
+  /** 메뉴와 저장 전 값 — 그릴 수 없으면(대표 사진이 아직 없음 등) null, 단추는 보이되 누를 수 없다 */
+  payload: PreviewPayload | null;
   disabled?: boolean;
 }) => {
   const [open, setOpen] = useState(false);
@@ -31,7 +31,9 @@ export const PreviewDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button type="button" variant="outline" disabled={disabled} />}>
+      <DialogTrigger
+        render={<Button type="button" variant="outline" disabled={disabled || !payload} />}
+      >
         <EyeIcon data-icon="inline-start" />
         미리보기
       </DialogTrigger>
@@ -42,7 +44,7 @@ export const PreviewDialog = ({
         </div>
         {/* 가운데 두기는 mx-auto — justify-center 면 틀이 칸보다 넓을 때(휴대폰에서 PC 폭) 왼쪽이 스크롤 밖으로 잘린다 */}
         <div className="bg-muted flex min-h-0 flex-1 overflow-auto">
-          {open && (
+          {open && payload && (
             <PreviewIframe
               payload={payload}
               className="bg-background mx-auto h-full shrink-0 border-x"

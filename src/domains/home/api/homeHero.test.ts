@@ -13,12 +13,20 @@ const file = {
   variants: [[640, 'home-hero/l/b.webp']],
 };
 
+const LABELS = {
+  youth_eyebrow: '● 청년 예배 · YOUTH WORSHIP',
+  youth_title: '청년 예배',
+  youth_channel_label: '청년부 유튜브 채널',
+  youth_channel_href: 'https://www.youtube.com/@allliveworship',
+};
+
 describe('rowToHomeHero — DB 의 홈 히어로 → 화면 값', () => {
   it('사진 — 대표 사진(폭별 파일 포함) · 대체 텍스트', () => {
     const hero = rowToHomeHero(B, {
       kind: 'PHOTO',
       youtube_video_id: null,
       youth_video_id: 'HYruCseVKZo',
+      ...LABELS,
       photo: { files: [file] },
     });
     expect(hero).toMatchObject({
@@ -33,6 +41,7 @@ describe('rowToHomeHero — DB 의 홈 히어로 → 화면 값', () => {
       kind: 'YOUTUBE',
       youtube_video_id: 'K-_StsRioZE',
       youth_video_id: 'HYruCseVKZo',
+      ...LABELS,
       photo: { files: [{ ...file, alt: null }] },
     });
     expect(hero).toMatchObject({ kind: 'youtube', videoId: 'K-_StsRioZE', alt: '성복교회 전경' });
@@ -43,6 +52,7 @@ describe('rowToHomeHero — DB 의 홈 히어로 → 화면 값', () => {
         kind: 'PHOTO',
         youtube_video_id: null,
         youth_video_id: 'HYruCseVKZo',
+        ...LABELS,
         photo: { files: [] },
       })
     ).toBeNull();
@@ -52,8 +62,31 @@ describe('rowToHomeHero — DB 의 홈 히어로 → 화면 값', () => {
       kind: 'PHOTO',
       youtube_video_id: null,
       youth_video_id: 'abcDEF12345',
+      ...LABELS,
       photo: { files: [file] },
     });
     expect(hero?.youthVideoId).toBe('abcDEF12345');
+  });
+  it('LP 영상 위 글자 · 채널 칩 — 칩은 글자 · 주소가 있을 때만, 윗줄은 비면 빈 글자', () => {
+    const row = {
+      kind: 'PHOTO' as const,
+      youtube_video_id: null,
+      youth_video_id: 'abcDEF12345',
+      photo: { files: [file] },
+    };
+    expect(rowToHomeHero(B, { ...row, ...LABELS })?.youthLabels).toEqual({
+      eyebrow: '● 청년 예배 · YOUTH WORSHIP',
+      title: '청년 예배',
+      channel: { label: '청년부 유튜브 채널', href: 'https://www.youtube.com/@allliveworship' },
+    });
+    expect(
+      rowToHomeHero(B, {
+        ...row,
+        ...LABELS,
+        youth_eyebrow: '',
+        youth_channel_label: null,
+        youth_channel_href: null,
+      })?.youthLabels
+    ).toEqual({ eyebrow: '', title: '청년 예배', channel: null });
   });
 });

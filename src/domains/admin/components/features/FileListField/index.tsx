@@ -60,7 +60,10 @@ export const FileListField = ({
   disabled = false,
   variants = false,
   withAlt = false,
+  pickLabel = '파일 고르기',
 }: {
+  /** 고르기 단추 글자(주보 «주보 파일 올리기» · 앨범 «사진 올리기», 2026-11-30 사용자) */
+  pickLabel?: string;
   /** 고르기 단추의 id — 칸 이름(FieldLabel htmlFor)이 이 단추를 가리킨다 */
   id: string;
   /** 칸 이름(FieldLabel)의 id — 단추의 접근성 이름을 «쪽 (필수) 파일 고르기» 로 */
@@ -347,13 +350,16 @@ export const FileListField = ({
             id={id}
             type="button"
             variant="outline"
-            aria-labelledby={`${labelId} ${id}`}
+            // 기본 글자(«파일 고르기»)는 칸 이름과 이어 읽고(«쪽 (필수) 파일 고르기»), 칸 이름이 든 글자(«주보 파일 올리기»)는
+            // 같은 말을 두 번 읽지 않게 단추 글자만 이름으로 · 칸 이름(필수)은 설명으로
+            aria-labelledby={pickLabel === '파일 고르기' ? `${labelId} ${id}` : id}
+            aria-describedby={pickLabel === '파일 고르기' ? undefined : labelId}
             aria-invalid={invalid || undefined}
             disabled={disabled}
             onClick={() => input.current?.click()}
           >
             <PlusIcon data-icon="inline-start" />
-            파일 고르기
+            {pickLabel}
           </Button>
           {/* 실제 고르기 창을 여는 칸 — 화면 · 낭독기에는 위 단추만 보인다 */}
           <input

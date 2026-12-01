@@ -15,6 +15,7 @@ import {
   type HomeHeroData,
   type HomeHeroRow,
   rowToHomeHero,
+  YOUTH_LABELS_DEFAULT,
   YOUTH_VIDEO_DEFAULT_ID,
 } from './homeHero';
 import { HOME_HERO_TAG } from './homeTags';
@@ -26,6 +27,7 @@ export const HOME_HERO_FALLBACK: HomeHeroData = {
   alt: '성복교회 전경',
   videoId: null,
   youthVideoId: YOUTH_VIDEO_DEFAULT_ID,
+  youthLabels: YOUTH_LABELS_DEFAULT,
 };
 
 const readHomeHero = async (): Promise<HomeHeroData | null> => {
@@ -35,7 +37,7 @@ const readHomeHero = async (): Promise<HomeHeroData | null> => {
   const { data, error } = await client
     .from('home_hero')
     .select(
-      'kind, youtube_video_id, youth_video_id, photo:file_lists(files(path, kind, width, height, alt, sort, variants))'
+      'kind, youtube_video_id, youth_video_id, youth_eyebrow, youth_title, youth_channel_label, youth_channel_href, photo:file_lists(files(path, kind, width, height, alt, sort, variants))'
     )
     .maybeSingle();
   if (error) throw new Error(`홈 히어로를 읽지 못했습니다: ${error.message}`);

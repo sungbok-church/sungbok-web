@@ -418,11 +418,18 @@ create table public.home_hero (
   photo_list_id    uuid not null unique references public.file_lists (id),
   youtube_video_id text check (youtube_video_id ~ '^[A-Za-z0-9_-]{11}$'),
   youth_video_id   text not null default 'HYruCseVKZo' check (youth_video_id ~ '^[A-Za-z0-9_-]{11}$'),
+  -- LP 영상 위 글자 · 채널 칩(2026-12-01 사용자 — 청년 예배가 아닌 영상도 올라간다). 칩은 글자 · 주소가 함께 있거나 함께 없다
+  youth_eyebrow       text not null default '● 청년 예배 · YOUTH WORSHIP' check (char_length(youth_eyebrow) <= 60),
+  youth_title         text not null default '청년 예배' check (char_length(btrim(youth_title)) between 1 and 40),
+  youth_channel_label text default '청년부 유튜브 채널' check (char_length(btrim(youth_channel_label)) between 1 and 40),
+  youth_channel_href  text default 'https://www.youtube.com/@allliveworship'
+                      check (youth_channel_href ~ '^https://\S+$' and char_length(youth_channel_href) <= 300),
   created_at       timestamptz not null default now(),
   created_by       uuid,
   updated_at       timestamptz not null default now(),
   updated_by       uuid,
-  check ((kind = 'YOUTUBE') = (youtube_video_id is not null))
+  check ((kind = 'YOUTUBE') = (youtube_video_id is not null)),
+  check ((youth_channel_label is null) = (youth_channel_href is null))
 );
 
 -- 다음세대 부서 — 8줄 고정(가져오기 스크립트가 만든다. 화면에서 추가 · 삭제하지 않는다).

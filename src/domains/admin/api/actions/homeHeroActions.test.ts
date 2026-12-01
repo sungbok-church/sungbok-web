@@ -35,6 +35,13 @@ const photo = {
   originalName: 'a.webp',
   alt: '전경',
 };
+const lp = {
+  youthEyebrow: '● 청년 예배',
+  youthTitle: '청년 예배',
+  youthChannelOn: true,
+  youthChannelLabel: '청년부 유튜브 채널',
+  youthChannelHref: 'https://www.youtube.com/@allliveworship',
+};
 
 beforeEach(() => {
   m.allowed = true;
@@ -51,6 +58,7 @@ describe('saveHomeHero', () => {
       photo: [photo],
       video: 'https://youtu.be/K-_StsRioZE',
       youthVideo: 'https://www.youtube.com/watch?v=abcDEF12345',
+      ...lp,
       updatedAt: 't1',
     });
     expect(m.write).toHaveBeenCalledWith(expect.anything(), 'home-hero', [
@@ -61,6 +69,10 @@ describe('saveHomeHero', () => {
       photo_list_id: '0190a0b0-0000-7000-8000-0000000000e1',
       youtube_video_id: 'K-_StsRioZE',
       youth_video_id: 'abcDEF12345',
+      youth_eyebrow: '● 청년 예배',
+      youth_title: '청년 예배',
+      youth_channel_label: '청년부 유튜브 채널',
+      youth_channel_href: 'https://www.youtube.com/@allliveworship',
     });
     expect(res).toMatchObject({ ok: true, data: { updatedAt: 't2' } });
     expect(m.updateTag).toHaveBeenCalledWith('home-hero');
@@ -71,12 +83,17 @@ describe('saveHomeHero', () => {
       photo: [photo],
       video: 'K-_StsRioZE',
       youthVideo: 'HYruCseVKZo',
+      ...lp,
+      youthChannelOn: false,
       updatedAt: 't1',
     });
     expect(m.versioned.mock.calls[0][4]).toMatchObject({
       kind: 'PHOTO',
       youtube_video_id: null,
       youth_video_id: 'HYruCseVKZo', // 사진으로 바꿔도 청년 예배 영상은 저장한다
+      // 채널 칩을 끄면 글자 · 주소를 함께 비운다
+      youth_channel_label: null,
+      youth_channel_href: null,
     });
   });
   it('수정 권한이 없으면 · 히어로 줄이 없으면 거절', async () => {
@@ -87,6 +104,7 @@ describe('saveHomeHero', () => {
         photo: [photo],
         video: '',
         youthVideo: 'HYruCseVKZo',
+        ...lp,
         updatedAt: 't1',
       })
     ).toMatchObject({
@@ -100,6 +118,7 @@ describe('saveHomeHero', () => {
         photo: [photo],
         video: '',
         youthVideo: 'HYruCseVKZo',
+        ...lp,
         updatedAt: 't1',
       })
     ).toMatchObject({

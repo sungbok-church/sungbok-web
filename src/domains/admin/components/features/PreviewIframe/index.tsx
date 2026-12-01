@@ -4,7 +4,9 @@ import {
   ADMIN_PREVIEW_PATH,
   type PreviewPayload,
   PREVIEW_READY,
+  PREVIEW_SCROLL,
   PREVIEW_VALUES,
+  type PreviewTarget,
   readPreviewMessage,
 } from '@/domains/admin/lib/preview';
 import { useEffect, useEffectEvent, useRef } from 'react';
@@ -18,7 +20,10 @@ export const PreviewIframe = ({
   className,
   style,
   title = '미리보기 화면',
+  target,
 }: {
+  /** 고치는 자리 — 바뀌면 틀이 그 자리로 옮긴다(수정 화면의 탭) */
+  target?: PreviewTarget;
   payload: PreviewPayload;
   /** 틀의 이름(낭독기) */
   title?: string;
@@ -32,12 +37,23 @@ export const PreviewIframe = ({
       window.location.origin
     )
   );
+  // 고치는 자리 — 틀이 새로 열렸을 때 · 자리가 바뀔 때만(글자를 칠 때마다 보내면 보던 자리에서 튕긴다)
+  const sendTarget = useEffectEvent(() => {
+    if (target)
+      frame.current?.contentWindow?.postMessage(
+        { type: PREVIEW_SCROLL, target },
+        window.location.origin
+      );
+  });
 
   // 틀이 준비됐다고 알리면 지금 값을 보낸다(틀을 새로 열 때마다)
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.source !== frame.current?.contentWindow) return;
-      if (readPreviewMessage(event, window.location.origin)?.type === PREVIEW_READY) send();
+      if (readPreviewMessage(event, window.location.origin)?.type === PREVIEW_READY) {
+        send();
+        sendTarget();
+      }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
@@ -48,6 +64,10 @@ export const PreviewIframe = ({
   useEffect(() => {
     send();
   }, [content]);
+  // 고치는 자리가 바뀌면 그 자리로
+  useEffect(() => {
+    sendTarget();
+  }, [target]);
 
   return (
     <iframe

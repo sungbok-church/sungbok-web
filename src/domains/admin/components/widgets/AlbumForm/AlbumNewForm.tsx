@@ -9,6 +9,8 @@ export type AlbumNewData = {
   userId: string;
   categories: { value: string; label: string }[];
   canAddCategory: boolean;
+  /** 다른 앨범 제목(«올리기 전 확인») */
+  existingTitles: string[] | null;
 };
 
 const INITIAL = { title: '', categoryId: '', images: [] };
@@ -22,6 +24,7 @@ export const AlbumNewForm = ({ data }: { data: Promise<AlbumNewData> }) => {
       userId={loaded?.userId ?? ''}
       categories={loaded?.categories ?? []}
       canAddCategory={loaded?.canAddCategory ?? false}
+      existingTitles={loaded?.existingTitles}
       initial={INITIAL}
     />
   );

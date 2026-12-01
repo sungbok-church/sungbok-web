@@ -20,6 +20,11 @@ export const ADMIN_PREVIEW_PATH = '/admin/preview/';
 export const PREVIEW_READY = 'admin:preview-ready';
 /** 지금 값(화면 → 틀) — 칸을 고칠 때마다 다시 보낸다 */
 export const PREVIEW_VALUES = 'admin:preview-values';
+/** 고치는 자리로 옮기기(화면 → 틀) — 수정 화면 C안에서 탭을 바꾸면 미리보기가 그 자리로 간다 */
+export const PREVIEW_SCROLL = 'admin:preview-scroll';
+/** 옮길 수 있는 자리 — 맨 위 · LP 턴테이블(홈 히어로) · 정보 · 사진(다음세대 부서). 공개 화면의 data-preview-target */
+export const PREVIEW_TARGETS = ['top', 'lp', 'info', 'photos'] as const;
+export type PreviewTarget = (typeof PREVIEW_TARGETS)[number];
 
 /** 미리보기 폭 — 실제 기기처럼 배치가 바뀌게 틀의 폭을 바꾼다 */
 export const PREVIEW_WIDTHS = [
@@ -74,6 +79,11 @@ export type HomeHeroPreviewValues = {
   kind: 'PHOTO' | 'YOUTUBE';
   photo: FileItem | null;
   video: string;
+  /** LP 영상(유튜브 주소 · 글자 그대로) — 틀이 영상 id 로 바꾼다. 채널 칩은 끄면 null */
+  youthVideo: string;
+  youthEyebrow: string;
+  youthTitle: string;
+  youthChannel: { label: string; href: string } | null;
 };
 
 /** 메뉴마다 보내는 값 */
@@ -98,7 +108,9 @@ const PREVIEW_MENUS: readonly string[] = [
 ];
 
 export type PreviewMessage =
-  { type: typeof PREVIEW_READY } | ({ type: typeof PREVIEW_VALUES } & PreviewPayload);
+  | { type: typeof PREVIEW_READY }
+  | { type: typeof PREVIEW_SCROLL; target: PreviewTarget }
+  | ({ type: typeof PREVIEW_VALUES } & PreviewPayload);
 
 /** postMessage 를 받을 때 — 같은 출처 · 정한 모양만. 아니면 null */
 export const readPreviewMessage = (
@@ -106,9 +118,16 @@ export const readPreviewMessage = (
   origin: string
 ): PreviewMessage | null => {
   if (event.origin !== origin) return null;
-  const data = event.data as { type?: unknown; menu?: unknown; values?: unknown } | null;
+  const data = event.data as {
+    type?: unknown;
+    menu?: unknown;
+    values?: unknown;
+    target?: unknown;
+  } | null;
   if (!data || typeof data !== 'object') return null;
   if (data.type === PREVIEW_READY) return { type: PREVIEW_READY };
+  if (data.type === PREVIEW_SCROLL && (PREVIEW_TARGETS as readonly unknown[]).includes(data.target))
+    return { type: PREVIEW_SCROLL, target: data.target as PreviewTarget };
   if (
     data.type === PREVIEW_VALUES &&
     typeof data.menu === 'string' &&

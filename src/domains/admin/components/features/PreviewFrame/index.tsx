@@ -2,7 +2,9 @@
 
 import {
   PREVIEW_READY,
+  PREVIEW_SCROLL,
   PREVIEW_VALUES,
+  type PreviewTarget,
   type PreviewMenu,
   type PreviewPayload,
   readPreviewMessage,
@@ -13,6 +15,7 @@ import {
 } from '@/domains/admin/lib/preview';
 import { type HomeHeroData, YOUTH_VIDEO_DEFAULT_ID } from '@/domains/home/api/homeHero';
 import { HomeLead } from '@/domains/home/components/widgets/HomeLead';
+import { TurntableStage } from '@/domains/home/components/widgets/RecentSermons/TurntableStage';
 import { formatKoTime, WORSHIP_DAY_LABEL } from '@/domains/home/api/worshipSchedule';
 import { WorshipTimes } from '@/domains/home/components/widgets/WorshipTimes';
 import type { WorshipServiceSummary } from '@/domains/home/data/worshipTimes';
@@ -45,15 +48,27 @@ const Preview = ({
       photo,
       alt: v.photo?.alt || '성복교회',
       videoId,
-      // 미리보기는 히어로 · 예배 시간까지만 그린다 — LP 턴테이블은 없어 쓰이지 않는다
-      youthVideoId: YOUTH_VIDEO_DEFAULT_ID,
+      youthVideoId: parseYoutubeVideoId(v.youthVideo) ?? YOUTH_VIDEO_DEFAULT_ID,
+      youthLabels: { eyebrow: v.youthEyebrow, title: v.youthTitle, channel: v.youthChannel },
     };
-    // 홈처럼 히어로 다음 섹션까지 — 스크롤하면 카드로 줄어들어 사진 띠에 내려앉는 것까지 본다
+    // 홈처럼 히어로 다음 섹션 · LP 턴테이블까지 — 스크롤하면 카드로 줄어들어 사진 띠에 내려앉는 것까지 본다
     return (
       <>
         <HomeLead hero={hero} />
         <div className="bg-b1-bg relative z-0">
           <WorshipTimes services={worship} />
+          {/* LP 턴테이블 — 고친 영상 · 글자 · 채널 칩 그대로(홈처럼 넓은 화면에서만). 수정 화면의 «LP 영상» 탭이 이리로 옮긴다 */}
+          <div data-preview-target="lp" className="hidden md:block">
+            <TurntableStage
+              key={hero.youthVideoId}
+              videoId={hero.youthVideoId}
+              labels={hero.youthLabels}
+              endW={80}
+              endH={45}
+              endRadiusPx={16}
+              darkHex="#0b0b0d" /* design-lint-ignore: 홈 LP 무대와 같은 어둠(홈 page.tsx 와 같은 값) */
+            />
+          </div>
         </div>
       </>
     );
@@ -114,6 +129,9 @@ export const PreviewFrame = ({
   worship?: readonly WorshipServiceSummary[];
 }) => {
   const [payload, setPayload] = useState<PreviewPayload | null>(null);
+  const [target, setTarget] = useState<PreviewTarget | null>(null);
+  // 값이 처음 왔는지만 본다 — 값이 바뀔 때마다 옮기면 글자를 칠 때마다 보던 자리에서 튕긴다(자리는 탭을 바꿀 때만)
+  const hasPayload = payload !== null;
 
   // 틀 안의 링크(헤더 메뉴 · 섹션 탭 · 다른 글)는 따라가지 않는다 — 공개 주소는 이 사이트의 iframe 안에 들어갈 수 없어(CSP)
   // 틀이 깨진다. 미리보기는 보여 주기만 한다
@@ -130,11 +148,43 @@ export const PreviewFrame = ({
       if (event.source !== window.parent) return;
       const message = readPreviewMessage(event, window.location.origin);
       if (message?.type === PREVIEW_VALUES && message.menu === menu) setPayload(message);
+      if (message?.type === PREVIEW_SCROLL) setTarget(message.target);
     };
     window.addEventListener('message', onMessage);
     window.parent.postMessage({ type: PREVIEW_READY }, window.location.origin);
     return () => window.removeEventListener('message', onMessage);
   }, [menu]);
+
+  // 고치는 자리로 — 값이 그려진 뒤에(LP · 부서 정보는 펼쳐진 끝, 사진은 시작, 맨 위는 처음으로). 틀의 폭이 바뀌면(PC · 태블릿 ·
+  // 휴대폰) 다시 — 좁은 폭에서 숨었던 자리가 넓은 폭에서 나타나도 그리로 간다
+  useEffect(() => {
+    if (!hasPayload || !target) return;
+    const go = () => {
+      if (target === 'top') {
+        window.scrollTo({ top: 0 });
+        return;
+      }
+      // 공개 화면이 data-preview-target 으로 표시한 자리. 정보(부서 예배 · 소개 · 담당자) · LP 글자는 스크롤로 펼쳐진다 —
+      // 다 보이는 곳(그 구역의 끝, 그 안에 사진 쇼케이스가 이어지면 쇼케이스가 화면 아래에 닿기 직전)까지 내린다. 사진은 그 시작으로
+      const at = (name: string) => document.querySelector(`[data-preview-target="${name}"]`);
+      const el = at(target);
+      // 숨은 구역(휴대폰 폭의 LP 무대 등)은 크기가 없다 — 옮기지 않는다
+      if (!el || el.getClientRects().length === 0) return;
+      const pageY = (r: DOMRect, edge: 'top' | 'bottom') => r[edge] + window.scrollY;
+      if (target === 'photos') window.scrollTo({ top: pageY(el.getBoundingClientRect(), 'top') });
+      else {
+        const photos = target === 'info' ? at('photos') : null;
+        const end = Math.min(
+          pageY(el.getBoundingClientRect(), 'bottom'),
+          photos ? pageY(photos.getBoundingClientRect(), 'top') : Infinity
+        );
+        window.scrollTo({ top: Math.max(0, end - window.innerHeight) });
+      }
+    };
+    go();
+    window.addEventListener('resize', go);
+    return () => window.removeEventListener('resize', go);
+  }, [hasPayload, target]);
 
   return payload ? <Preview payload={payload} worship={worship} /> : null;
 };
