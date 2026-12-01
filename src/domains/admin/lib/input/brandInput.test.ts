@@ -14,7 +14,6 @@ const img = (n: number) => ({
 });
 const base = {
   logo: [img(2)],
-  showName: true,
   faviconFrom: 'OWN',
   favicon: [img(3)],
   updatedAt: 't1',
@@ -28,6 +27,11 @@ describe('brandSaveSchema — 로고 · 파비콘 저장의 입력', () => {
     expect(brandSaveSchema.safeParse({ ...base, logo: [{ ...img(2), kind: 'PDF' }] }).success).toBe(
       false
     );
+  });
+
+  it('«로고 옆 교회 이름» 은 받지 않는다(없앤 설정 — 로고를 올리면 로고가 이름을 대신한다)', () => {
+    const r = brandSaveSchema.safeParse({ ...base, showName: false });
+    expect(r.success && 'showName' in r.data).toBe(false);
   });
 
   it('«로고와 같게» 면 따로 올린 파비콘은 저장하지 않는다', () => {

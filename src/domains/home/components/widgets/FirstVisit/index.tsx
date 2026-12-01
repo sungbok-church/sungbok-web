@@ -44,7 +44,7 @@ export const FirstVisit = () => {
               <div className="b1-mono text-eyebrow mb-4 tracking-[0.2em] text-white/80">
                 {SECTION.eyebrow}
               </div>
-              <h2 className="text-h1 xl:text-display m-0 leading-[1.12] font-bold tracking-[-0.02em]">
+              <h2 className="text-h1 m-0 leading-[1.12] font-bold tracking-[-0.02em]">
                 {SECTION.headingShort}
               </h2>
               <p className="text-body-sm xl:text-body mt-4 leading-[1.8] text-white/90">

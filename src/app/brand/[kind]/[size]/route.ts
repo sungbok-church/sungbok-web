@@ -9,9 +9,11 @@ import sharp from 'sharp';
 
 const SIZES: Record<string, readonly number[]> = { icon: [32, 180], logo: [96] };
 const NO_STORE = { 'Cache-Control': 'no-store' };
+// 지금 판의 주소에 대한 답 — 설정을 바꾸면 주소가 바뀌므로 오래 둔다
+const LONG = { 'Cache-Control': 'public, max-age=86400, s-maxage=31536000' };
 // 상대 주소로 보낸다 — 서버가 듣는 주소(0.0.0.0 등)가 아니라 방문자가 연 주소 그대로 따라가게
-const redirect = (path: string) =>
-  new Response(null, { status: 307, headers: { Location: path, ...NO_STORE } });
+const redirect = (path: string, cache: Record<string, string> = NO_STORE) =>
+  new Response(null, { status: 307, headers: { Location: path, ...cache } });
 
 export const GET = async (
   request: Request,
@@ -28,7 +30,8 @@ export const GET = async (
   const source = kind === 'icon' ? brand.faviconUrl : brand.logoUrl;
   if (!source) {
     if (kind === 'logo') return new Response(null, { status: 404, headers: NO_STORE });
-    return redirect('/default-favicon.png');
+    // 판이 맞으면 이 판에서는 늘 같은 답 — 탭 아이콘 요청마다 서버 함수가 돌지 않게 CDN 에 둔다(2026-12-01 리뷰)
+    return redirect('/default-favicon.png', LONG);
   }
   try {
     const res = await fetch(source, { signal: AbortSignal.timeout(10_000) });
@@ -46,8 +49,7 @@ export const GET = async (
     return new Response(new Uint8Array(body), {
       headers: {
         'Content-Type': 'image/png',
-        // 지금 판의 주소 — 설정을 바꾸면 주소가 바뀐다
-        'Cache-Control': 'public, max-age=86400, s-maxage=31536000',
+        ...LONG,
       },
     });
   } catch {

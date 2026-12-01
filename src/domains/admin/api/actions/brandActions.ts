@@ -19,7 +19,7 @@ export const saveBrand = async (raw: unknown): Promise<ActionResult<{ updatedAt:
   if (!(await actionPermission('brand', 'UPDATE'))) return NO_PERMISSION;
   const input = parseInput(brandSaveSchema, raw);
   if (!input.ok) return input;
-  const { logo, showName, faviconFrom, favicon, updatedAt } = input.data;
+  const { logo, faviconFrom, favicon, updatedAt } = input.data;
   const supabase = await createSupabaseServerClient();
   const { data: row } = await supabase
     .from('site_brand')
@@ -41,7 +41,6 @@ export const saveBrand = async (raw: unknown): Promise<ActionResult<{ updatedAt:
 
   const res = await updateVersioned(supabase, 'site_brand', row.id, updatedAt, {
     logo_list_id: logoList.listId,
-    show_name: showName,
     favicon_from: faviconFrom,
     favicon_list_id: faviconList.listId,
   });

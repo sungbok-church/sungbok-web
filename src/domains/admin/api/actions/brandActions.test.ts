@@ -51,7 +51,6 @@ describe('saveBrand', () => {
   it('로고 · 파비콘은 지금 묶음과 같으면 그대로(keepFileList), 고쳐서 저장하고 공개 태그 · 관리자 화면을 새로', async () => {
     const res = await saveBrand({
       logo: [img(2)],
-      showName: false,
       faviconFrom: 'OWN',
       favicon: [img(3)],
       updatedAt: 't1',
@@ -72,7 +71,6 @@ describe('saveBrand', () => {
     );
     expect(m.versioned).toHaveBeenCalledWith(expect.anything(), 'site_brand', ROW, 't1', {
       logo_list_id: 'new-1',
-      show_name: false,
       favicon_from: 'OWN',
       favicon_list_id: 'new-2',
     });
@@ -84,7 +82,6 @@ describe('saveBrand', () => {
   it('비운 칸은 묶음을 만들지 않고 비운다(지금 모습) — «로고와 같게» 면 파비콘도', async () => {
     await saveBrand({
       logo: [],
-      showName: true,
       faviconFrom: 'LOGO',
       favicon: [img(3)],
       updatedAt: 't1',
@@ -92,7 +89,6 @@ describe('saveBrand', () => {
     expect(m.keep).not.toHaveBeenCalled();
     expect(m.versioned).toHaveBeenCalledWith(expect.anything(), 'site_brand', ROW, 't1', {
       logo_list_id: null,
-      show_name: true,
       favicon_from: 'LOGO',
       favicon_list_id: null,
     });
@@ -103,7 +99,6 @@ describe('saveBrand', () => {
     expect(
       await saveBrand({
         logo: [],
-        showName: true,
         faviconFrom: 'OWN',
         favicon: [],
         updatedAt: 't1',
@@ -116,7 +111,6 @@ describe('saveBrand', () => {
     expect(
       await saveBrand({
         logo: [],
-        showName: true,
         faviconFrom: 'OWN',
         favicon: [],
         updatedAt: 't1',

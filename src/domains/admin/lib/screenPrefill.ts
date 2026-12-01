@@ -47,11 +47,12 @@ export const DETAIL_SCREENS: ReadonlySet<string> = new Set([
   'users',
 ]);
 
-/** 수정 화면(<메뉴 주소>/[id]/edit)이 있는 메뉴 key — 화면을 더하면 여기에도(빠뜨리면 screenPrefill.test 가 실패한다) */
+/** 수정 화면(<메뉴 주소>/[id]/edit — 부서는 [slug])이 있는 메뉴 key — 화면을 더하면 여기에도(빠뜨리면 screenPrefill.test 가 실패한다) */
 export const EDIT_SCREENS: ReadonlySet<string> = new Set([
   'album',
   'announcements',
   'bulletin',
+  'departments',
   'garden',
   'groups',
   'home-hero',
@@ -59,12 +60,15 @@ export const EDIT_SCREENS: ReadonlySet<string> = new Set([
   'users',
 ]);
 
+/** 글 하나뿐인 설정의 수정 화면(<메뉴 주소>/edit — 보기가 메뉴 화면 자체) — 화면을 더하면 여기에도(빠뜨리면 screenPrefill.test 가 실패한다) */
+export const SETTINGS_EDIT_SCREENS: ReadonlySet<string> = new Set(['brand', 'worship']);
+
 /** 상세 · 수정을 받을 때 쓰는 없는 글의 주소(어느 글도 이 id 를 갖지 않는다 — uuid v7 은 시각으로 시작한다) */
 export const PREFILL_PLACEHOLDER = '00000000-0000-0000-0000-000000000000';
 
 /**
  * 미리 받아 둘 주소 — 자주 여는 것부터: 왼쪽 메뉴(권한이 있는 화면만) 순서대로, 이어서 등록 화면(만들기 권한),
- * 상세 화면(보이는 메뉴), 수정 화면(고치기 권한). 같은 주소는 한 번.
+ * 상세 화면(보이는 메뉴), 수정 화면 · 설정 수정 화면(고치기 권한). 같은 주소는 한 번.
  */
 export const prefillPaths = (
   nav: readonly AdminNavGroup[],
@@ -81,6 +85,7 @@ export const prefillPaths = (
       ...sub(CREATE_SCREENS, 'new', 'CREATE'),
       ...sub(DETAIL_SCREENS, PREFILL_PLACEHOLDER),
       ...sub(EDIT_SCREENS, `${PREFILL_PLACEHOLDER}/edit`, 'UPDATE'),
+      ...sub(SETTINGS_EDIT_SCREENS, 'edit', 'UPDATE'),
     ]),
   ];
 };

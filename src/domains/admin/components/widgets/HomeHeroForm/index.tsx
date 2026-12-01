@@ -233,7 +233,7 @@ export const HomeHeroForm = ({
               {/* «기본» 은 늘 보이는 모습이라 기간이 없다 — 스위치 대신 한 줄 */}
               {isDefault ? (
                 <FieldDescription>
-                  기본 모습은 기간을 정한 모습이 없을 때 늘 보입니다.
+                  기본 히어로는 기간을 정한 히어로가 없을 때 늘 보입니다.
                 </FieldDescription>
               ) : (
                 <form.Field name="periodOn">
@@ -378,12 +378,12 @@ export const HomeHeroForm = ({
                   <Alert>
                     <InfoIcon aria-hidden />
                     <AlertDescription>
-                      LP 영상은 모든 모습이 함께 씁니다. «기본» 모습에서 고쳐 주세요.
+                      LP 영상은 모든 히어로가 함께 씁니다. «기본» 히어로에서 고쳐 주세요.
                       {baseEditHref && (
                         <>
                           {' '}
                           <Link href={baseEditHref} className="underline underline-offset-4">
-                            기본 모습 고치기
+                            기본 히어로 고치기
                           </Link>
                         </>
                       )}

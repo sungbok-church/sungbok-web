@@ -42,7 +42,7 @@ select lives_ok(
 -- 방문자: 읽기만
 set local role anon;
 select is((select count(*)::int from public.site_brand), 1, '방문자도 읽는다(공개 화면 · 파비콘)');
-select throws_ok($$update public.site_brand set show_name = false$$, '42501', null, '방문자는 못 고친다');
+select throws_ok($$update public.site_brand set favicon_from = 'LOGO'$$, '42501', null, '방문자는 못 고친다');
 reset role;
 
 -- 계정: e 로고 · 파비콘 수정 · r 조회만
@@ -66,13 +66,13 @@ insert into public.user_groups (user_id, group_id) values
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-7000-8000-00000000b012","role":"authenticated"}', true);
-update public.site_brand set show_name = false;
+update public.site_brand set favicon_from = 'LOGO';
 reset role;
-select is((select show_name from public.site_brand), true, '조회만이면 고쳐지지 않는다(RLS — 0줄)');
+select is((select favicon_from from public.site_brand), 'OWN', '조회만이면 고쳐지지 않는다(RLS — 0줄)');
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-7000-8000-00000000b011","role":"authenticated"}', true);
-update public.site_brand set show_name = false, favicon_from = 'LOGO';
+update public.site_brand set favicon_from = 'LOGO';
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-7000-8000-00000000b011","role":"authenticated"}', true);
@@ -80,12 +80,12 @@ select throws_ok(
   $$update public.site_brand set created_by = null$$,
   '42501',
   null,
-  '수정 권한이 있어도 정해 둔 네 칸 밖(등록한 사람 등)은 못 고친다'
+  '수정 권한이 있어도 정해 둔 세 칸 밖(등록한 사람 등)은 못 고친다'
 );
 reset role;
 select is(
-  (select show_name::text || favicon_from from public.site_brand),
-  'falseLOGO',
+  (select favicon_from from public.site_brand),
+  'LOGO',
   '수정 권한이면 고친다'
 );
 select ok(

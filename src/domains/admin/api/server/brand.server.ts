@@ -11,7 +11,6 @@ import { toFileItems } from './bulletin.server';
 export type AdminBrand = {
   id: string;
   logo: FileItem[];
-  showName: boolean;
   faviconFrom: 'LOGO' | 'OWN';
   favicon: FileItem[];
   createdAt: string;
@@ -29,14 +28,13 @@ export const loadAdminBrand = async (
   const { data } = await client
     .from('site_brand')
     .select(
-      `id, show_name, favicon_from, created_at, created_by, updated_at, updated_by, logo:file_lists!site_brand_logo_list_id_fkey(${FILES}), favicon:file_lists!site_brand_favicon_list_id_fkey(${FILES})`
+      `id, favicon_from, created_at, created_by, updated_at, updated_by, logo:file_lists!site_brand_logo_list_id_fkey(${FILES}), favicon:file_lists!site_brand_favicon_list_id_fkey(${FILES})`
     )
     .maybeSingle();
   if (!data) return null;
   return {
     id: data.id,
     logo: toFileItems((data.logo as Files)?.files ?? []),
-    showName: data.show_name,
     faviconFrom: data.favicon_from === 'LOGO' ? 'LOGO' : 'OWN',
     favicon: toFileItems((data.favicon as Files)?.files ?? []),
     createdAt: data.created_at,
