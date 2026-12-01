@@ -82,7 +82,7 @@ export const FileListField = ({
   invalid?: boolean;
   /** 저장하는 동안 — 고르기 · 끌어 놓기 · 순서 · 빼기를 막는다(저장 뒤 화면이 바뀌며 말없이 사라지지 않게) */
   disabled?: boolean;
-  /** 그림마다 폭별 파일도 만들어 올린다(홈 히어로 · 부서 사진) */
+  /** 그림마다 폭별 파일도 만들어 올린다(홈 히어로 · 부서 · 주보 · 앨범 사진) */
   variants?: boolean;
   /** 그림마다 대체 텍스트 칸(공개 화면의 alt) */
   withAlt?: boolean;

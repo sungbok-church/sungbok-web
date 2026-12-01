@@ -157,6 +157,8 @@ export const BulletinForm = ({ userId, initial, editing, pending = false, arrive
                     labelId="bulletin-pages-label"
                     menuKey="bulletin"
                     kinds={['IMAGE']}
+                    // 폭별 파일(640 · 960 · 1280 · 1920)도 만든다 — 공개 목록 · 썸네일이 작은 파일을 받게(2026-12-01 사용자)
+                    variants
                     value={field.state.value}
                     onChange={next => field.handleChange(next)}
                     onBusyChange={setUploading}

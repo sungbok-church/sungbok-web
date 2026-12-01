@@ -28,7 +28,8 @@ export const periodKo = (t: string) => (t.includes('오전') ? '오전' : '오�
 export const toMinutes = (t: string) => {
   const pm = t.includes('오후');
   const [h, m] = stripPeriod(t).split(':').map(Number);
-  const hour = pm && h !== 12 ? h + 12 : h;
+  // 정오(오후 12시)는 그대로 12, 자정(오전 12시)은 0
+  const hour = (h % 12) + (pm ? 12 : 0);
   return hour * 60 + m;
 };
 

@@ -1,7 +1,9 @@
+import type { UploadedPhoto } from '@/shared/lib/photoVariant';
 // 교회소식(주일광고·성복의 뜰·주보·교회앨범)의 자료 모양. 관리자 등록 → 공개 구조는 자료실과 같다(.md/domains/news.md).
 import type { ContentStatus } from '@/shared/api/content.types';
 
-export type NewsImage = { src: string; width: number; height: number };
+/** 올린 그림 — 원본 + 올릴 때 만든 폭별 파일(작은 칸은 작은 파일을, 2026-12-01). 없으면 빈 목록 */
+export type NewsImage = UploadedPhoto;
 
 /** 영상으로 올리는 소식 — 주일광고·성복의 뜰. 게시글 하나 = 유튜브 영상 하나. */
 export type NewsVideoFeed = 'announcements' | 'garden';

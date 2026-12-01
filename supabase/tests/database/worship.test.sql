@@ -4,9 +4,43 @@
 begin;
 select * from no_plan();
 
--- 처음 줄(reference.sql)
-select is((select count(*)::int from public.worship_services), 17, '처음 줄 17개(장년 8 · 부서 9)');
+-- 처음 줄(reference.sql 의 예배 시간표 17줄과 같은 값 — 한쪽을 바꾸면 다른 쪽도 · 장년 8 · 부서 9)
+create temp table seed (department public.department_slug, sort int, day public.worship_day, name text,
+                        starts_at time, place text, note text);
+insert into seed values
+  (null, 1, 'SUNDAY', '주일 1부', '07:00', '예루살렘성전 3F', null),
+  (null, 2, 'SUNDAY', '주일 2부', '09:00', '예루살렘성전 3F', null),
+  (null, 3, 'SUNDAY', '주일 3부', '11:30', '예루살렘성전 3F', null),
+  (null, 4, 'SUNDAY', '주일 4부', '13:30', '예루살렘성전 3F', null),
+  (null, 5, 'SUNDAY', '주일 5부', '15:30', '예루살렘성전 3F', null),
+  (null, 6, 'DAWN', '새벽예배', '05:30', '임마누엘성전 3F', '월~금'),
+  (null, 7, 'WEDNESDAY', '수요예배', '19:30', '임마누엘성전 3F', null),
+  (null, 8, 'FRIDAY', '금요생수의강', '20:30', '예루살렘성전 3F', null),
+  ('INFANT', 1, 'SUNDAY', '영아부', '11:30', '사랑성전 1F', null),
+  ('KINDERGARTEN', 1, 'SUNDAY', '유치부', '11:30', '믿음성전 2F', null),
+  ('LOWER_ELEMENTARY', 1, 'SUNDAY', '유년부', '11:30', '소망성전 2F', null),
+  ('ELEMENTARY', 1, 'SUNDAY', '초등부', '11:30', '화평성전 4F', null),
+  ('MIDDLE', 1, 'SUNDAY', '중등부', '11:30', '벧엘성전 4F', null),
+  ('HIGH', 1, 'SUNDAY', '고등부', '09:00', '벧엘성전 4F', null),
+  ('ENGLISH', 1, 'SUNDAY', '영어예배', '14:00', '벧엘성전 4F', null),
+  ('YOUNG_ADULT', 1, 'SUNDAY', '청년부', '13:30', '예루살렘성전 3F', null),
+  ('YOUNG_ADULT', 2, 'WEDNESDAY', '수요 청년예배', '20:30', '벧엘성전 4F', null);
+-- reference.sql 이 넣은 줄 — 무리 · 이름으로 본다(로컬에서 화면으로 시각 · 장소를 고쳤어도 맞게. 이름을 바꾸거나
+-- 같은 이름 줄을 더한 로컬 DB 는 `pnpm db:reset` 뒤에 돌린다 — 다른 DB 시험과 같다)
+select is(
+  (select count(*)::int from public.worship_services w
+     join seed on seed.department is not distinct from w.department and seed.name = w.name),
+  17,
+  'reference.sql 의 처음 줄 17개(장년 8 · 부서 9)'
+);
+-- 아래 시험은 이 17줄에서 시작한다 — 로컬에서 더하거나 고친 줄이 있어도 같은 결과(끝에서 되돌린다)
+delete from public.worship_services;
+insert into public.worship_services (department, sort, day, name, starts_at, place, note) select * from seed;
 select is((select count(*)::int from public.worship_services where department is null), 8, '부서가 빈 줄 = 장년 예배');
+
+-- 이 시험 전에 쌓인 변경 이력(로컬에서 화면으로 고친 기록 등)은 세지 않는다 — 시험 안에서 늘어난 수만 본다
+create temp table audit0 as
+  select count(*)::int as n from public.audit_log where table_name = 'worship_services' and action = 'UPDATE';
 
 -- 준비(postgres = 사람 없는 변경)
 -- 계정: s 예배 시간표 담당(범위 없음) · sl 예배 시간표 담당(영아부 범위) · i 영아부 담당(부서 수정) · r 예배 시간표 조회만
@@ -86,7 +120,8 @@ select is(
 );
 reset role; -- 변경 이력은 이력 권한이 있어야 읽는다 — 사람 없는 자리에서 센다
 select is(
-  (select count(*)::int from public.audit_log where table_name = 'worship_services' and action = 'UPDATE'),
+  (select count(*)::int - (select n from audit0) from public.audit_log
+    where table_name = 'worship_services' and action = 'UPDATE'),
   8,
   '순서가 바뀐 줄만 고친다(1~8부 중 자리가 그대로인 줄은 없다 — 8줄)'
 );
@@ -99,7 +134,8 @@ select ok(
 select is((select count(*)::int from public.worship_services where department is null), 8, '목록에 없는 줄은 지운다');
 reset role;
 select is(
-  (select count(*)::int from public.audit_log where table_name = 'worship_services' and action = 'UPDATE'),
+  (select count(*)::int - (select n from audit0) from public.audit_log
+    where table_name = 'worship_services' and action = 'UPDATE'),
   8,
   '값이 그대로인 줄은 고치지 않는다(변경 이력이 늘지 않는다)'
 );

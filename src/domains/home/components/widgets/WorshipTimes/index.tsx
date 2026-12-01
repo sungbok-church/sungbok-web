@@ -6,9 +6,11 @@ import type { WorshipServiceSummary } from '@/domains/home/data/worshipTimes';
 import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 
-/** 홈 «이번 주 예배» — 예배를 못 읽었으면(빌드 · 개발에서 DB 실패) 섹션째 그리지 않는다 */
+/**
+ * 홈 «이번 주 예배» — 예배가 없으면(관리자가 모두 지웠거나 빌드 · 개발에서 DB 를 못 읽음) 표 대신 한 줄. 섹션은 늘 둔다 —
+ * 히어로의 «예배 시간» 링크(#worship)가 갈 곳이 있게.
+ */
 export const WorshipTimes = ({ services }: { services: readonly WorshipServiceSummary[] }) => {
-  if (services.length === 0) return null;
   return (
     <Section id="worship">
       <Reveal>
@@ -27,7 +29,11 @@ export const WorshipTimes = ({ services }: { services: readonly WorshipServiceSu
         />
       </Reveal>
 
-      <WorshipTimesTable services={services} />
+      {services.length > 0 ? (
+        <WorshipTimesTable services={services} />
+      ) : (
+        <p className="text-b1-sub text-body m-0">예배 시간을 준비하고 있습니다.</p>
+      )}
     </Section>
   );
 };

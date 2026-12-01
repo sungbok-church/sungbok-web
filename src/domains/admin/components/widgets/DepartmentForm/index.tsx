@@ -53,6 +53,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/shared/components/ui/select';
+import { toast } from '@/shared/components/ui/toast';
 import { useForm, useStore } from '@tanstack/react-form';
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, XIcon } from 'lucide-react';
 import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from 'react';
@@ -94,6 +95,15 @@ interface Props {
   name: string;
 }
 
+/**
+ * 폼 값 — 화면의 칸 + 연 때의 예배 목록 · 예배 줄(보이지 않는다). 임시 보관을 불러올 때 비교한다 — 보관한 예배 줄이 연 때와
+ * 같으면(예배를 고치지 않았으면) 지금 값을 그대로 두고, 고쳤는데 그사이 «예배 시간표» 화면에서 바뀌었으면 알린다.
+ */
+type FormValues = DepartmentValues & {
+  worshipSeen: { id: string; updatedAt: string }[];
+  worshipBase: DepartmentValues['worship'];
+};
+
 const formSchema = departmentSaveSchema
   .omit({ slug: true, updatedAt: true, worship: true })
   .extend({ worship: worshipRowsSchema });
@@ -124,7 +134,8 @@ export const DepartmentForm = ({
   );
 
   const form = useForm({
-    defaultValues: initial,
+    // 연 때의 예배 목록도 임시 보관에 함께 남긴다 — 불러올 때 그사이 «예배 시간표» 화면에서 바뀌었는지 본다
+    defaultValues: { ...initial, worshipSeen, worshipBase: initial.worship } as FormValues,
     validators: { onSubmit: zodFormValidator(formSchema, { nested: ['staff'] }) },
     onSubmit: async ({ value }) => {
       const result = await saveDepartment({
@@ -173,7 +184,7 @@ export const DepartmentForm = ({
   const dirty = useStore(form.store, s => s.isDirty);
   const attempted = useStore(form.store, s => s.submissionAttempts > 0);
   const submitting = useStore(form.store, s => s.isSubmitting);
-  const draft = useFormDraft<DepartmentValues>({
+  const draft = useFormDraft<FormValues>({
     userId,
     formKey: `departments:${slug}`,
     values,
@@ -207,7 +218,22 @@ export const DepartmentForm = ({
                 if (typeof saved[k] === 'string') form.setFieldValue(k, saved[k]);
               if (saved.photos) form.setFieldValue('photos', saved.photos);
               if (saved.staff) form.setFieldValue('staff', saved.staff);
-              if (saved.worship) form.setFieldValue('worship', saved.worship);
+              // 예배 줄은 보관한 뒤 «예배 시간표» 화면에서 바뀌지 않았을 때만 — 바뀌었으면 옛 줄로 덮어 그사이 더한 줄을
+              // 지우지 않게 지금 값을 둔다
+              // 연 때의 줄(worshipBase)이 없는 옛 보관은 예배를 고쳤는지 알 수 없다 — 지금 값을 그대로 둔다
+              const touched =
+                saved.worship !== undefined &&
+                saved.worshipBase !== undefined &&
+                JSON.stringify(saved.worship) !== JSON.stringify(saved.worshipBase);
+              if (saved.worship && touched) {
+                if (JSON.stringify(saved.worshipSeen ?? []) === JSON.stringify(worshipSeen))
+                  form.setFieldValue('worship', saved.worship);
+                else
+                  toast.add({
+                    type: 'warning',
+                    title: '예배 시간표가 그사이 바뀌어 예배는 지금 값으로 두었습니다.',
+                  });
+              }
             })
           }
         />

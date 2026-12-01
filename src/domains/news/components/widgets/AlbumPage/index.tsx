@@ -11,7 +11,7 @@ import { usePrefersReducedMotion } from '@/shared/lib/hooks/usePrefersReducedMot
 import { cn } from '@/shared/lib/utils';
 import { ChevronRight, Maximize2, Search, X } from 'lucide-react';
 import { useLenis } from 'lenis/react';
-import Image from 'next/image';
+import { Photo } from '@/shared/components/features/Photo';
 import { usePathname } from 'next/navigation';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
@@ -200,12 +200,11 @@ export const AlbumPage = ({ albums, basePath }: Props) => {
                     )}
                   >
                     {/* 작은 그림도 전체 비율 그대로 — 자르지 않는다. 바로 옆 제목과 같은 내용이라 대체 글은 비운다 */}
-                    <Image
-                      src={a.images[0].src}
-                      width={a.images[0].width}
-                      height={a.images[0].height}
+                    <Photo
+                      src={a.images[0]}
                       alt=""
-                      unoptimized
+                      // 작은 표지(46 · 61px) — 올릴 때 만든 폭별 파일 중 작은 것을 받는다
+                      sizes="61px"
                       className="bg-b1-surface h-[62px] w-[46px] shrink-0 object-contain md:h-[82px] md:w-[61px]"
                     />
                     <span className="min-w-0 flex-1">
@@ -238,13 +237,13 @@ export const AlbumPage = ({ albums, basePath }: Props) => {
             <>
               {/* 사진과 글을 편집한 세로 화보 — 틀에 맞춰 자르지 않고 전체 비율 그대로 */}
               <div className="bg-b1-placeholder flex justify-center rounded-xl p-5 md:p-7 lg:h-[600px]">
-                <Image
+                <Photo
                   key={album.images[0].src}
-                  src={album.images[0].src}
-                  width={album.images[0].width}
-                  height={album.images[0].height}
+                  src={album.images[0]}
                   alt={`${album.title} 화보`}
-                  unoptimized
+                  // 표지는 넓은 화면 816px(오른쪽 칸 폭) · 그 밖 520px 까지 — 폭별 파일 중 맞는 것(크게 보기는 원본). 페이지의 첫 큰 그림이라 먼저 받는다
+                  sizes="(min-width: 1024px) 816px, (min-width: 600px) 520px, 100vw"
+                  fetchPriority="high"
                   loading="eager"
                   className="h-auto max-h-full w-full max-w-[520px] object-contain shadow-sm lg:w-auto lg:max-w-full"
                 />

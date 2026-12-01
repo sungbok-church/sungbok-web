@@ -48,6 +48,7 @@ describe('toPreviewIssue', () => {
               bytes: 1,
               originalName: '1.webp',
               alt: null,
+              variants: [[640, 'bulletin/l/1-640.webp']],
             },
           ],
         },
@@ -62,6 +63,10 @@ describe('toPreviewIssue', () => {
           src: 'https://x.supabase.co/storage/v1/object/public/media/bulletin/l/1.webp',
           width: 1200,
           height: 854,
+          // 올릴 때 만든 폭별 파일도 공개 주소로(쪽 고르기 썸네일이 작은 파일을 받는다)
+          variants: [
+            [640, 'https://x.supabase.co/storage/v1/object/public/media/bulletin/l/1-640.webp'],
+          ],
         },
       ],
     });
@@ -166,6 +171,7 @@ describe('toPreviewAlbum', () => {
           src: 'https://x.supabase.co/storage/v1/object/public/media/album/l/1.webp',
           width: 700,
           height: 998,
+          variants: [],
         },
       ],
     });

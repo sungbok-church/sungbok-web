@@ -53,4 +53,20 @@ describe('loadAlbum', () => {
   it('없으면 null', async () => {
     expect(await loadAlbum(clientWith(null), ID)).toBeNull();
   });
+  it('그림의 폭별 파일도 읽는다 — 수정해 저장할 때 빠지지 않게(2026-12-01)', async () => {
+    let columns = '';
+    const c = { eq: () => c, maybeSingle: async () => ({ data: null, error: null }) };
+    await loadAlbum(
+      {
+        from: () => ({
+          select: (cols: string) => {
+            columns = cols;
+            return c;
+          },
+        }),
+      } as never,
+      ID
+    );
+    expect(columns).toMatch(/files\([^)]*variants/);
+  });
 });

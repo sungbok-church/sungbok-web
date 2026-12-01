@@ -20,7 +20,7 @@ import { PageStepper, Segmented } from '@/shared/components/features/ViewerContr
 import { useMediaQuery } from '@/shared/lib/hooks/useMediaQuery';
 import { cn } from '@/shared/lib/utils';
 import { BookOpen, ChevronDown, ChevronRight, Maximize2, X } from 'lucide-react';
-import Image from 'next/image';
+import { Photo } from '@/shared/components/features/Photo';
 import { Dialog } from '@base-ui/react/dialog';
 import { usePathname } from 'next/navigation';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -274,12 +274,11 @@ export const BulletinPage = ({ issues, basePath }: Props) => {
                       i === page ? 'border-b1-accent bg-b1-surface' : 'border-transparent'
                     )}
                   >
-                    <Image
-                      src={img.src}
-                      width={img.width}
-                      height={img.height}
+                    <Photo
+                      src={img}
                       alt=""
-                      unoptimized
+                      // 장 고르기 썸네일(92 · 112px) — 폭별 파일 중 작은 것(크게 보기 · 본문은 원본)
+                      sizes="112px"
                       className="bg-b1-surface h-auto w-full"
                     />
                     <span className="text-b1-sub text-caption mt-1 block tabular-nums">

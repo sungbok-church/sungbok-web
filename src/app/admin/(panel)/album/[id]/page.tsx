@@ -1,7 +1,7 @@
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { loadAlbum } from '@/domains/admin/api/server/album.server';
-import { DetailList } from '@/domains/admin/components/features/Detail/DetailList';
+import { DetailWithPreview } from '@/domains/admin/components/features/Detail/DetailWithPreview';
 import { ListNav } from '@/domains/admin/components/features/Detail/ListNav';
 import { RecordMeta } from '@/domains/admin/components/features/Detail/RecordMeta';
 import { IntentLink as Link } from '@/domains/admin/components/features/IntentLink';
@@ -11,12 +11,8 @@ import { PageHeader } from '@/domains/admin/components/features/PageHeader';
 import { ContentStatusBadge } from '@/domains/admin/components/features/StatusBadge';
 import { ContentDetailActions } from '@/domains/admin/components/widgets/ContentDetailActions';
 import { can } from '@/domains/admin/lib/adminNav';
-import { MEDIA_BUCKET } from '@/domains/admin/lib/fileUpload';
-import { readSupabaseEnv } from '@/shared/api/supabase/env';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
 import { Button } from '@/shared/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card';
-import { storagePublicUrl } from '@/shared/lib/storageUrl';
 import { ExternalLinkIcon, PencilIcon } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
@@ -45,7 +41,6 @@ const albumDetail = async (params: Params) => {
   if (!album) notFound();
   const names = await actorNameMap(supabase, [album.createdBy, album.updatedBy]);
   const live = album.status === 'PUBLISHED' && !album.trashed;
-  const baseUrl = readSupabaseEnv()?.url ?? '';
 
   return (
     <>
@@ -77,7 +72,11 @@ const albumDetail = async (params: Params) => {
                 </Button>
               )}
               {!album.trashed && can(ctx.permissions, 'album', 'UPDATE') && (
-                <Button variant="accent" nativeButton={false} render={<Link href={`${PATH}/${album.id}/edit`} />}>
+                <Button
+                  variant="accent"
+                  nativeButton={false}
+                  render={<Link href={`${PATH}/${album.id}/edit`} />}
+                >
                   <PencilIcon data-icon="inline-start" />
                   수정
                 </Button>
@@ -87,50 +86,25 @@ const albumDetail = async (params: Params) => {
         }
       />
 
-      <Card>
-        <CardContent>
-          <DetailList
-            items={[
-              { label: '분류', value: album.categoryLabel },
-              { label: '주소 번호', value: album.slug },
-            ]}
+      <DetailWithPreview
+        title={album.title}
+        payload={{
+          menu: 'album',
+          values: { title: album.title, categoryLabel: album.categoryLabel, images: album.images },
+        }}
+        items={[
+          { label: '분류', value: album.categoryLabel },
+          { label: '장수', value: `${album.images.length}장` },
+          { label: '주소', value: `/news/album/${album.slug}` },
+        ]}
+        meta={
+          <RecordMeta
+            createdAt={album.createdAt}
+            createdBy={album.createdBy ? names[album.createdBy] : '시스템'}
+            updatedAt={album.updatedAt}
+            updatedBy={album.updatedBy ? names[album.updatedBy] : '시스템'}
           />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            그림
-            <span className="text-muted-foreground ml-1.5 font-normal tabular-nums">
-              {album.images.length}
-            </span>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ol className="m-0 grid list-none grid-cols-2 gap-4 p-0 sm:grid-cols-3 lg:grid-cols-4">
-            {album.images.map((p, i) => (
-              <li key={p.path}>
-                {/* eslint-disable-next-line @next/next/no-img-element -- Storage 에 올린 그대로(next/image 변환기를 쓰지 않는다, ADR 0013) */}
-                <img
-                  src={storagePublicUrl(baseUrl, MEDIA_BUCKET, p.path)}
-                  alt={`${i + 1}번째 그림`}
-                  width={p.width ?? undefined}
-                  height={p.height ?? undefined}
-                  loading="lazy"
-                  className="bg-muted h-auto w-full rounded-md border"
-                />
-              </li>
-            ))}
-          </ol>
-        </CardContent>
-      </Card>
-
-      <RecordMeta
-        createdAt={album.createdAt}
-        createdBy={album.createdBy ? names[album.createdBy] : '시스템'}
-        updatedAt={album.updatedAt}
-        updatedBy={album.updatedBy ? names[album.updatedBy] : '시스템'}
+        }
       />
     </>
   );

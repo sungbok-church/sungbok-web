@@ -6,7 +6,7 @@ import { loadForPage } from '@/shared/api/loadForPage.server';
 import { failureCacheLife, settle, unwrap } from '@/shared/api/settled.server';
 import { readSupabaseEnv } from '@/shared/api/supabase/env';
 import { createSupabaseReadClient } from '@/shared/api/supabase/readClient.server';
-import { storagePublicUrl } from '@/shared/lib/storageUrl';
+import { toUploadedPhoto } from '@/shared/lib/uploadedPhoto';
 import { cacheLife, cacheTag } from 'next/cache';
 
 import type { Album } from './news.types';
@@ -19,6 +19,7 @@ type FileRow = {
   width: number | null;
   height: number | null;
   sort: number;
+  variants: unknown;
 };
 type Row = {
   slug: string;
@@ -31,13 +32,12 @@ type Row = {
 export const toAlbums = (rows: readonly Row[], baseUrl: string): Album[] =>
   rows.flatMap(r => {
     const images = [...(r.file_lists?.files ?? [])]
-      .filter(f => f.kind === 'IMAGE' && f.width && f.height)
+      .filter(f => f.kind === 'IMAGE')
       .sort((a, b) => a.sort - b.sort)
-      .map(f => ({
-        src: storagePublicUrl(baseUrl, f.bucket, f.path),
-        width: f.width as number,
-        height: f.height as number,
-      }));
+      // 원본 + 폭별 파일(크기를 모르는 그림은 뺀다)
+      .flatMap(f => toUploadedPhoto(baseUrl, f) ?? [])
+      // 폭별 파일은 표지(첫 장)만 쓴다(목록 표지 · 큰 표지) — 크게 보기는 원본이라 나머지는 비워 넘기는 값을 줄인다
+      .map((img, i) => (i === 0 ? img : { ...img, variants: [] }));
     return images.length > 0
       ? [
           {
@@ -58,7 +58,7 @@ const readAlbums = async (): Promise<Album[]> => {
   const { data, error } = await client
     .from('albums')
     .select(
-      'slug, title, categories(label), file_lists(files(bucket, path, kind, width, height, sort))'
+      'slug, title, categories(label), file_lists(files(bucket, path, kind, width, height, sort, variants))'
     )
     .eq('status', 'PUBLISHED')
     .is('deleted_at', null)

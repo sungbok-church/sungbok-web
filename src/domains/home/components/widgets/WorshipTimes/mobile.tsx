@@ -3,7 +3,7 @@ import { Reveal } from '@/shared/components/features/Reveal';
 import { cn } from '@/shared/lib/utils';
 
 const ServiceRow = ({ service }: { service: WorshipServiceSummary }) => (
-  <li className="border-b1-border grid grid-cols-[78px_1fr_auto] items-center gap-3 border-t px-5 py-3">
+  <li className="border-b1-border grid grid-cols-[78px_minmax(0,1fr)_minmax(0,auto)] items-center gap-3 border-t px-5 py-3">
     <span className="b1-mono text-b1-accent text-caption font-bold tracking-[-0.01em]">
       {service.time}
     </span>
@@ -13,7 +13,8 @@ const ServiceRow = ({ service }: { service: WorshipServiceSummary }) => (
         <span className="text-b1-muted text-caption ml-1.5 font-normal">{service.note}</span>
       )}
     </span>
-    <span className="b1-mono text-b1-muted text-caption text-right tracking-[0.02em]">
+    {/* 장소는 관리자가 넣는 글(50자까지) — 길면 이름 칸을 밀지 않고 줄을 바꾼다 */}
+    <span className="b1-mono text-b1-sub text-caption max-w-28 text-right tracking-[0.02em] break-words">
       {service.place}
     </span>
   </li>

@@ -7,8 +7,8 @@ import {
   type TableRowData,
 } from '@/domains/admin/components/features/AdminList/AdminTable';
 import { ListToolbar } from '@/domains/admin/components/features/AdminList/ListToolbar';
-import { DetailList } from '@/domains/admin/components/features/Detail/DetailList';
 import { ListNav } from '@/domains/admin/components/features/Detail/ListNav';
+import { DetailWithPreview } from '@/domains/admin/components/features/Detail/DetailWithPreview';
 import { RecordMeta } from '@/domains/admin/components/features/Detail/RecordMeta';
 import { IntentLink as Link } from '@/domains/admin/components/features/IntentLink';
 import { IfCan, ScreenHeader } from '@/domains/admin/components/features/AdminSession';
@@ -23,8 +23,11 @@ import {
 import {
   CONTENT_STATUS_OPTIONS,
   ContentStatusBadge,
+  ContentStatusMark,
 } from '@/domains/admin/components/features/StatusBadge';
 import { ItemEditDialog } from '@/domains/admin/components/widgets/ItemEditDialog';
+import { ListThumb } from '@/domains/admin/components/features/ListThumb';
+import { ListTitle } from '@/domains/admin/components/features/ListTitle';
 import { ContentRowActions } from '@/domains/admin/components/widgets/ContentRowActions';
 import { ContentDetailActions } from '@/domains/admin/components/widgets/ContentDetailActions';
 import { NewsVideoForm } from '@/domains/admin/components/widgets/NewsVideoForm';
@@ -33,7 +36,6 @@ import {
   NewsVideoNewForm,
 } from '@/domains/admin/components/widgets/NewsVideoForm/NewsVideoNewForm';
 import { can } from '@/domains/admin/lib/adminNav';
-import { formatShortTime } from '@/domains/admin/lib/adminTime';
 import { isCalendarDate, seoulToday } from '@/domains/admin/lib/content';
 import { type ListSpec, orIlike, parseListQuery, rangeOf } from '@/domains/admin/lib/listQuery';
 import { defaultNewsDate, NEWS_FEEDS, type NewsFeedKey } from '@/domains/admin/lib/newsFeed';
@@ -75,7 +77,8 @@ export const NewsVideoListScreen = ({
         actions={
           <IfCan menuKey={cfg.menuKey} action="CREATE">
             <Button nativeButton={false} render={<Link href={`${cfg.adminPath}/new`} />}>
-              <PlusIcon data-icon="inline-start" />새 {cfg.label}
+              <PlusIcon data-icon="inline-start" />
+              영상 올리기
             </Button>
           </IfCan>
         }
@@ -98,7 +101,7 @@ const newsVideoList = async (feed: NewsFeedKey, searchParams: SearchParams) => {
   );
   const categories = categoryOptions(book, cfg.categoryGroup);
   const spec: ListSpec = {
-    sorts: ['date', 'updated_at'],
+    sorts: ['date'],
     defaultSort: 'date',
     defaultDir: 'desc',
     filters: {
@@ -110,12 +113,9 @@ const newsVideoList = async (feed: NewsFeedKey, searchParams: SearchParams) => {
   const query = parseListQuery(sp, spec, await readListDefaults());
   let req = supabase
     .from('news_videos')
-    .select(
-      'id, title, date, status, video_id, deleted_at, updated_at, updated_by, categories(label)',
-      {
-        count: 'exact',
-      }
-    )
+    .select('id, title, date, status, video_id, deleted_at, categories(label)', {
+      count: 'exact',
+    })
     .eq('feed', cfg.feed)
     .order(query.sort, { ascending: query.dir === 'asc' })
     .order('created_at', { ascending: false })
@@ -127,10 +127,6 @@ const newsVideoList = async (feed: NewsFeedKey, searchParams: SearchParams) => {
   if (status === 'DRAFT' || status === 'PUBLISHED') req = req.eq('status', status);
   if (year) req = req.gte('date', `${year}-01-01`).lt('date', `${Number(year) + 1}-01-01`);
   const [ctx, { data, count }] = await Promise.all([requirePermission(cfg.menuKey, 'READ'), req]);
-  const names = await actorNameMap(
-    supabase,
-    (data ?? []).map(v => v.updated_by)
-  );
   const canCreate = can(ctx.permissions, cfg.menuKey, 'CREATE');
   // 줄 끝 «⋯» 작업 메뉴(ContentRowActions — 수정 · 휴지통으로 · 복구)
   const canUpdate = can(ctx.permissions, cfg.menuKey, 'UPDATE');
@@ -139,8 +135,18 @@ const newsVideoList = async (feed: NewsFeedKey, searchParams: SearchParams) => {
   const rows: TableRowData[] = (data ?? []).map(v => {
     const href = `${cfg.adminPath}/${v.id}`;
     const label = (v.categories as { label: string } | null)?.label ?? '';
-    const status = <ContentStatusBadge status={v.status} deletedAt={v.deleted_at} compact />;
-    const updated = `${formatShortTime(v.updated_at, now)}${v.updated_by && names[v.updated_by] ? ` · ${names[v.updated_by]}` : ''}`;
+    // 상태는 공개가 아닐 때만(임시저장 · 휴지통)
+    const status = <ContentStatusMark status={v.status} deletedAt={v.deleted_at} compact />;
+    const titleOf = (link?: string) => (
+      <ListTitle
+        href={link}
+        title={v.title}
+        eyebrow={label}
+        meta={[v.date.replaceAll('-', '.')]}
+        status={status}
+      />
+    );
+    const thumb = <ListThumb kind="youtube" videoId={v.video_id} />;
     return {
       id: v.id,
       href,
@@ -156,26 +162,14 @@ const newsVideoList = async (feed: NewsFeedKey, searchParams: SearchParams) => {
             canTrash={canTrash}
           />
         ),
-        date: <span className="tabular-nums">{v.date}</span>,
-        title: (
-          <Link href={href} className="font-medium underline-offset-4 hover:underline">
-            {v.title}
-          </Link>
-        ),
-        category: label,
-        status,
-        updated: <span className="text-muted-foreground tabular-nums">{updated}</span>,
+        thumb,
+        title: titleOf(href),
       },
       card: (
         <Card size="sm">
-          <CardContent className="flex flex-col gap-1">
-            <div className="flex items-center justify-between gap-2">
-              <span className="min-w-0 font-medium break-words">{v.title}</span>
-              {status}
-            </div>
-            <span className="text-muted-foreground text-xs tabular-nums">
-              {v.date} · {label}
-            </span>
+          <CardContent className="flex items-center gap-3">
+            {thumb}
+            {titleOf()}
           </CardContent>
         </Card>
       ),
@@ -211,11 +205,8 @@ const newsVideoList = async (feed: NewsFeedKey, searchParams: SearchParams) => {
         total={count ?? 0}
         rows={rows}
         columns={[
-          { key: 'date', header: '날짜', sortField: 'date', className: 'w-32' },
-          { key: 'title', header: '제목' },
-          { key: 'category', header: '분류', className: 'w-32' },
-          { key: 'status', header: '상태', className: 'w-28' },
-          { key: 'updated', header: '수정', sortField: 'updated_at', className: 'w-44' },
+          { key: 'thumb', header: '썸네일', srOnly: true, className: 'w-32' },
+          { key: 'title', header: '날짜 · 제목', sortField: 'date' },
           { key: 'actions', header: '작업', srOnly: true, className: 'w-12 text-right' },
         ]}
         empty={{
@@ -355,59 +346,63 @@ const newsVideoDetail = async (feed: NewsFeedKey, params: Promise<{ id: string }
         }
       />
 
-      <Card>
-        <CardContent className="flex flex-col gap-4 md:flex-row">
-          {video.thumbnail && (
-            // eslint-disable-next-line @next/next/no-img-element -- 유튜브가 주는 썸네일 그대로(ADR 0013)
-            <img
-              src={video.thumbnail}
-              alt=""
-              width={480}
-              height={360}
-              className="bg-muted aspect-video w-full max-w-xs shrink-0 rounded-md border object-cover"
-            />
-          )}
-          <DetailList
-            items={[
-              { label: '분류', value: video.categoryLabel },
-              {
-                label: '날짜',
-                value: video.dateFrom === 'UPLOAD' ? `${video.date} (업로드)` : video.date,
-              },
-              {
-                label: '영상',
-                value: video.videoId ? (
-                  <a
-                    href={`https://www.youtube.com/watch?v=${video.videoId}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline-offset-4 hover:underline"
-                  >
-                    youtu.be/{video.videoId}
-                  </a>
-                ) : (
-                  '없음'
-                ),
-              },
-            ]}
+      <DetailWithPreview
+        title={video.title}
+        // 영상이 없으면(임시저장) 공개 화면을 그릴 수 없다 — 안내 한 줄, 설명은 «기록» 에
+        payload={
+          video.videoId
+            ? {
+                menu: feed,
+                values: {
+                  title: video.title,
+                  categoryLabel: video.categoryLabel,
+                  date: video.date,
+                  videoId: video.videoId,
+                  description: video.description ?? '',
+                },
+              }
+            : null
+        }
+        empty="영상 주소가 없어 공개 화면을 그릴 수 없습니다."
+        items={[
+          { label: '분류', value: video.categoryLabel },
+          {
+            label: '날짜',
+            value: video.dateFrom === 'UPLOAD' ? `${video.date} (업로드)` : video.date,
+          },
+          {
+            label: '영상',
+            value: video.videoId ? (
+              <a
+                href={`https://www.youtube.com/watch?v=${video.videoId}`}
+                target="_blank"
+                rel="noreferrer"
+                className="underline-offset-4 hover:underline"
+              >
+                youtu.be/{video.videoId}
+              </a>
+            ) : (
+              '없음'
+            ),
+          },
+          // 영상이 있으면 설명은 미리보기(공개 화면)에 보인다
+          ...(!video.videoId && video.description
+            ? [
+                {
+                  label: '설명',
+                  value: <span className="whitespace-pre-line">{video.description}</span>,
+                },
+              ]
+            : []),
+        ]}
+        meta={
+          <RecordMeta
+            createdAt={video.createdAt}
+            createdBy={video.createdBy ? names[video.createdBy] : '시스템'}
+            updatedAt={video.updatedAt}
+            updatedBy={video.updatedBy ? names[video.updatedBy] : '시스템'}
           />
-        </CardContent>
-      </Card>
-
-      {video.description && (
-        <Card>
-          <CardContent>
-            {/* 유튜브에서 옮긴 설명에는 긴 주소가 흔하다 — 줄을 넘기지 않으면 카드가 가로로 넘친다 */}
-            <p className="m-0 text-sm break-words whitespace-pre-line">{video.description}</p>
-          </CardContent>
-        </Card>
-      )}
-
-      <RecordMeta
-        createdAt={video.createdAt}
-        createdBy={video.createdBy ? names[video.createdBy] : '시스템'}
-        updatedAt={video.updatedAt}
-        updatedBy={video.updatedBy ? names[video.updatedBy] : '시스템'}
+        }
       />
     </>
   );

@@ -115,6 +115,16 @@ export const PreviewFrame = ({
 }) => {
   const [payload, setPayload] = useState<PreviewPayload | null>(null);
 
+  // 틀 안의 링크(헤더 메뉴 · 섹션 탭 · 다른 글)는 따라가지 않는다 — 공개 주소는 이 사이트의 iframe 안에 들어갈 수 없어(CSP)
+  // 틀이 깨진다. 미리보기는 보여 주기만 한다
+  useEffect(() => {
+    const stay = (event: MouseEvent) => {
+      if ((event.target as Element | null)?.closest?.('a[href]')) event.preventDefault();
+    };
+    document.addEventListener('click', stay, true);
+    return () => document.removeEventListener('click', stay, true);
+  }, []);
+
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.source !== window.parent) return;

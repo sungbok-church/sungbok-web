@@ -164,6 +164,8 @@ export const AlbumForm = ({
                     labelId="album-images-label"
                     menuKey="album"
                     kinds={['IMAGE']}
+                    // 폭별 파일(640 · 960 · 1280 · 1920)도 만든다 — 공개 목록 · 썸네일이 작은 파일을 받게(2026-12-01 사용자)
+                    variants
                     itemLabel="번째 그림"
                     max={MAX_ALBUM_IMAGES}
                     value={field.state.value}

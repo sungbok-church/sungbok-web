@@ -6,6 +6,7 @@ import type { DepartmentSlug } from '@/domains/next-generation/config/department
 import type { Resource } from '@/domains/resources/api/resource.types';
 import type { Sermon } from '@/domains/worship-video/api/worshipVideo.types';
 import { storagePublicUrl } from '@/shared/lib/storageUrl';
+import { toUploadedPhoto } from '@/shared/lib/uploadedPhoto';
 
 import { MEDIA_BUCKET } from './fileUpload';
 import type { FileItem } from './input/fileInput';
@@ -124,12 +125,9 @@ export const toPreviewIssue = (values: BulletinPreviewValues, baseUrl: string): 
   status: 'published',
   date: values.date,
   pages: values.pages
-    .filter(p => p.kind === 'IMAGE' && p.width && p.height)
-    .map(p => ({
-      src: storagePublicUrl(baseUrl, MEDIA_BUCKET, p.path),
-      width: p.width as number,
-      height: p.height as number,
-    })),
+    .filter(p => p.kind === 'IMAGE')
+    // 원본 + 폭별 파일(크기를 모르는 그림은 뺀다)
+    .flatMap(p => toUploadedPhoto(baseUrl, p) ?? []),
 });
 
 /** 주일광고 · 성복의 뜰 폼의 지금 값 → 공개 «영상 한 편» 화면(SermonWatchPage)의 영상. 영상이 없으면 null */
@@ -152,12 +150,9 @@ export const toPreviewAlbum = (values: AlbumPreviewValues, baseUrl: string): Alb
   title: values.title,
   category: values.categoryLabel,
   images: values.images
-    .filter(p => p.kind === 'IMAGE' && p.width && p.height)
-    .map(p => ({
-      src: storagePublicUrl(baseUrl, MEDIA_BUCKET, p.path),
-      width: p.width as number,
-      height: p.height as number,
-    })),
+    .filter(p => p.kind === 'IMAGE')
+    // 원본 + 폭별 파일(크기를 모르는 그림은 뺀다)
+    .flatMap(p => toUploadedPhoto(baseUrl, p) ?? []),
 });
 
 /** 설교 시트지 폼의 지금 값 → 공개 «문서 열람»(ResourceViewPage)의 한 건과 영상 링크(미리보기는 유튜브로) */

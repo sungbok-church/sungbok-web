@@ -2,6 +2,7 @@ import { requirePermission } from '@/domains/admin/api/server/adminContext.serve
 import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { loadBulletin } from '@/domains/admin/api/server/bulletin.server';
 import { ListNav } from '@/domains/admin/components/features/Detail/ListNav';
+import { DetailWithPreview } from '@/domains/admin/components/features/Detail/DetailWithPreview';
 import { RecordMeta } from '@/domains/admin/components/features/Detail/RecordMeta';
 import { IntentLink as Link } from '@/domains/admin/components/features/IntentLink';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
@@ -15,7 +16,6 @@ import { issueLongDate } from '@/domains/news/api/bulletinList';
 import { readSupabaseEnv } from '@/shared/api/supabase/env';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
 import { Button } from '@/shared/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card';
 import { storagePublicUrl } from '@/shared/lib/storageUrl';
 import { ExternalLinkIcon, PencilIcon } from 'lucide-react';
 import { notFound } from 'next/navigation';
@@ -29,7 +29,7 @@ type Params = Promise<{ id: string }>;
 const PATH = '/admin/bulletin';
 
 // 주보 상세(설계 6.10 «콘텐츠 상세») — 머리: [목록] · 이전/다음 · [복제해서 새로 쓰기] · (공개면) [사이트에서 보기] · [수정] · «더 보기».
-// 본문: 쪽 그림(순서대로). 맨 아래 등록 · 수정 시각.
+// 본문(2026-11-30 C안): 왼쪽은 공개 주보 화면 그대로, 오른쪽 «기록»(장수 · 파일 · 주소 · 수정).
 export default function AdminBulletinDetailPage({ params }: { params: Params }) {
   return <Deferred content={bulletinDetail(params)} fallback={<DetailScreenSkeleton />} />;
 }
@@ -81,7 +81,11 @@ const bulletinDetail = async (params: Params) => {
                 </Button>
               )}
               {!bulletin.trashed && can(ctx.permissions, 'bulletin', 'UPDATE') && (
-                <Button variant="accent" nativeButton={false} render={<Link href={`${PATH}/${bulletin.id}/edit`} />}>
+                <Button
+                  variant="accent"
+                  nativeButton={false}
+                  render={<Link href={`${PATH}/${bulletin.id}/edit`} />}
+                >
                   <PencilIcon data-icon="inline-start" />
                   수정
                 </Button>
@@ -91,42 +95,40 @@ const bulletinDetail = async (params: Params) => {
         }
       />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            쪽
-            <span className="text-muted-foreground ml-1.5 font-normal tabular-nums">
-              {bulletin.pages.length}
-            </span>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ol className="m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2">
-            {bulletin.pages.map((p, i) => (
-              <li key={p.path} className="flex flex-col gap-1">
-                {/* eslint-disable-next-line @next/next/no-img-element -- Storage 에 올린 그대로(next/image 변환기를 쓰지 않는다, ADR 0013) */}
-                <img
-                  src={storagePublicUrl(baseUrl, MEDIA_BUCKET, p.path)}
-                  alt={`${i + 1}쪽`}
-                  width={p.width ?? undefined}
-                  height={p.height ?? undefined}
-                  loading="lazy"
-                  className="bg-muted h-auto w-full rounded-md border"
-                />
-                <span aria-hidden className="text-muted-foreground text-xs tabular-nums">
-                  {i + 1}
-                </span>
-              </li>
-            ))}
-          </ol>
-        </CardContent>
-      </Card>
-
-      <RecordMeta
-        createdAt={bulletin.createdAt}
-        createdBy={bulletin.createdBy ? names[bulletin.createdBy] : '시스템'}
-        updatedAt={bulletin.updatedAt}
-        updatedBy={bulletin.updatedBy ? names[bulletin.updatedBy] : '시스템'}
+      <DetailWithPreview
+        title={title}
+        payload={{ menu: 'bulletin', values: { date: bulletin.date, pages: bulletin.pages } }}
+        items={[
+          { label: '장수', value: `${bulletin.pages.length}장` },
+          {
+            label: '파일',
+            value: (
+              <ol className="m-0 flex list-none flex-col gap-0.5 p-0">
+                {bulletin.pages.map((p, i) => (
+                  <li key={p.path}>
+                    <a
+                      href={storagePublicUrl(baseUrl, MEDIA_BUCKET, p.path)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="break-all underline-offset-4 hover:underline"
+                    >
+                      {i + 1}. {p.originalName}
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            ),
+          },
+          { label: '주소', value: `/news/bulletin/${bulletin.date}` },
+        ]}
+        meta={
+          <RecordMeta
+            createdAt={bulletin.createdAt}
+            createdBy={bulletin.createdBy ? names[bulletin.createdBy] : '시스템'}
+            updatedAt={bulletin.updatedAt}
+            updatedBy={bulletin.updatedBy ? names[bulletin.updatedBy] : '시스템'}
+          />
+        }
       />
     </>
   );

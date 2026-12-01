@@ -18,19 +18,17 @@ export default async function Page() {
         <Directions />
       </section>
       {/* id 는 시간표로 바로 오는 주소(/location#worship-times)용 — 고정 헤더 보정은 전역 scroll-padding-top 이 한다 */}
-      {/* 예배를 못 읽었으면(빌드 · 개발에서 DB 실패) 이 구역을 그리지 않는다 */}
-      {worship.length > 0 && (
-        <section
-          id="worship-times"
-          aria-labelledby="worship-times-title"
-          className="mt-14 md:mt-20"
-        >
-          <h2 id="worship-times-title" className="text-b1-text text-h3 mb-5 text-balance md:mb-6">
-            예배 시간
-          </h2>
+      <section id="worship-times" aria-labelledby="worship-times-title" className="mt-14 md:mt-20">
+        <h2 id="worship-times-title" className="text-b1-text text-h3 mb-5 text-balance md:mb-6">
+          예배 시간
+        </h2>
+        {/* 예배가 없으면(모두 지웠거나 DB 를 못 읽음) 표 대신 한 줄 — 구역은 늘 둔다(#worship-times 로 오는 주소) */}
+        {worship.length > 0 ? (
           <WorshipTimesTable services={worship} />
-        </section>
-      )}
+        ) : (
+          <p className="text-b1-sub text-body m-0">예배 시간을 준비하고 있습니다.</p>
+        )}
+      </section>
     </SectionShell>
   );
 }

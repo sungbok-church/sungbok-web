@@ -1,5 +1,4 @@
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
-import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { readListDefaults } from '@/domains/admin/api/server/listDefaults.server';
 import {
   AdminTable,
@@ -10,14 +9,22 @@ import { IntentLink as Link } from '@/domains/admin/components/features/IntentLi
 import { IfCan, ScreenHeader } from '@/domains/admin/components/features/AdminSession';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
 import { ListBodySkeleton } from '@/domains/admin/components/features/ScreenSkeleton';
+import { ListThumb } from '@/domains/admin/components/features/ListThumb';
+import { ListTitle } from '@/domains/admin/components/features/ListTitle';
 import {
   CONTENT_STATUS_OPTIONS,
-  ContentStatusBadge,
+  ContentStatusMark,
 } from '@/domains/admin/components/features/StatusBadge';
+import {
+  coverFile,
+  LIST_COVER,
+  LIST_COVER_TABLE,
+  type ListFile,
+} from '@/domains/admin/lib/listThumb';
 import { ItemEditDialog } from '@/domains/admin/components/widgets/ItemEditDialog';
 import { ContentRowActions } from '@/domains/admin/components/widgets/ContentRowActions';
 import { can } from '@/domains/admin/lib/adminNav';
-import { formatShortTime } from '@/domains/admin/lib/adminTime';
+import { formatAdminTime } from '@/domains/admin/lib/adminTime';
 import { type ListSpec, orIlike, parseListQuery, rangeOf } from '@/domains/admin/lib/listQuery';
 import { categoryOptions } from '@/shared/api/codeBook';
 import { getCategoryBook } from '@/shared/api/codeBook.server';
@@ -26,7 +33,7 @@ import { Button } from '@/shared/components/ui/button';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import { PlusIcon } from 'lucide-react';
 
-// 머리(제목 · «새 앨범»)는 미리 만든 틀로 누르는 즉시, 검색 막대 · 줄은 서버에서 오는 대로(Deferred — ADR 0027)
+// 머리(제목 · «앨범 올리기»)는 미리 만든 틀로 누르는 즉시, 검색 막대 · 줄은 서버에서 오는 대로(Deferred — ADR 0027)
 export const instant = true;
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -43,7 +50,8 @@ export default function AdminAlbumPage({ searchParams }: { searchParams: SearchP
         actions={
           <IfCan menuKey="album" action="CREATE">
             <Button nativeButton={false} render={<Link href={`${PATH}/new`} />}>
-              <PlusIcon data-icon="inline-start" />새 앨범
+              <PlusIcon data-icon="inline-start" />
+              앨범 올리기
             </Button>
           </IfCan>
         }
@@ -55,13 +63,11 @@ export default function AdminAlbumPage({ searchParams }: { searchParams: SearchP
 
 /** 검색 막대 · 줄 — 권한을 확인하고(없으면 «없음») 조건대로 읽어 그린다 */
 const albumList = async (searchParams: SearchParams) => {
-  // 로그인 쿠키를 먼저 읽고 나서 지금 시각을 읽는다(Cache Components)
   const supabase = await createSupabaseServerClient();
   const [sp, book] = await Promise.all([searchParams, getCategoryBook()]);
-  const now = new Date().toISOString();
   const categories = categoryOptions(book, 'ALBUM_CATEGORY');
   const spec: ListSpec = {
-    sorts: ['created_at', 'updated_at'],
+    sorts: ['created_at'],
     defaultSort: 'created_at',
     defaultDir: 'desc',
     filters: {
@@ -72,11 +78,13 @@ const albumList = async (searchParams: SearchParams) => {
   const query = parseListQuery(sp, spec, await readListDefaults());
   let req = supabase
     .from('albums')
-    .select(
-      'id, title, status, deleted_at, created_at, updated_at, updated_by, categories(label), file_lists(files(count))',
-      { count: 'exact' }
-    )
+    .select(`id, title, status, deleted_at, created_at, categories(label), ${LIST_COVER}`, {
+      count: 'exact',
+    })
     .order(query.sort, { ascending: query.dir === 'asc' })
+    // 표지는 묶음의 첫 장 하나만 읽는다(장수는 pages 가 센다)
+    .order('sort', { referencedTable: LIST_COVER_TABLE })
+    .limit(1, { referencedTable: LIST_COVER_TABLE })
     .order('id', { ascending: false })
     .range(...rangeOf(query.page, query.size));
   req = query.trash ? req.not('deleted_at', 'is', null) : req.is('deleted_at', null);
@@ -85,10 +93,6 @@ const albumList = async (searchParams: SearchParams) => {
   if (category) req = req.eq('category_id', category);
   if (status === 'DRAFT' || status === 'PUBLISHED') req = req.eq('status', status);
   const [ctx, { data, count }] = await Promise.all([requirePermission('album', 'READ'), req]);
-  const names = await actorNameMap(
-    supabase,
-    (data ?? []).map(a => a.updated_by)
-  );
   const canCreate = can(ctx.permissions, 'album', 'CREATE');
   // 줄 끝 «⋯» 작업 메뉴(ContentRowActions — 수정 · 휴지통으로 · 복구)
   const canUpdate = can(ctx.permissions, 'album', 'UPDATE');
@@ -97,9 +101,21 @@ const albumList = async (searchParams: SearchParams) => {
   const rows: TableRowData[] = (data ?? []).map(a => {
     const href = `${PATH}/${a.id}`;
     const label = (a.categories as { label: string } | null)?.label ?? '';
-    const images = (a.file_lists as { files: { count: number }[] } | null)?.files?.[0]?.count ?? 0;
-    const status = <ContentStatusBadge status={a.status} deletedAt={a.deleted_at} compact />;
-    const updated = `${formatShortTime(a.updated_at, now)}${a.updated_by && names[a.updated_by] ? ` · ${names[a.updated_by]}` : ''}`;
+    const { cover, count: images } = coverFile(
+      a.cover as { files: ListFile[] } | null,
+      a.pages as { files: { count: number }[] } | null
+    );
+    // 상태는 공개가 아닐 때만(임시저장 · 휴지통)
+    const status = <ContentStatusMark status={a.status} deletedAt={a.deleted_at} compact />;
+    const titleOf = (link?: string) => (
+      <ListTitle
+        href={link}
+        title={a.title}
+        eyebrow={label}
+        meta={[formatAdminTime(a.created_at).slice(0, 10).replaceAll('-', '.')]}
+        status={status}
+      />
+    );
     return {
       id: a.id,
       href,
@@ -115,26 +131,18 @@ const albumList = async (searchParams: SearchParams) => {
             canTrash={canTrash}
           />
         ),
-        title: (
-          <Link href={href} className="font-medium underline-offset-4 hover:underline">
-            {a.title}
-          </Link>
-        ),
-        category: label,
+        thumb: <ListThumb kind="image" file={cover} />,
+        title: titleOf(href),
         images: <span className="tabular-nums">{images}장</span>,
-        status,
-        updated: <span className="text-muted-foreground tabular-nums">{updated}</span>,
       },
       card: (
         <Card size="sm">
-          <CardContent className="flex flex-col gap-1">
-            <div className="flex items-center justify-between gap-2">
-              <span className="min-w-0 font-medium break-words">{a.title}</span>
-              {status}
+          <CardContent className="flex items-center gap-3">
+            <ListThumb kind="image" file={cover} />
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              {titleOf()}
+              <span className="text-muted-foreground text-xs tabular-nums">{images}장</span>
             </div>
-            <span className="text-muted-foreground text-xs tabular-nums">
-              {label} · {images}장
-            </span>
           </CardContent>
         </Card>
       ),
@@ -168,11 +176,9 @@ const albumList = async (searchParams: SearchParams) => {
         total={count ?? 0}
         rows={rows}
         columns={[
-          { key: 'title', header: '제목' },
-          { key: 'category', header: '분류', className: 'w-32' },
-          { key: 'images', header: '그림', className: 'w-20' },
-          { key: 'status', header: '상태', className: 'w-28' },
-          { key: 'updated', header: '수정', sortField: 'updated_at', className: 'w-44' },
+          { key: 'thumb', header: '썸네일', srOnly: true, className: 'w-24' },
+          { key: 'title', header: '올린 날 · 제목', sortField: 'created_at' },
+          { key: 'images', header: '장수', className: 'w-20' },
           { key: 'actions', header: '작업', srOnly: true, className: 'w-12 text-right' },
         ]}
         empty={{

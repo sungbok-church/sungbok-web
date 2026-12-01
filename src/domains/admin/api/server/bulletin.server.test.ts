@@ -52,4 +52,20 @@ describe('loadBulletin', () => {
   it('없으면 null', async () => {
     expect(await loadBulletin(clientWith(null).client, ID)).toBeNull();
   });
+  it('쪽의 폭별 파일도 읽는다 — 수정해 저장할 때 빠지지 않게(2026-12-01)', async () => {
+    let columns = '';
+    const eq = () => ({ maybeSingle: async () => ({ data: null, error: null }) });
+    await loadBulletin(
+      {
+        from: () => ({
+          select: (cols: string) => {
+            columns = cols;
+            return { eq };
+          },
+        }),
+      } as never,
+      ID
+    );
+    expect(columns).toMatch(/files\([^)]*variants/);
+  });
 });

@@ -58,7 +58,7 @@ export const loadBulletin = async (
   const { data } = await client
     .from('bulletins')
     .select(
-      'id, date, status, deleted_at, created_at, created_by, updated_at, updated_by, file_lists(files(path, kind, width, height, bytes, original_name, alt, sort))'
+      'id, date, status, deleted_at, created_at, created_by, updated_at, updated_by, file_lists(files(path, kind, width, height, bytes, original_name, alt, sort, variants))'
     )
     .eq('id', id)
     .maybeSingle();

@@ -43,8 +43,7 @@ const { SUNDAY_TIMES, sundayAt, WEEKDAY_SECTIONS, DAY_SECTIONS } = buildWorshipT
 const isGenService = (s: { gen: boolean }) => s.gen;
 
 // 시드(순수 함수): 12시간 한글 표기 → 정렬용 분(minute) 변환.
-// 진짜 경계는 정오('오후 12'는 +12 하면 안 됨)이며, 가드 `pm && h !== 12` 가 이를 처리한다.
-// 자정('오전 12')은 예배 데이터에 존재하지 않는 입력이라 의도적으로 다루지 않으므로 단정하지 않는다.
+// 경계는 정오('오후 12'는 +12 하지 않는다)와 자정('오전 12'는 0시) — 예배 시각은 관리자가 넣으므로 둘 다 다룬다.
 describe('toMinutes', () => {
   it('오전 시각을 분으로 변환한다', () => {
     expect(toMinutes('오전 7:00')).toBe(7 * 60);
@@ -58,6 +57,11 @@ describe('toMinutes', () => {
 
   it('정오(오후 12시)는 12를 더하지 않는다', () => {
     expect(toMinutes('오후 12:00')).toBe(12 * 60);
+  });
+
+  it('자정(오전 12시)은 0시다 — 관리자가 넣을 수 있는 시각이라 새벽보다 앞에 놓인다', () => {
+    expect(toMinutes('오전 12:30')).toBe(30);
+    expect(toMinutes('오전 12:30')).toBeLessThan(toMinutes('오전 5:30'));
   });
 
   it('정렬 순서가 시간 순서와 일치한다', () => {
