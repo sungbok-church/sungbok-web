@@ -1,8 +1,11 @@
 // 공개 다음세대 부서 읽기(설계 6.9 · 6.13) — 부서 8곳의 소개 · 담당자 · 사진을 공개 키로, 서버에서만 한 번에 읽는다.
+// 예배 안내는 예배 시간표(loadWorshipServices — 따로 캐시)의 그 부서 줄을 붙인다.
 // 서버 캐시('use cache')에 두고 태그(DEPARTMENTS_TAG)를 단다 — 관리자가 저장하면 updateTag 로 바로 바뀐다.
 // 코드에 되돌아갈 기본값을 두지 않는다(설계 6.13) — DB 를 못 읽으면 운영에서는 직전 페이지를 유지한다.
 import 'server-only'; // 화면(클라이언트) 코드가 가져다 쓰면 빌드가 실패한다
 
+import { departmentWorship } from '@/domains/home/api/worshipSchedule';
+import { loadWorshipServices } from '@/domains/home/api/worshipLoad.server';
 import { loadForPage } from '@/shared/api/loadForPage.server';
 import { failureCacheLife, settle, unwrap } from '@/shared/api/settled.server';
 import { readSupabaseEnv } from '@/shared/api/supabase/env';
@@ -31,9 +34,11 @@ const readDepartments = async (): Promise<Partial<Record<DepartmentSlug, Departm
   for (const row of data ?? []) {
     const slug = fromDbSlug(row.slug);
     if (!slug) continue;
+    // 예배 안내는 페이지를 낼 때 붙인다(예배 시간표는 따로 캐시 — 저장하면 그 태그만 지운다)
     const page = toDepartmentPage(
       slug,
       env.url,
+      [],
       rowToDepartmentData(row as unknown as DepartmentRow)
     );
     // 사진이 하나도 없으면 도입부를 그릴 수 없다(관리자는 사진을 한 장 이상 받는다)
@@ -56,8 +61,11 @@ const cachedDepartments = async () => {
  * (실패는 짧게만 캐시해 1분 안에 다시 읽는다).
  */
 export const loadDepartmentPage = async (slug: DepartmentSlug): Promise<DepartmentPageProps> => {
-  const all = await loadForPage(async () => unwrap(await cachedDepartments()));
+  const [all, worship] = await Promise.all([
+    loadForPage(async () => unwrap(await cachedDepartments())),
+    loadWorshipServices(),
+  ]);
   const page = all?.[slug];
   if (!page) notFound();
-  return page;
+  return { ...page, dept: { ...page.dept, worship: departmentWorship(worship, slug) } };
 };

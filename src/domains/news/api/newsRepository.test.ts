@@ -20,7 +20,7 @@ const issue = (over: Partial<BulletinIssue>): BulletinIssue => ({
   id: over.date ?? 'i',
   status: 'published',
   date: '2026-10-25',
-  pages: [{ src: '/a.webp', width: 1200, height: 854 }],
+  pages: [{ src: '/a.webp', width: 1200, height: 854, variants: [] }],
   ...over,
 });
 const album = (over: Partial<Album>): Album => ({
@@ -28,7 +28,7 @@ const album = (over: Partial<Album>): Album => ({
   status: 'published',
   title: '행사',
   category: '교회행사',
-  images: [{ src: '/a.webp', width: 700, height: 990 }],
+  images: [{ src: '/a.webp', width: 700, height: 990, variants: [] }],
   ...over,
 });
 

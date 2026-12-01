@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   PREVIEW_READY,
+  PREVIEW_SCROLL,
   PREVIEW_VALUES,
   PREVIEW_WIDTHS,
   readPreviewMessage,
@@ -33,6 +34,24 @@ describe('readPreviewMessage', () => {
   });
 });
 
+describe('readPreviewMessage — 고치는 자리로 미리보기를 옮기기(수정 화면 C안의 탭)', () => {
+  it('정한 자리 이름만 받는다(맨 위 · LP · 부서의 정보 · 사진)', () => {
+    for (const target of ['info', 'photos'])
+      expect(
+        readPreviewMessage({ origin: ORIGIN, data: { type: PREVIEW_SCROLL, target } }, ORIGIN)
+      ).toEqual({ type: PREVIEW_SCROLL, target });
+    expect(
+      readPreviewMessage({ origin: ORIGIN, data: { type: PREVIEW_SCROLL, target: 'lp' } }, ORIGIN)
+    ).toEqual({ type: PREVIEW_SCROLL, target: 'lp' });
+    expect(
+      readPreviewMessage({ origin: ORIGIN, data: { type: PREVIEW_SCROLL, target: 'top' } }, ORIGIN)
+    ).toEqual({ type: PREVIEW_SCROLL, target: 'top' });
+    expect(
+      readPreviewMessage({ origin: ORIGIN, data: { type: PREVIEW_SCROLL, target: 'body' } }, ORIGIN)
+    ).toBeNull();
+  });
+});
+
 describe('toPreviewIssue', () => {
   it('폼의 값(저장 전) → 공개 화면의 호 — 그림만, Storage 주소로', () => {
     expect(
@@ -48,6 +67,7 @@ describe('toPreviewIssue', () => {
               bytes: 1,
               originalName: '1.webp',
               alt: null,
+              variants: [[640, 'bulletin/l/1-640.webp']],
             },
           ],
         },
@@ -62,6 +82,10 @@ describe('toPreviewIssue', () => {
           src: 'https://x.supabase.co/storage/v1/object/public/media/bulletin/l/1.webp',
           width: 1200,
           height: 854,
+          // 올릴 때 만든 폭별 파일도 공개 주소로(쪽 고르기 썸네일이 작은 파일을 받는다)
+          variants: [
+            [640, 'https://x.supabase.co/storage/v1/object/public/media/bulletin/l/1-640.webp'],
+          ],
         },
       ],
     });
@@ -166,6 +190,7 @@ describe('toPreviewAlbum', () => {
           src: 'https://x.supabase.co/storage/v1/object/public/media/album/l/1.webp',
           width: 700,
           height: 998,
+          variants: [],
         },
       ],
     });

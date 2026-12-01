@@ -5,7 +5,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/shared/components/ui/card';
-import { ChurchIcon } from 'lucide-react';
+import { AdminBrandMark } from '@/shared/components/features/BrandProvider';
 import type { ReactNode } from 'react';
 
 interface Props {
@@ -20,15 +20,17 @@ interface Props {
 
 /**
  * 로그인 · 비밀번호 바꾸기가 함께 쓰는 틀 — shadcn 로그인 블록 login-03 의 모양(옅은 바탕 · 가운데 카드 · 위에 교회 표시).
- * 교회 표시는 왼쪽 메뉴 머리(AdminSidebar)와 같은 ChurchIcon 타일이다 — 공개 사이트의 HomeLogo 는 B1 연출 부품이라 가져오지 않는다.
+ * 교회 표시는 왼쪽 메뉴 머리(AdminSidebar)와 같은 AdminBrandMark — 올린 로고가 있으면 그 그림, 없으면 교회 아이콘 타일.
  */
 export const AuthFrame = ({ title, description, children, footer }: Props) => (
   <main className="bg-muted flex min-h-svh flex-1 flex-col items-center justify-center p-4 sm:p-6 md:p-10">
     <div className="flex w-full max-w-sm flex-col gap-6">
       <div className="flex flex-col items-center gap-3 text-center">
-        <span className="bg-primary text-primary-foreground flex size-12 items-center justify-center rounded-xl">
-          <ChurchIcon aria-hidden className="size-6" />
-        </span>
+        <AdminBrandMark
+          tileClassName="size-12 rounded-xl"
+          logoClassName="h-12 max-w-48"
+          iconClassName="size-6"
+        />
         <p className="m-0 text-lg font-semibold">성복교회</p>
       </div>
       <Card>

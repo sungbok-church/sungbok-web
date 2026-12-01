@@ -58,7 +58,7 @@ describe('referenceNames', () => {
     expect(names).toEqual({ [M1]: '주보', [G1]: '콘텐츠 담당', [U1]: '홍길동' });
   });
 
-  it('글의 파일 묶음 칸(쪽 · 사진 · 파일)은 «파일 n개» 로 — 정리돼 없어진 묶음은 «파일 정리됨»', async () => {
+  it('글의 파일 묶음 칸(쪽 · 사진 · 파일)은 «파일 n개(앞 두 파일 이름 외 n)» 로 — 같은 장수로 바꿔 끼워도 다르게 보인다, 정리돼 없어진 묶음은 «파일 정리됨»', async () => {
     const L1 = '01a1f5c5-0000-7000-8000-0000000000c1';
     const L2 = '01a1f5c5-0000-7000-8000-0000000000c2';
     const L3 = '01a1f5c5-0000-7000-8000-0000000000c3';
@@ -69,7 +69,12 @@ describe('referenceNames', () => {
             data:
               t === 'file_lists'
                 ? [{ id: L1 }, { id: L2 }]
-                : [{ list_id: L1 }, { list_id: L1 }, { list_id: L2 }],
+                : [
+                    { list_id: L1, original_name: 'b.jpg', sort: 2 },
+                    { list_id: L1, original_name: 'a.jpg', sort: 1 },
+                    { list_id: L1, original_name: 'c.jpg', sort: 3 },
+                    { list_id: L2, original_name: 'd.jpg', sort: 1 },
+                  ],
             error: null,
           }),
         }),
@@ -80,7 +85,45 @@ describe('referenceNames', () => {
       { changes: { pages_list_id: [L1, L2] } },
       { changes: { images_list_id: L3 } },
     ]);
-    expect(names).toEqual({ [L1]: '파일 2개', [L2]: '파일 1개', [L3]: '파일 정리됨' });
+    expect(names).toEqual({
+      [L1]: '파일 3개(a.jpg, b.jpg 외 1)',
+      [L2]: '파일 1개(d.jpg)',
+      [L3]: '파일 정리됨',
+    });
+  });
+
+  it('묶음이 많으면 나눠 읽는다 — 서버의 한 번에 주는 줄 수(1000)에 잘려 «파일 0개» 로 보이지 않게 · 주소가 너무 길지 않게', async () => {
+    const ids = Array.from(
+      { length: 45 },
+      (_, i) => `01a1f5c5-0000-7000-8000-${String(i).padStart(12, '0')}`
+    );
+    const calls: { table: string; n: number }[] = [];
+    const client = {
+      from: (t: string) => ({
+        select: () => ({
+          in: async (_col: string, values: string[]) => {
+            calls.push({ table: t, n: values.length });
+            return {
+              data:
+                t === 'file_lists'
+                  ? values.map(id => ({ id }))
+                  : values.map(id => ({ list_id: id, original_name: 'a.jpg', sort: 1 })),
+              error: null,
+            };
+          },
+        }),
+      }),
+      rpc: vi.fn(),
+    };
+    const names = await referenceNames(
+      client as never,
+      ids.map(id => ({ changes: { images_list_id: id } }))
+    );
+    expect(Object.values(names).every(n => n === '파일 1개(a.jpg)')).toBe(true);
+    expect(Object.keys(names)).toHaveLength(45);
+    // 20개씩 — 묶음 표 3번 · 파일 표 3번
+    expect(calls.filter(c => c.table === 'files').map(c => c.n)).toEqual([20, 20, 5]);
+    expect(calls.filter(c => c.table === 'file_lists').map(c => c.n)).toEqual([20, 20, 5]);
   });
 
   it('분류 칸(category_id)은 분류 이름으로', async () => {

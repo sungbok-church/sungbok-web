@@ -4,6 +4,7 @@ import { DEPARTMENT_SLUGS } from '@/domains/next-generation/config/departmentSlu
 import { z } from 'zod';
 
 import { fileItemSchema } from './fileInput';
+import { worshipRowsSchema, worshipSeenSchema } from './worshipInput';
 
 export const MAX_DEPARTMENT_PHOTOS = 30;
 export const MAX_DEPARTMENT_STAFF = 10;
@@ -48,6 +49,8 @@ export const departmentSaveSchema = z.object({
         new Set(staff.flatMap(x => (x.id ? [x.id] : []))).size === staff.filter(x => x.id).length,
       '담당자 목록을 다시 불러와 주세요.'
     ),
+  /** 그 부서의 예배 줄(예배 시간표) — 넘기면 부서와 함께 통째로 바꾼다. 연 때의 목록(seen)과 함께 */
+  worship: z.object({ rows: worshipRowsSchema, seen: worshipSeenSchema }).optional(),
 });
 
 export type DepartmentSaveInput = z.input<typeof departmentSaveSchema>;

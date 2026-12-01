@@ -58,7 +58,7 @@ export const loadBulletin = async (
   const { data } = await client
     .from('bulletins')
     .select(
-      'id, date, status, deleted_at, created_at, created_by, updated_at, updated_by, file_lists(files(path, kind, width, height, bytes, original_name, alt, sort))'
+      'id, date, status, deleted_at, created_at, created_by, updated_at, updated_by, file_lists(files(path, kind, width, height, bytes, original_name, alt, sort, variants))'
     )
     .eq('id', id)
     .maybeSingle();
@@ -76,4 +76,22 @@ export const loadBulletin = async (
     updatedBy: data.updated_by,
     pages: toFileItems(list?.files ?? []),
   };
+};
+
+/** «올리기 전 확인» 이 쓰는 다른 주보(휴지통 제외)의 날짜 · 장수 — 같은 날 주보 · 지난주 장수. 고치는 주보는 뺀다. 읽지 못하면 null */
+export const loadOtherBulletins = async (
+  client: SupabaseClient<Database>,
+  excludeId?: string
+): Promise<{ date: string; pages: number }[] | null> => {
+  const q = client
+    .from('bulletins')
+    .select('date, file_lists(files(count))')
+    .is('deleted_at', null);
+  const { data, error } = await (excludeId ? q.neq('id', excludeId) : q);
+  // 읽지 못하면 null — 화면은 «같은 날 주보» 를 판단하지 않는다(맞음으로 잘못 보이지 않게)
+  if (error || !data) return null;
+  return data.map(b => ({
+    date: b.date,
+    pages: (b.file_lists as { files: { count: number }[] } | null)?.files?.[0]?.count ?? 0,
+  }));
 };

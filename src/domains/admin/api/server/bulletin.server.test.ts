@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
-import { loadBulletin } from './bulletin.server';
+import { loadBulletin, loadOtherBulletins } from './bulletin.server';
 
 const ID = '0190a0b0-0000-7000-8000-0000000000b1';
 const file = (sort: number) => ({
@@ -51,5 +51,40 @@ describe('loadBulletin', () => {
 
   it('없으면 null', async () => {
     expect(await loadBulletin(clientWith(null).client, ID)).toBeNull();
+  });
+  it('쪽의 폭별 파일도 읽는다 — 수정해 저장할 때 빠지지 않게(2026-12-01)', async () => {
+    let columns = '';
+    const eq = () => ({ maybeSingle: async () => ({ data: null, error: null }) });
+    await loadBulletin(
+      {
+        from: () => ({
+          select: (cols: string) => {
+            columns = cols;
+            return { eq };
+          },
+        }),
+      } as never,
+      ID
+    );
+    expect(columns).toMatch(/files\([^)]*variants/);
+  });
+});
+
+describe('loadOtherBulletins — «올리기 전 확인» 이 쓰는 다른 주보의 날짜 · 장수', () => {
+  it('휴지통에 없는 주보를 날짜 · 장수로, 고치는 주보는 뺀다', async () => {
+    const neq = vi.fn(async () => ({
+      data: [{ date: '2026-11-22', file_lists: { files: [{ count: 4 }] } }],
+      error: null,
+    }));
+    const is = vi.fn(() => ({ neq, then: undefined }));
+    const client = { from: () => ({ select: () => ({ is }) }) } as never;
+    expect(await loadOtherBulletins(client, ID)).toEqual([{ date: '2026-11-22', pages: 4 }]);
+    expect(is).toHaveBeenCalledWith('deleted_at', null);
+    expect(neq).toHaveBeenCalledWith('id', ID);
+  });
+  it('읽지 못하면 null — 화면이 «같은 날 · 같은 제목» 을 맞음으로 잘못 보이지 않게', async () => {
+    const neq = vi.fn(async () => ({ data: null, error: { message: 'x' } }));
+    const client = { from: () => ({ select: () => ({ is: () => ({ neq }) }) }) } as never;
+    expect(await loadOtherBulletins(client, ID)).toBeNull();
   });
 });

@@ -9,7 +9,7 @@ import { loadForPage } from '@/shared/api/loadForPage.server';
 import { failureCacheLife, settle, unwrap } from '@/shared/api/settled.server';
 import { readSupabaseEnv } from '@/shared/api/supabase/env';
 import { createSupabaseReadClient } from '@/shared/api/supabase/readClient.server';
-import { storagePublicUrl } from '@/shared/lib/storageUrl';
+import { toUploadedPhoto } from '@/shared/lib/uploadedPhoto';
 import { cacheLife, cacheTag } from 'next/cache';
 
 import type { BulletinIssue } from './news.types';
@@ -22,6 +22,7 @@ type FileRow = {
   width: number | null;
   height: number | null;
   sort: number;
+  variants: unknown;
 };
 type Row = { date: string; file_lists: { files: FileRow[] } | null };
 
@@ -29,13 +30,10 @@ type Row = { date: string; file_lists: { files: FileRow[] } | null };
 export const toIssues = (rows: readonly Row[], baseUrl: string): BulletinIssue[] =>
   rows.flatMap(r => {
     const pages = [...(r.file_lists?.files ?? [])]
-      .filter(f => f.kind === 'IMAGE' && f.width && f.height)
+      .filter(f => f.kind === 'IMAGE')
       .sort((a, b) => a.sort - b.sort)
-      .map(f => ({
-        src: storagePublicUrl(baseUrl, f.bucket, f.path),
-        width: f.width as number,
-        height: f.height as number,
-      }));
+      // 원본 + 폭별 파일(크기를 모르는 그림은 뺀다)
+      .flatMap(f => toUploadedPhoto(baseUrl, f) ?? []);
     return pages.length > 0
       ? [{ id: r.date, status: 'published' as const, date: r.date, pages }]
       : [];
@@ -47,7 +45,7 @@ const readIssues = async (): Promise<BulletinIssue[]> => {
   if (!env || !client) return [];
   const { data, error } = await client
     .from('bulletins')
-    .select('date, file_lists(files(bucket, path, kind, width, height, sort))')
+    .select('date, file_lists(files(bucket, path, kind, width, height, sort, variants))')
     .eq('status', 'PUBLISHED')
     .is('deleted_at', null)
     .order('date', { ascending: false });

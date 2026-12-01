@@ -1,5 +1,6 @@
 'use server';
 
+import { slugFromLabel, uniqueSlug } from '@/domains/admin/lib/input/slugFromLabel';
 import { fail } from '@/shared/api/result';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
 import { ALBUMS_TAG } from '@/domains/news/api/newsTags';
@@ -34,8 +35,9 @@ const PUBLIC_TAGS = [
 const categories = {
   table: 'categories',
   menuKey: 'categories',
+  // 분류는 각 화면의 [분류 편집] 창에서도 고친다(2026-11-30) — 그 화면이 새로 그려지게 관리자 전체를 다시 읽는다
   revalidate: () => {
-    revalidatePath('/admin/categories');
+    revalidatePath('/admin', 'layout');
     for (const tag of PUBLIC_TAGS) updateTag(tag);
   },
 } as const;
@@ -44,8 +46,9 @@ const codes = {
   table: 'codes',
   menuKey: 'codes',
   // 담당자 직분(STAFF_ROLE) 이름이 공개 부서 페이지에 보인다
+  // 직분은 다음세대 부서 화면의 [직분 편집] 창에서도 고친다 — 그 화면이 새로 그려지게 관리자 전체를 다시 읽는다
   revalidate: () => {
-    revalidatePath('/admin/codes');
+    revalidatePath('/admin', 'layout');
     updateTag(DEPARTMENTS_TAG);
   },
 } as const;
@@ -55,8 +58,20 @@ export const createCategory = async (raw: unknown): Promise<ActionResult> => {
   if (!(await actionPermission(categories.menuKey, 'CREATE'))) return NO_PERMISSION;
   const input = parseInput(categoryCreateSchema, raw);
   if (!input.ok) return input;
-  const { groupKey, slug, label } = input.data;
+  const { groupKey, label } = input.data;
   const supabase = await createSupabaseServerClient();
+  // 영문 값을 비우면(각 화면의 [분류 편집] — 사람이 영문을 짓지 않는다) 이름을 로마자로 바꿔 정하고, 같은 묶음에 있으면 -2 …
+  let slug = input.data.slug;
+  if (!slug) {
+    const { data: taken } = await supabase
+      .from(categories.table)
+      .select('slug')
+      .eq('group_key', groupKey);
+    slug = uniqueSlug(
+      slugFromLabel(label),
+      (taken ?? []).map(t => t.slug)
+    );
+  }
   return addRowLast(
     supabase,
     categories.table,
@@ -73,7 +88,9 @@ export const createCode = async (raw: unknown): Promise<ActionResult> => {
   if (!(await actionPermission(codes.menuKey, 'CREATE'))) return NO_PERMISSION;
   const input = parseInput(codeCreateSchema, raw);
   if (!input.ok) return input;
-  const { groupKey, code, label } = input.data;
+  const { groupKey, label } = input.data;
+  // 비우면 저절로(직분처럼 프로그램이 이름으로 가리키지 않는 값 — 사람이 영문을 짓지 않게). 같은 묶음에서 겹치면 DB 가 막는다
+  const code = input.data.code ?? `C${Date.now().toString(36).toUpperCase()}`;
   const supabase = await createSupabaseServerClient();
   const { data: group } = await supabase
     .from('code_groups')

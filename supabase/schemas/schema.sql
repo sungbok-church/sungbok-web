@@ -53,6 +53,7 @@ create type public.audit_action      as enum ('INSERT', 'UPDATE', 'DELETE', 'EXP
 create type public.hero_media_kind   as enum ('PHOTO', 'YOUTUBE');
 create type public.department_slug   as enum ('INFANT', 'KINDERGARTEN', 'LOWER_ELEMENTARY', 'ELEMENTARY',
                                               'MIDDLE', 'HIGH', 'YOUNG_ADULT', 'ENGLISH');
+create type public.worship_day       as enum ('SUNDAY', 'DAWN', 'WEDNESDAY', 'FRIDAY');
 
 -- ----------------------------------------------------------------------------
 -- id 생성 — uuid v7(RFC 9562). Postgres 18 의 내장 uuidv7() 이 Supabase 에 열리면 본문만
@@ -408,24 +409,57 @@ create index resource_videos_video_id_idx on public.resource_videos (video_id);
 -- 사이트 화면
 -- ----------------------------------------------------------------------------
 
--- 홈 히어로 — 한 줄뿐(singleton). 대표 사진은 어느 종류에서나 필수.
+-- 홈 히어로 — 여러 모습을 만들어 두고 하나만 홈에 보인다(2026-12-01 사용자 — 시안 B). «기본»(is_default)은 늘 하나 —
+-- 기간(show_from ~ show_until, 서울 날짜)을 정한 모습은 그 기간에만 저절로 보이고, 끝나면 «기본» 으로 돌아간다. 기간이 겹치면
+-- 늦게 시작하는 쪽. «기본» 은 기간이 없고 지울 수 없다(바꾸기는 public.set_home_hero_default). 대표 사진은 어느 종류에서나 필수.
 -- 청년 예배 영상(홈 LP 턴테이블)도 이 줄에 둔다 — 관리자 «홈 히어로» 화면에서 함께 고친다(2026-11-29 사용자 결정). 늘 있다.
 create table public.home_hero (
   id               uuid primary key default private.uuid_v7(),
-  singleton        boolean not null default true unique check (singleton),
+  name             text not null default '기본' check (char_length(btrim(name)) between 1 and 40),
+  is_default       boolean not null default false,
+  show_from        date,
+  show_until       date,
   kind             public.hero_media_kind not null default 'PHOTO',
   photo_list_id    uuid not null unique references public.file_lists (id),
   youtube_video_id text check (youtube_video_id ~ '^[A-Za-z0-9_-]{11}$'),
   youth_video_id   text not null default 'HYruCseVKZo' check (youth_video_id ~ '^[A-Za-z0-9_-]{11}$'),
+  -- LP 영상 위 글자 · 채널 칩(2026-12-01 사용자 — 청년 예배가 아닌 영상도 올라간다). 칩은 글자 · 주소가 함께 있거나 함께 없다
+  youth_eyebrow       text not null default '● 청년 예배 · YOUTH WORSHIP' check (char_length(youth_eyebrow) <= 60),
+  youth_title         text not null default '청년 예배' check (char_length(btrim(youth_title)) between 1 and 40),
+  youth_channel_label text default '청년부 유튜브 채널' check (char_length(btrim(youth_channel_label)) between 1 and 40),
+  youth_channel_href  text default 'https://www.youtube.com/@allliveworship'
+                      check (youth_channel_href ~ '^https://\S+$' and char_length(youth_channel_href) <= 300),
   created_at       timestamptz not null default now(),
   created_by       uuid,
   updated_at       timestamptz not null default now(),
   updated_by       uuid,
-  check ((kind = 'YOUTUBE') = (youtube_video_id is not null))
+  check ((kind = 'YOUTUBE') = (youtube_video_id is not null)),
+  check ((youth_channel_label is null) = (youth_channel_href is null)),
+  check ((show_from is null) = (show_until is null)),
+  check (show_from is null or show_from <= show_until),
+  check (not (is_default and show_from is not null))
+);
+-- «기본» 은 하나뿐
+create unique index home_hero_default_key on public.home_hero (is_default) where is_default;
+
+-- 로고 · 파비콘 — 한 줄뿐(singleton, reference.sql 이 만든다). 로고는 홈페이지 머리 · 관리자 왼쪽 위 · 관리자 로그인에,
+-- 파비콘은 브라우저 탭 · 휴대폰 바로가기 아이콘에 쓴다(2026-12-01 사용자). 비어 있으면 화면이 지금 모습(파란 점 · 교회 아이콘 ·
+-- 레포의 자주색 파비콘)을 그린다. 파비콘은 «로고와 같게»(LOGO) 또는 «따로 올리기»(OWN — 비면 레포 파비콘).
+create table public.site_brand (
+  id               uuid primary key default private.uuid_v7(),
+  singleton        boolean not null default true unique check (singleton),
+  logo_list_id     uuid unique references public.file_lists (id),
+  show_name        boolean not null default true,
+  favicon_from     text not null default 'OWN' check (favicon_from in ('LOGO', 'OWN')),
+  favicon_list_id  uuid unique references public.file_lists (id),
+  created_at       timestamptz not null default now(),
+  created_by       uuid,
+  updated_at       timestamptz not null default now(),
+  updated_by       uuid
 );
 
 -- 다음세대 부서 — 8줄 고정(가져오기 스크립트가 만든다. 화면에서 추가 · 삭제하지 않는다).
--- 부서 이름과 예배 요일 · 시간 · 장소는 코드에 남는다(설계 6.13).
+-- 부서 이름은 코드에 남는다(설계 6.13). 예배 요일 · 시간 · 장소는 예배 시간표(worship_services)의 그 부서 줄.
 create table public.departments (
   id             uuid primary key default private.uuid_v7(),
   slug           public.department_slug not null unique,
@@ -459,6 +493,26 @@ create table public.department_staff (
   foreign key (role_group, role_id) references public.codes (group_key, id)
 );
 create index department_staff_role_idx on public.department_staff (role_group, role_id);
+
+-- 예배 시간표(2026-11-30 사용자 — 코드에서 DB 로) — 홈 «이번 주 예배» · 찾아오시는 길 · 다음세대 부서 페이지가 읽는다.
+-- 부서가 비면 장년 예배, 있으면 그 부서의 예배(부서 담당자가 자기 부서 줄을 고친다 — can_edit_worship).
+-- 무리(장년 · 부서 하나)마다 화면이 통째로 저장한다(save_worship · save_department). sort 는 무리 안의 순서.
+create table public.worship_services (
+  id          uuid primary key default private.uuid_v7(),
+  department  public.department_slug,
+  sort        integer not null,
+  day         public.worship_day not null,
+  name        text not null check (char_length(btrim(name)) between 1 and 30),
+  starts_at   time not null,
+  place       text not null check (char_length(btrim(place)) between 1 and 50),
+  -- 반복 안내(새벽예배 «월~금» 등)
+  note        text check (char_length(note) <= 30),
+  created_at  timestamptz not null default now(),
+  created_by  uuid,
+  updated_at  timestamptz not null default now(),
+  updated_by  uuid
+);
+create index worship_services_department_idx on public.worship_services (department, sort);
 
 -- ----------------------------------------------------------------------------
 -- 새가족 · 스팸 제한 · 변경 이력
@@ -578,8 +632,14 @@ create view private.file_list_owners as
          case when status = 'DRAFT' and deleted_at is null then created_by end
     from public.resources
   union all
-  select photo_list_id, 'home_hero', id, true, null, null::uuid
+  select photo_list_id, 'home_hero', id, (is_default or show_from is not null), null, null::uuid
     from public.home_hero
+  union all
+  select logo_list_id, 'site_brand', id, true, null, null::uuid
+    from public.site_brand where logo_list_id is not null
+  union all
+  select favicon_list_id, 'site_brand', id, true, null, null::uuid
+    from public.site_brand where favicon_list_id is not null
   union all
   select photos_list_id, 'departments', id, true, slug, null::uuid
     from public.departments
@@ -982,7 +1042,9 @@ create function public.save_department(
   p_intro text,
   p_extra text,
   p_photos_list_id uuid,
-  p_staff jsonb
+  p_staff jsonb,
+  p_worship jsonb default null,
+  p_worship_seen jsonb default null
 ) returns timestamptz
 language plpgsql
 set search_path = ''
@@ -991,6 +1053,10 @@ declare
   dept uuid;
   saved timestamptz;
 begin
+  -- 예배 시간표 줄도 함께(p_worship 가 null 이면 그대로). 화면을 연 뒤 «예배 시간표» 화면에서 바뀌었으면 아무것도 바꾸지 않는다
+  if p_worship is not null and private.worship_changed(p_slug, p_worship_seen) then
+    return null;
+  end if;
   update public.departments
      set ages = p_ages, tagline = p_tagline, intro = p_intro, extra = nullif(btrim(p_extra), ''),
          photos_list_id = p_photos_list_id
@@ -1014,7 +1080,104 @@ begin
          (x.e ->> 'photo_list_id')::uuid
     from jsonb_array_elements(coalesce(p_staff, '[]')) with ordinality as x (e, ord)
    where x.e ->> 'id' is null;
+  if p_worship is not null then
+    perform private.replace_worship(p_slug, p_worship);
+  end if;
   return saved;
+end
+$$;
+
+-- 예배 시간표 한 무리(부서 · null 이면 장년)를 화면을 연 때와 비교 — p_seen = 그때 읽은 [{id, updated_at}, …].
+-- 줄이 더해졌거나 빠졌거나 고쳐졌으면 참. 같은 무리를 동시에 저장하면 차례로 돌게 무리를 잠근다(트랜잭션 끝까지).
+create function private.worship_changed(p_department public.department_slug, p_seen jsonb) returns boolean
+language plpgsql
+set search_path = ''
+as $$
+declare
+  changed boolean;
+begin
+  perform pg_advisory_xact_lock(hashtext('worship_services:' || coalesce(p_department::text, '')));
+  with cur as (
+    select w.id, w.updated_at from public.worship_services w where w.department is not distinct from p_department
+  ), seen as (
+    select (e ->> 'id')::uuid as id, (e ->> 'updated_at')::timestamptz as updated_at
+      from jsonb_array_elements(coalesce(p_seen, '[]')) e
+  )
+  select exists (select * from cur except select * from seen)
+      or exists (select * from seen except select * from cur)
+    into changed;
+  return changed;
+end
+$$;
+
+-- 예배 시간표 한 무리를 화면의 목록으로 바꾼다 — p_rows = [{id(새 줄은 null), day, name, starts_at, place, note}, …],
+-- 이 순서가 sort(1, 2, …). 목록에 없는 줄은 지운다. 값이 그대로인 줄은 고치지 않는다(수정 시각 · 변경 이력이 남지 않게).
+-- 로그인한 사람의 권한으로 돈다 — 다룰 수 없는 무리면 행 권한이 막는다(can_edit_worship).
+create function private.replace_worship(p_department public.department_slug, p_rows jsonb) returns void
+language plpgsql
+set search_path = ''
+as $$
+begin
+  delete from public.worship_services w
+   where w.department is not distinct from p_department
+     and w.id not in (
+       select (e ->> 'id')::uuid from jsonb_array_elements(coalesce(p_rows, '[]')) e where e ->> 'id' is not null
+     );
+  update public.worship_services w
+     set sort = x.ord, day = (x.e ->> 'day')::public.worship_day, name = btrim(x.e ->> 'name'),
+         starts_at = (x.e ->> 'starts_at')::time, place = btrim(x.e ->> 'place'), note = nullif(btrim(x.e ->> 'note'), '')
+    from jsonb_array_elements(coalesce(p_rows, '[]')) with ordinality as x (e, ord)
+   where w.department is not distinct from p_department and w.id = (x.e ->> 'id')::uuid
+     and (w.sort, w.day, w.name, w.starts_at, w.place, w.note) is distinct from
+         (x.ord::integer, (x.e ->> 'day')::public.worship_day, btrim(x.e ->> 'name'), (x.e ->> 'starts_at')::time,
+          btrim(x.e ->> 'place'), nullif(btrim(x.e ->> 'note'), ''));
+  insert into public.worship_services (department, sort, day, name, starts_at, place, note)
+  select p_department, x.ord, (x.e ->> 'day')::public.worship_day, btrim(x.e ->> 'name'), (x.e ->> 'starts_at')::time,
+         btrim(x.e ->> 'place'), nullif(btrim(x.e ->> 'note'), '')
+    from jsonb_array_elements(coalesce(p_rows, '[]')) with ordinality as x (e, ord)
+   where x.e ->> 'id' is null;
+end
+$$;
+
+-- 홈 히어로의 «기본» 을 바꾼다(관리자 «기본으로 정하기») — 하나뿐이라 앞 «기본» 을 먼저 내리고 올린다. «기본» 은 기간이 없다
+-- (기간을 지운다). LP 영상(youth_*)은 사이트에 하나라 «기본» 줄에 두므로, 새 «기본» 이 앞 «기본» 의 LP 를 이어받는다. 없는 모습이면 false.
+-- security definer — 화면(로그인한 사람)은 is_default 칸을 직접 고칠 수 없고(칸 단위 GRANT) 이 함수로만 바꾼다. 권한은 함수가
+-- 직접 확인한다(has_permission 은 auth.uid() 기준). 두 사람이 동시에 바꾸면 차례로(advisory lock).
+create function public.set_home_hero_default(p_id uuid) returns boolean
+language plpgsql security definer
+set search_path = ''
+as $$
+begin
+  if not private.has_permission('home-hero', 'UPDATE') then
+    raise exception '권한이 없습니다' using errcode = '42501';
+  end if;
+  perform pg_advisory_xact_lock(hashtext('home_hero_default'));
+  if not exists (select 1 from public.home_hero where id = p_id) then
+    return false;
+  end if;
+  update public.home_hero n
+     set youth_video_id = o.youth_video_id, youth_eyebrow = o.youth_eyebrow, youth_title = o.youth_title,
+         youth_channel_label = o.youth_channel_label, youth_channel_href = o.youth_channel_href
+    from public.home_hero o
+   where n.id = p_id and o.is_default and o.id <> p_id;
+  update public.home_hero set is_default = false where is_default and id <> p_id;
+  update public.home_hero set is_default = true, show_from = null, show_until = null where id = p_id;
+  return true;
+end
+$$;
+
+-- «예배 시간표» 화면의 무리 하나 저장 — 화면을 연 뒤 바뀌었으면 아무것도 바꾸지 않고 false. 부서를 빼면(null) 장년 무리.
+create function public.save_worship(p_seen jsonb, p_rows jsonb, p_department public.department_slug default null)
+returns boolean
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if private.worship_changed(p_department, p_seen) then
+    return false;
+  end if;
+  perform private.replace_worship(p_department, p_rows);
+  return true;
 end
 $$;
 
@@ -1138,6 +1301,19 @@ as $$
   )
 $$;
 
+-- 로그인한 사람이 이 무리(부서 · 비면 장년)의 예배 시간표 줄을 다룰 수 있는가 — «예배 시간표» 수정 권한, 또는 부서 줄이면
+-- «다음세대 부서» 수정 권한. 줄 더하기 · 빼기도 «수정»이다(화면이 무리를 통째로 저장한다 — 부서 담당자와 같다).
+-- 어느 쪽이든 부서 범위(my_department_limit)가 정해진 사람은 자기 부서 줄만(장년 줄은 못 한다).
+create function private.can_edit_worship(p_department public.department_slug)
+returns boolean
+language sql stable security definer
+set search_path = ''
+as $$
+  select (private.has_permission('worship', 'UPDATE')
+          or (p_department is not null and private.has_permission('departments', 'UPDATE')))
+     and (public.my_department_limit() is null or public.my_department_limit() = p_department)
+$$;
+
 -- 이 묶음에 파일을 넣고 · 빼고 · 순서를 바꿀 수 있는가.
 --   · 이미 글에 붙은 묶음 = 그 글을 고치는 것이라 «수정» 권한(부서 묶음은 부서 범위까지).
 --     다만 자기가 등록한 임시저장 글의 묶음은 «등록» 권한으로도 된다(시트지 영상 연결과 같은 기준).
@@ -1248,8 +1424,10 @@ begin
     when 'resources'         then 'resources'
     when 'resource_videos'   then 'resources'
     when 'home_hero'         then 'home-hero'
+    when 'site_brand'        then 'brand'
     when 'departments'       then 'departments'
     when 'department_staff'  then 'departments'
+    when 'worship_services'  then 'worship'
     when 'newcomers'         then 'newcomers'
     when 'profiles'          then 'users'
     when 'user_groups'       then 'users'
@@ -1960,8 +2138,10 @@ create trigger stamp before insert or update on public.news_videos       for eac
 create trigger stamp before insert or update on public.albums            for each row execute function private.stamp();
 create trigger stamp before insert or update on public.resources         for each row execute function private.stamp();
 create trigger stamp before insert or update on public.home_hero         for each row execute function private.stamp();
+create trigger stamp before insert or update on public.site_brand        for each row execute function private.stamp();
 create trigger stamp before insert or update on public.departments       for each row execute function private.stamp();
 create trigger stamp before insert or update on public.department_staff  for each row execute function private.stamp();
+create trigger stamp before insert or update on public.worship_services  for each row execute function private.stamp();
 create trigger stamp before insert or update on public.newcomers         for each row execute function private.stamp();
 create trigger stamp before insert on public.user_groups       for each row execute function private.stamp_created();
 create trigger stamp before insert on public.group_permissions for each row execute function private.stamp_created();
@@ -1984,6 +2164,8 @@ create trigger guard_lists before insert or update on public.resources
   for each row execute function private.guard_list_menu('resources', 'file_list_id', 'pages_list_id');
 create trigger guard_lists before insert or update on public.home_hero
   for each row execute function private.guard_list_menu('home-hero', 'photo_list_id');
+create trigger guard_lists before insert or update on public.site_brand
+  for each row execute function private.guard_list_menu('brand', 'logo_list_id', 'favicon_list_id');
 create trigger guard_lists before insert or update on public.departments
   for each row execute function private.guard_list_menu('departments', 'photos_list_id');
 create trigger guard_lists before insert or update on public.department_staff
@@ -2032,10 +2214,14 @@ create trigger audit after insert or delete on public.resource_videos
   for each row execute function private.audit_row('resource_id', 'resources');
 create trigger audit after insert or update or delete on public.home_hero
   for each row execute function private.audit_row();
+create trigger audit after insert or update or delete on public.site_brand
+  for each row execute function private.audit_row();
 create trigger audit after insert or update or delete on public.departments
   for each row execute function private.audit_row();
 create trigger audit after insert or update or delete on public.department_staff
   for each row execute function private.audit_row('department_id', 'departments');
+create trigger audit after insert or update or delete on public.worship_services
+  for each row execute function private.audit_row();
 create trigger audit after insert or update or delete on public.newcomers
   for each row execute function private.audit_row('', '', 'name,phone,message,note');
 
@@ -2062,8 +2248,10 @@ alter table public.albums              enable row level security;
 alter table public.resources           enable row level security;
 alter table public.resource_videos     enable row level security;
 alter table public.home_hero           enable row level security;
+alter table public.site_brand          enable row level security;
 alter table public.departments         enable row level security;
 alter table public.department_staff    enable row level security;
+alter table public.worship_services    enable row level security;
 alter table public.newcomers           enable row level security;
 alter table public.submission_attempts enable row level security;
 alter table public.youtube_videos      enable row level security;
@@ -2279,10 +2467,21 @@ create policy resource_videos_delete on public.resource_videos for delete to aut
   );
 
 -- 사이트 화면 — 방문자가 읽는다. 홈 히어로 줄은 가져오기 스크립트가 만든다(화면은 고치기만).
-create policy home_hero_select on public.home_hero for select to anon, authenticated using (true);
+-- 방문자는 홈에 보일 수 있는 모습(«기본» · 기간을 정한 모습)만 — «준비 중» 은 관리자만(2026-12-01 리뷰)
+create policy home_hero_select on public.home_hero for select to anon using (is_default or show_from is not null);
+create policy home_hero_select_admin on public.home_hero for select to authenticated using (true);
 create policy home_hero_update on public.home_hero for update to authenticated
   using ((select private.has_permission('home-hero', 'UPDATE')))
   with check ((select private.has_permission('home-hero', 'UPDATE')));
+-- 새 모습은 «기본» 이 아닌 채로만, «기본» 은 지울 수 없다(늘 하나 있어야 홈이 그린다)
+create policy home_hero_insert on public.home_hero for insert to authenticated
+  with check ((select private.has_permission('home-hero', 'CREATE')) and not is_default);
+create policy home_hero_delete on public.home_hero for delete to authenticated
+  using ((select private.has_permission('home-hero', 'DELETE')) and not is_default);
+create policy site_brand_select on public.site_brand for select to anon, authenticated using (true);
+create policy site_brand_update on public.site_brand for update to authenticated
+  using ((select private.has_permission('brand', 'UPDATE')))
+  with check ((select private.has_permission('brand', 'UPDATE')));
 
 create policy departments_select on public.departments for select to anon, authenticated using (true);
 create policy departments_update on public.departments for update to authenticated
@@ -2295,6 +2494,14 @@ create policy department_staff_update on public.department_staff for update to a
   using (private.can_edit_department_id(department_id)) with check (private.can_edit_department_id(department_id));
 create policy department_staff_delete on public.department_staff for delete to authenticated
   using (private.can_edit_department_id(department_id));
+
+create policy worship_services_select on public.worship_services for select to anon, authenticated using (true);
+create policy worship_services_insert on public.worship_services for insert to authenticated
+  with check (private.can_edit_worship(department));
+create policy worship_services_update on public.worship_services for update to authenticated
+  using (private.can_edit_worship(department)) with check (private.can_edit_worship(department));
+create policy worship_services_delete on public.worship_services for delete to authenticated
+  using (private.can_edit_worship(department));
 
 -- 새가족 — 방문자 규칙 없음(읽기 · 넣기 모두 막힌다). 넣기는 서버 전용 키.
 create policy newcomers_select on public.newcomers for select to authenticated
@@ -2355,6 +2562,9 @@ grant execute on function private.has_permission(text, public.permission_action)
 grant execute on function private.news_menu(public.news_feed) to authenticated;
 grant execute on function private.can_edit_department(public.department_slug) to authenticated;
 grant execute on function private.can_edit_department_id(uuid) to authenticated;
+grant execute on function private.can_edit_worship(public.department_slug) to authenticated;
+grant execute on function private.worship_changed(public.department_slug, jsonb) to authenticated;
+grant execute on function private.replace_worship(public.department_slug, jsonb) to authenticated;
 grant execute on function private.can_write_list(uuid) to authenticated;
 grant execute on function private.can_read_list(uuid) to anon, authenticated;
 grant execute on function private.can_write_storage_path(text) to authenticated;
@@ -2371,7 +2581,9 @@ grant execute on function public.actor_names(uuid[]) to authenticated;
 grant execute on function public.save_user(uuid, timestamptz, text, public.department_slug, boolean, uuid[], uuid[]) to authenticated;
 grant execute on function public.save_group(uuid, timestamptz, text, text, boolean, text[], text[]) to authenticated;
 grant execute on function public.create_group(text, text, text[]) to authenticated;
-grant execute on function public.save_department(public.department_slug, timestamptz, text, text, text, text, uuid, jsonb) to authenticated;
+grant execute on function public.save_department(public.department_slug, timestamptz, text, text, text, text, uuid, jsonb, jsonb, jsonb) to authenticated;
+grant execute on function public.save_worship(jsonb, jsonb, public.department_slug) to authenticated;
+grant execute on function public.set_home_hero_default(uuid) to authenticated;
 grant execute on function public.reorder_rows(text, uuid[]) to authenticated;
 grant execute on function public.storage_usage() to authenticated;
 grant execute on function public.purge_expired() to service_role;
@@ -2384,7 +2596,8 @@ grant execute on function public.replace_youtube_videos(text, jsonb) to service_
 grant select on public.menus, public.category_groups, public.categories, public.code_groups, public.codes,
                 public.file_lists, public.files,
                 public.bulletins, public.news_videos, public.albums, public.resources, public.resource_videos,
-                public.home_hero, public.departments, public.department_staff, public.youtube_videos
+                public.home_hero, public.site_brand, public.departments, public.department_staff,
+                public.worship_services, public.youtube_videos
   to anon;
 -- 유튜브 영상은 로그인한 사람도 같은 공개 사본을 읽는다(관리자 미리보기 · 로그인한 채 보는 공개 화면)
 grant select on public.youtube_videos to authenticated;
@@ -2403,10 +2616,19 @@ grant select, insert, update, delete on public.files to authenticated;
 grant select, insert, update, delete on public.bulletins, public.news_videos, public.albums, public.resources
   to authenticated;
 grant select, insert, delete on public.resource_videos to authenticated;
-grant select, update on public.home_hero to authenticated;
+-- «기본»(is_default)은 칸을 직접 고칠 수 없다 — set_home_hero_default 로만(늘 하나 · 지울 수 없음을 지킨다)
+grant select, delete on public.home_hero to authenticated;
+grant insert (id, name, show_from, show_until, kind, photo_list_id, youtube_video_id, youth_video_id, youth_eyebrow,
+              youth_title, youth_channel_label, youth_channel_href)
+  on public.home_hero to authenticated;
+grant update (name, show_from, show_until, kind, photo_list_id, youtube_video_id, youth_video_id, youth_eyebrow,
+              youth_title, youth_channel_label, youth_channel_href)
+  on public.home_hero to authenticated;
+grant select, update (logo_list_id, show_name, favicon_from, favicon_list_id) on public.site_brand to authenticated;
 -- 부서 slug 는 바꾸지 못한다(주소 · 부서 범위의 기준).
 grant select, update (ages, tagline, intro, extra, photos_list_id) on public.departments to authenticated;
 grant select, insert, update, delete on public.department_staff to authenticated;
+grant select, insert, update, delete on public.worship_services to authenticated;
 -- 접수 내용(이름 · 연락처 · 동의 기록)은 고치지 못한다 — 처리 칸만.
 grant select, delete on public.newcomers to authenticated;
 grant update (status, note, handled_by, handled_at) on public.newcomers to authenticated;

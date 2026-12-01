@@ -13,10 +13,19 @@ const photo = {
   alt: '성복교회 전경',
 };
 const valid = {
+  name: ' 기본 ',
+  periodOn: false,
+  showFrom: '',
+  showUntil: '',
   kind: 'PHOTO',
   photo: [photo],
   video: '',
   youthVideo: 'https://youtu.be/HYruCseVKZo',
+  youthEyebrow: ' ● 청년 예배 · YOUTH WORSHIP ',
+  youthTitle: '청년 예배',
+  youthChannelOn: true,
+  youthChannelLabel: '청년부 유튜브 채널',
+  youthChannelHref: 'https://www.youtube.com/@allliveworship',
   updatedAt: 't1',
 };
 
@@ -70,5 +79,87 @@ describe('homeHeroSaveSchema', () => {
       youthVideo: '',
     });
     expect(r.error?.issues.map(i => i.path[0])).toEqual(['video', 'youthVideo']);
+  });
+  it('LP 영상 위 글자 — 윗줄은 비어도 되고 제목은 꼭, 앞뒤 빈칸은 지운다', () => {
+    const r = homeHeroSaveSchema.parse(valid);
+    expect(r).toMatchObject({
+      youthEyebrow: '● 청년 예배 · YOUTH WORSHIP',
+      youthTitle: '청년 예배',
+    });
+    expect(homeHeroSaveSchema.safeParse({ ...valid, youthEyebrow: '' }).success).toBe(true);
+    const noTitle = homeHeroSaveSchema.safeParse({ ...valid, youthTitle: ' ' });
+    expect(noTitle.error?.issues[0]).toMatchObject({
+      path: ['youthTitle'],
+      message: 'LP 영상 제목을 넣어 주세요.',
+    });
+    expect(homeHeroSaveSchema.safeParse({ ...valid, youthTitle: '가'.repeat(41) }).success).toBe(
+      false
+    );
+  });
+  it('채널 칩 — 켜면 글자 · https 주소 꼭, 끄면 둘 다 비운다(null)', () => {
+    expect(homeHeroSaveSchema.parse(valid).youthChannel).toEqual({
+      label: '청년부 유튜브 채널',
+      href: 'https://www.youtube.com/@allliveworship',
+    });
+    expect(
+      homeHeroSaveSchema.parse({ ...valid, youthChannelOn: false, youthChannelLabel: '' })
+        .youthChannel
+    ).toBeNull();
+    const bad = homeHeroSaveSchema.safeParse({
+      ...valid,
+      youthChannelHref: 'youtube.com/x',
+      youthChannelLabel: '',
+    });
+    expect(bad.error?.issues.map(i => [i.path[0], i.message])).toEqual([
+      ['youthChannelLabel', '채널 칩 글자를 넣어 주세요.'],
+      ['youthChannelHref', 'https:// 로 시작하는 주소를 넣어 주세요.'],
+    ]);
+  });
+});
+
+describe('homeHeroSaveSchema — 이름 · 보이는 기간(여러 모습, 2026-12-01 시안 B)', () => {
+  it('이름은 꼭(40자까지), 기간을 끄면 비운다', () => {
+    expect(homeHeroSaveSchema.parse(valid)).toMatchObject({
+      name: '기본',
+      showFrom: null,
+      showUntil: null,
+    });
+    expect(homeHeroSaveSchema.safeParse({ ...valid, name: ' ' }).success).toBe(false);
+  });
+  it('기간을 켜면 시작 · 끝이 다 있고 시작이 끝보다 늦지 않아야 한다', () => {
+    expect(
+      homeHeroSaveSchema.parse({
+        ...valid,
+        periodOn: true,
+        showFrom: '2026-12-20',
+        showUntil: '2026-12-26',
+      })
+    ).toMatchObject({ showFrom: '2026-12-20', showUntil: '2026-12-26' });
+    const r = homeHeroSaveSchema.safeParse({
+      ...valid,
+      periodOn: true,
+      showFrom: '2026-12-26',
+      showUntil: '2026-12-20',
+    });
+    expect(r.success).toBe(false);
+    expect(r.error?.issues[0]?.path).toEqual(['showUntil']);
+    expect(
+      homeHeroSaveSchema.safeParse({
+        ...valid,
+        periodOn: true,
+        showFrom: '2026-12-20',
+        showUntil: '',
+      }).success
+    ).toBe(false);
+  });
+  it('없는 날짜(2월 31일)는 막는다', () => {
+    expect(
+      homeHeroSaveSchema.safeParse({
+        ...valid,
+        periodOn: true,
+        showFrom: '2026-02-31',
+        showUntil: '2026-03-02',
+      }).success
+    ).toBe(false);
   });
 });

@@ -19,7 +19,7 @@ import {
 const MENUS: MatrixMenu[] = [
   { key: 'system', label: '시스템', parentKey: null, sort: 40, actions: [] },
   { key: 'content', label: '콘텐츠', parentKey: null, sort: 10, actions: [] },
-  { key: 'dashboard', label: '첫 화면', parentKey: null, sort: 0, actions: [] },
+  { key: 'dashboard', label: '대시보드', parentKey: null, sort: 0, actions: [] },
   {
     key: 'users',
     label: '사용자',

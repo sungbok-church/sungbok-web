@@ -153,7 +153,8 @@ export default function Fan({ photos }: { photos: Photo[] }) {
         }
       `}</style>
 
-      <div ref={stageRef} className="fa-stage">
+      {/* data-preview-target — 관리자 수정 화면의 «사진» 탭이 미리보기를 여기로 옮긴다 */}
+      <div ref={stageRef} className="fa-stage" data-preview-target="photos">
         <div ref={pinRef} className="fa-pin">
           {deck.map((photo, i) => (
             <div key={photo.id} className="fa-card bg-b1-placeholder">

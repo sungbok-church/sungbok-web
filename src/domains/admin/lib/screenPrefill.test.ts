@@ -17,7 +17,7 @@ const perms = (...pairs: [string, Permission['action']][]): Permission[] =>
   pairs.map(([menuKey, action]) => ({ menuKey, action }));
 
 const nav: AdminNavGroup[] = [
-  { key: 'dashboard', label: '', items: [{ key: 'dashboard', href: '/admin', label: '첫 화면' }] },
+  { key: 'dashboard', label: '', items: [{ key: 'dashboard', href: '/admin', label: '대시보드' }] },
   {
     key: 'content',
     label: '콘텐츠',

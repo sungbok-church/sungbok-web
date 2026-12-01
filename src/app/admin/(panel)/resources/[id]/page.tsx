@@ -1,7 +1,7 @@
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { loadResource } from '@/domains/admin/api/server/resource.server';
-import { DetailList } from '@/domains/admin/components/features/Detail/DetailList';
+import { DetailWithPreview } from '@/domains/admin/components/features/Detail/DetailWithPreview';
 import { ListNav } from '@/domains/admin/components/features/Detail/ListNav';
 import { RecordMeta } from '@/domains/admin/components/features/Detail/RecordMeta';
 import { IntentLink as Link } from '@/domains/admin/components/features/IntentLink';
@@ -17,7 +17,6 @@ import { resourcePath } from '@/domains/resources/config/resourceSections';
 import { readSupabaseEnv } from '@/shared/api/supabase/env';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
 import { Button } from '@/shared/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card';
 import { storagePublicUrl } from '@/shared/lib/storageUrl';
 import { ExternalLinkIcon, PencilIcon } from 'lucide-react';
 import { notFound } from 'next/navigation';
@@ -31,7 +30,7 @@ type Params = Promise<{ id: string }>;
 const PATH = '/admin/resources';
 
 // 설교 시트지 상세(설계 6.10 «콘텐츠 상세») — 머리: [목록] · 이전/다음 · [복제해서 새로 쓰기] · (공개면) [사이트에서 보기] · [수정] · «더 보기».
-// 본문: 분류 · 묶음 · 날짜 · 본문 · 원본 · 설교 영상, 쪽 그림.
+// 본문(2026-11-30 C안): 왼쪽은 공개 시트지 화면 그대로, 오른쪽 «기록»(분류 · 원본 · 설교 영상 · 주소 · 수정).
 export default function AdminResourceDetailPage({ params }: { params: Params }) {
   return <Deferred content={resourceDetail(params)} fallback={<DetailScreenSkeleton />} />;
 }
@@ -87,7 +86,11 @@ const resourceDetail = async (params: Params) => {
                 </Button>
               )}
               {!r.trashed && can(ctx.permissions, 'resources', 'UPDATE') && (
-                <Button nativeButton={false} render={<Link href={`${PATH}/${r.id}/edit`} />}>
+                <Button
+                  variant="accent"
+                  nativeButton={false}
+                  render={<Link href={`${PATH}/${r.id}/edit`} />}
+                >
                   <PencilIcon data-icon="inline-start" />
                   수정
                 </Button>
@@ -97,90 +100,77 @@ const resourceDetail = async (params: Params) => {
         }
       />
 
-      <Card>
-        <CardContent>
-          <DetailList
-            items={[
-              { label: '분류', value: SECTION_CONFIG[r.section].label },
-              { label: '묶음', value: `${r.seriesLabel}${r.episode ? ` ${r.episode}회` : ''}` },
-              { label: '날짜', value: r.date || (r.year ? `${r.year}년` : '없음') },
-              ...(r.passage ? [{ label: '본문', value: r.passage }] : []),
-              {
-                label: '원본',
-                value: original ? (
+      <DetailWithPreview
+        title={r.title}
+        payload={{
+          menu: 'resources',
+          values: {
+            section: r.section,
+            seriesLabel: r.seriesLabel,
+            episode: r.episode,
+            title: r.title,
+            date: r.date,
+            year: r.year,
+            passage: r.passage,
+            file: r.file,
+            pages: r.pages,
+            videoIds: r.videoIds,
+          },
+        }}
+        items={[
+          { label: '분류', value: SECTION_CONFIG[r.section].label },
+          {
+            label: '원본',
+            value: original ? (
+              <a
+                href={storagePublicUrl(baseUrl, MEDIA_BUCKET, original.path)}
+                target="_blank"
+                rel="noreferrer"
+                className="break-all underline-offset-4 hover:underline"
+              >
+                {original.originalName}
+              </a>
+            ) : (
+              '없음'
+            ),
+          },
+          {
+            label: '설교 영상',
+            value: r.videoIds.length ? (
+              <span className="flex flex-col gap-0.5">
+                {r.videoIds.map(v => (
                   <a
-                    href={storagePublicUrl(baseUrl, MEDIA_BUCKET, original.path)}
+                    key={v}
+                    href={`https://www.youtube.com/watch?v=${v}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="break-all underline-offset-4 hover:underline"
+                    className="underline-offset-4 hover:underline"
                   >
-                    {original.originalName}
+                    youtu.be/{v}
                   </a>
-                ) : (
-                  '없음'
-                ),
-              },
-              {
-                label: '설교 영상',
-                value: r.videoIds.length ? (
-                  <span className="flex flex-col gap-0.5">
-                    {r.videoIds.map(v => (
-                      <a
-                        key={v}
-                        href={`https://www.youtube.com/watch?v=${v}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="underline-offset-4 hover:underline"
-                      >
-                        youtu.be/{v}
-                      </a>
-                    ))}
-                  </span>
-                ) : (
-                  '없음'
-                ),
-              },
-              { label: '주소 번호', value: r.slug },
-            ]}
-          />
-        </CardContent>
-      </Card>
-
-      {r.pages.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              쪽 그림
-              <span className="text-muted-foreground ml-1.5 font-normal tabular-nums">
-                {r.pages.length}
+                ))}
               </span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ol className="m-0 grid list-none grid-cols-2 gap-4 p-0 sm:grid-cols-3 lg:grid-cols-4">
-              {r.pages.map((p, i) => (
-                <li key={p.path}>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- Storage 에 올린 그대로(next/image 변환기를 쓰지 않는다, ADR 0013) */}
-                  <img
-                    src={storagePublicUrl(baseUrl, MEDIA_BUCKET, p.path)}
-                    alt={`${i + 1}쪽`}
-                    width={p.width ?? undefined}
-                    height={p.height ?? undefined}
-                    loading="lazy"
-                    className="bg-muted h-auto w-full rounded-md border"
-                  />
-                </li>
-              ))}
-            </ol>
-          </CardContent>
-        </Card>
-      )}
-
-      <RecordMeta
-        createdAt={r.createdAt}
-        createdBy={r.createdBy ? names[r.createdBy] : '시스템'}
-        updatedAt={r.updatedAt}
-        updatedBy={r.updatedBy ? names[r.updatedBy] : '시스템'}
+            ) : (
+              '없음'
+            ),
+          },
+          {
+            label: '주소',
+            value: (
+              <span className="break-all">
+                {resourcePath(SECTION_CONFIG[r.section].publicSection, r.slug)}
+              </span>
+            ),
+          },
+        ]}
+        meta={
+          <RecordMeta
+            createdAt={r.createdAt}
+            createdBy={r.createdBy ? names[r.createdBy] : '시스템'}
+            updatedAt={r.updatedAt}
+            updatedBy={r.updatedBy ? names[r.updatedBy] : '시스템'}
+          />
+        }
       />
     </>
   );

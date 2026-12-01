@@ -97,7 +97,7 @@ const PAGE_WINDOW = 5;
 
 /**
  * 관리자 목록의 표(설계 6.10 «화면 흐름 표준 › 목록»): 머리를 눌러 정렬 · 줄을 누르면 상세 · 줄 체크 일괄 처리 ·
- * 아래 «총 N건 · 쪽당 개수 · 쪽 번호». 좁은 화면은 카드. 그린 쪽의 주소와 줄 순서를 기억해 상세의 [목록] · 이전/다음이 쓴다.
+ * 위 «총 N건 · 쪽당 개수», 아래 쪽 번호. 좁은 화면은 카드. 그린 쪽의 주소와 줄 순서를 기억해 상세의 [목록] · 이전/다음이 쓴다.
  */
 export const AdminTable = ({ query, spec, columns, rows, total, bulk, empty }: Props) => {
   const router = useRouter();
@@ -201,6 +201,36 @@ export const AdminTable = ({ query, spec, columns, rows, total, bulk, empty }: P
   return (
     <SelectionContext.Provider value={selection}>
       <div className="flex flex-col gap-3">
+        {/* 위 — 총 건수(왼쪽) · 쪽당 개수(오른쪽), 표를 보기 전에 보이게(2026-12-01 사용자) */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="text-muted-foreground text-sm tabular-nums">
+            총 {total.toLocaleString('ko-KR')}건
+          </span>
+          <Select
+            items={PAGE_SIZES.map(n => ({ value: String(n), label: `${n}개씩` }))}
+            value={String(query.size)}
+            onValueChange={value => {
+              const size = Number(value);
+              // 마지막에 고른 쪽당 개수를 기억한다(서버가 다음 목록에서 읽는다)
+              document.cookie = `admin_list_size=${size}; path=/admin; max-age=31536000; samesite=lax`;
+              navigate(href({ size }));
+            }}
+          >
+            <SelectTrigger size="sm" aria-label="쪽당 개수">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent alignItemWithTrigger={false} align="end">
+              <SelectGroup>
+                {PAGE_SIZES.map(n => (
+                  <SelectItem key={n} value={String(n)}>
+                    {n}개씩
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </div>
+
         {bulk && selected.length > 0 && (
           <div className="bg-muted flex flex-wrap items-center gap-2 rounded-lg px-3 py-2">
             <span className="text-sm font-medium tabular-nums">{selected.length}개 선택</span>
@@ -282,38 +312,12 @@ export const AdminTable = ({ query, spec, columns, rows, total, bulk, empty }: P
           ))}
         </ul>
 
-        {/* 아래 — 총 건수 · 쪽당 개수 · 쪽 번호 */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="text-muted-foreground flex items-center gap-3 text-sm">
-            <span className="tabular-nums">총 {total.toLocaleString('ko-KR')}건</span>
-            <Select
-              items={PAGE_SIZES.map(n => ({ value: String(n), label: `${n}개씩` }))}
-              value={String(query.size)}
-              onValueChange={value => {
-                const size = Number(value);
-                // 마지막에 고른 쪽당 개수를 기억한다(서버가 다음 목록에서 읽는다)
-                document.cookie = `admin_list_size=${size}; path=/admin; max-age=31536000; samesite=lax`;
-                navigate(href({ size }));
-              }}
-            >
-              <SelectTrigger size="sm" aria-label="쪽당 개수">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent alignItemWithTrigger={false} align="start">
-                <SelectGroup>
-                  {PAGE_SIZES.map(n => (
-                    <SelectItem key={n} value={String(n)}>
-                      {n}개씩
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </div>
-          {pages > 1 && (
+        {/* 아래 — 쪽 번호 */}
+        {pages > 1 && (
+          <div className="flex justify-end">
             <Pager page={Math.min(query.page, pages)} pages={pages} href={page => href({ page })} />
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </SelectionContext.Provider>
   );

@@ -13,7 +13,7 @@ import {
 const m = vi.hoisted(() => ({
   permission: vi.fn(async () => ({ user: { id: 'actor' } }) as unknown),
   group: null as null | { is_locked: boolean },
-  siblings: [] as { id: string; sort: number }[],
+  siblings: [] as { id: string; sort: number; slug?: string }[],
   inserted: vi.fn(),
   versioned: vi.fn(),
   reorder: vi.fn(async () => ({ ok: true, message: '순서를 바꿨습니다.' })),
@@ -81,6 +81,13 @@ describe('createCode', () => {
     expect(res).toEqual({ ok: true, message: '코드를 더했습니다.' });
   });
 
+  it('코드 값을 비우면 저절로 정한다(직분처럼 프로그램이 이름으로 가리키지 않는 값)', async () => {
+    await createCode({ groupKey: 'STAFF_ROLE', label: '장로' });
+    const row = m.inserted.mock.calls[0]?.[0] as { code: string; label: string };
+    expect(row.label).toBe('장로');
+    expect(row.code).toMatch(/^C[0-9A-Z]+$/);
+  });
+
   it('잠긴 묶음(프로그램이 쓰는 값)에는 더하지 않는다 — DB 도 막는다', async () => {
     m.group = { is_locked: true };
     expect(
@@ -139,6 +146,17 @@ describe('createCategory', () => {
       sort: 40,
     });
     expect(res).toEqual({ ok: true, message: '분류를 더했습니다.' });
+  });
+
+  it('영문 값을 비우면 이름을 로마자로 바꿔 정한다 — 같은 묶음에 있으면 -2(2026-11-30 사용자: 영문을 짓지 않게)', async () => {
+    m.siblings = [{ id: 'x', sort: 30, slug: 'gyohoehaengsa' }];
+    await createCategory({ groupKey: 'ALBUM_CATEGORY', label: '교회행사' });
+    expect(m.inserted).toHaveBeenCalledWith({
+      group_key: 'ALBUM_CATEGORY',
+      slug: 'gyohoehaengsa-2',
+      label: '교회행사',
+      sort: 40,
+    });
   });
 
   it('같은 코드 · 이름이 있으면 «이미 있는 값»', async () => {

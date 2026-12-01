@@ -19,6 +19,7 @@ import {
 import { useAdminNavigate } from '@/domains/admin/hooks/useAdminNavigate';
 import { useKeyShortcut } from '@/domains/admin/hooks/useKeyShortcut';
 import { Button } from '@/shared/components/ui/button';
+import { DatePicker } from '@/domains/admin/components/features/DateField';
 import { Input } from '@/shared/components/ui/input';
 import {
   Select,
@@ -31,7 +32,7 @@ import {
 import { Switch } from '@/shared/components/ui/switch';
 import { HistoryIcon, RotateCcwIcon, SearchIcon } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
-import { type KeyboardEvent, useRef, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useRef, useState } from 'react';
 
 export type ListFilter = {
   name: string;
@@ -49,6 +50,8 @@ interface Props {
   /** 휴지통이 있는 목록이면 «삭제된 항목» 스위치를 그린다 */
   trashable?: boolean;
   searchPlaceholder?: string;
+  /** 막대 끝의 단추(분류 편집 등 — 서버가 그려 넘긴다) */
+  actions?: ReactNode;
 }
 
 const ALL = '__all__';
@@ -84,13 +87,12 @@ export const ListToolbar = ({
   filters = [],
   trashable,
   searchPlaceholder,
+  actions,
 }: Props) => {
   const navigate = useAdminNavigate();
   const router = useRouter();
   const pathname = usePathname();
   const inputRef = useRef<HTMLInputElement>(null);
-  const fromRef = useRef<HTMLInputElement>(null);
-  const toRef = useRef<HTMLInputElement>(null);
   const [drafts, setDrafts] = useState<Drafts>({ q: query.q, from: query.from, to: query.to });
   // 적용한 뒤 손댄 칸 — 주소가 바뀌어도 이 칸의 값은 지우지 않는다
   const [dirty, setDirty] = useState(CLEAN);
@@ -124,8 +126,8 @@ export const ListToolbar = ({
     ])
   );
   const resettable = canResetList(query, spec);
-  const [partialDates, setPartialDates] = useState<{ from?: boolean; to?: boolean }>({});
-  const datesReady = canApplyDates(drafts, applied, partialDates);
+  // 기간은 달력으로 고른다 — 반쯤 친 날짜가 생기지 않는다(예전 날짜 칸의 badInput 처리는 없앴다)
+  const datesReady = canApplyDates(drafts, applied);
 
   const go = (next: ListQuery) => {
     const href = listQueryHref(pathname, next, {}, spec);
@@ -153,9 +155,7 @@ export const ListToolbar = ({
     if (value !== applied.q) apply({ q: value });
   };
   const applyDates = () => {
-    // 빈 칸에 연도만 친 것처럼 값('')이 안 바뀐 반쯤 입력은 onChange 가 오지 않는다 — 누르는 순간 칸을 직접 본다
-    if (!datesReady || fromRef.current?.validity.badInput || toRef.current?.validity.badInput)
-      return;
+    if (!datesReady) return;
     setDirty(d => ({ ...d, from: false, to: false }));
     apply({ from: drafts.from, to: drafts.to });
   };
@@ -163,9 +163,6 @@ export const ListToolbar = ({
   const replaceAll = (next: ListQuery) => {
     setDrafts({ q: next.q, from: next.from, to: next.to });
     // 반쯤 친 날짜 칸은 값이 '' 라 React 가 다시 쓰지 않는다 — 칸을 직접 비우고 «반쯤» 표시도 지운다
-    if (fromRef.current && fromRef.current.validity.badInput) fromRef.current.value = '';
-    if (toRef.current && toRef.current.validity.badInput) toRef.current.value = '';
-    setPartialDates({});
     setDirty(CLEAN);
     setSent(next);
   };
@@ -192,7 +189,7 @@ export const ListToolbar = ({
       // 브라우저 입력 검사(min · max · 반쯤 친 날짜) 말풍선이 검색을 막지 않게 — 날짜는 [적용] 이 직접 본다
       noValidate
       className="flex flex-wrap items-center gap-2"
-      // 검색 버튼이 없다 — 칸마다 Enter 를 직접 받고, 한글 입력 중의 Enter(칸이 건너뛴 것)는 여기서 받는다.
+      // [검색] 단추와 한글 입력 중의 Enter(칸이 건너뛴 것)는 여기서 받는다 — 칸의 Enter 는 칸이 직접 받는다.
       // 날짜 칸의 Enter 는 칸에서 막아(preventDefault) 이 제출로 오지 않는다.
       onSubmit={e => {
         e.preventDefault();
@@ -267,6 +264,13 @@ export const ListToolbar = ({
           )}
         </div>
       )}
+      {spec.searchInUrl !== false && (
+        // Enter 를 모르는 사람도 찾을 수 있게(2026-11-30 사용자) — 찾기는 회색(ADR 0029)
+        <Button type="submit" variant="neutral">
+          <SearchIcon data-icon="inline-start" />
+          검색
+        </Button>
+      )}
 
       {filters.map(f => (
         <Select
@@ -299,48 +303,26 @@ export const ListToolbar = ({
 
       {spec.dateRange && (
         <div className="flex items-center gap-1">
-          <label htmlFor="list-from" className="sr-only">
-            시작일
-          </label>
-          <Input
-            ref={fromRef}
+          <DatePicker
             id="list-from"
-            type="date"
+            aria-label="시작일"
+            placeholder="시작일"
             value={drafts.from}
             max={drafts.to || undefined}
-            onChange={e => {
-              edit('from', e.target.value);
-              setPartialDates(p => ({ ...p, from: e.target.validity.badInput }));
-            }}
-            onKeyDown={e => {
-              if (!isEnter(e)) return;
-              e.preventDefault();
-              applyDates();
-            }}
-            className="w-36"
+            onChange={v => edit('from', v)}
+            className="w-44"
           />
           <span aria-hidden className="text-muted-foreground text-sm">
             ~
           </span>
-          <label htmlFor="list-to" className="sr-only">
-            끝일
-          </label>
-          <Input
-            ref={toRef}
+          <DatePicker
             id="list-to"
-            type="date"
+            aria-label="끝일"
+            placeholder="끝일"
             value={drafts.to}
             min={drafts.from || undefined}
-            onChange={e => {
-              edit('to', e.target.value);
-              setPartialDates(p => ({ ...p, to: e.target.validity.badInput }));
-            }}
-            onKeyDown={e => {
-              if (!isEnter(e)) return;
-              e.preventDefault();
-              applyDates();
-            }}
-            className="w-36"
+            onChange={v => edit('to', v)}
+            className="w-44"
           />
           {datesReady && (
             <Button type="button" variant="outline" onClick={applyDates}>
@@ -358,11 +340,12 @@ export const ListToolbar = ({
       )}
 
       {resettable && (
-        <Button type="button" variant="ghost" size="sm" onClick={reset}>
+        <Button type="button" variant="neutral" size="sm" onClick={reset}>
           <RotateCcwIcon data-icon="inline-start" />
           초기화
         </Button>
       )}
+      {actions}
       {/* 보이지 않는 제출 버튼 — 입력칸(조건 고르기가 넣는 숨은 칸 포함)이 여럿인 폼은 제출 버튼이 없으면 브라우저가
           Enter 로 제출하지 않는다. 그러면 한글 입력 중의 Enter · 휴대폰 «검색» 키(칸이 건너뛴 것)가 아무 일도 하지 않는다 */}
       <button type="submit" tabIndex={-1} aria-hidden className="sr-only" />

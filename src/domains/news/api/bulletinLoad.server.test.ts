@@ -10,6 +10,7 @@ const file = (sort: number, kind = 'IMAGE') => ({
   width: kind === 'IMAGE' ? 1200 : null,
   height: kind === 'IMAGE' ? 854 : null,
   sort,
+  variants: null as unknown,
 });
 
 describe('toIssues', () => {
@@ -26,11 +27,13 @@ describe('toIssues', () => {
             src: `${BASE}/storage/v1/object/public/media/bulletin/l/1.webp`,
             width: 1200,
             height: 854,
+            variants: [],
           },
           {
             src: `${BASE}/storage/v1/object/public/media/bulletin/l/2.webp`,
             width: 1200,
             height: 854,
+            variants: [],
           },
         ],
       },
@@ -47,5 +50,22 @@ describe('toIssues', () => {
         BASE
       )
     ).toEqual([]);
+  });
+
+  it('폭별 파일(올릴 때 만든 640 · 960 …)도 공개 주소로, 가로 오름차순 — 작은 칸(쪽 고르기)이 작은 파일을 받는다', () => {
+    const withVariants = {
+      ...file(1),
+      variants: [
+        [960, 'bulletin/l/1-960.webp'],
+        [640, 'bulletin/l/1-640.webp'],
+      ],
+    };
+    expect(
+      toIssues([{ date: '2026-11-29', file_lists: { files: [withVariants] } }], BASE)[0].pages[0]
+        .variants
+    ).toEqual([
+      [640, `${BASE}/storage/v1/object/public/media/bulletin/l/1-640.webp`],
+      [960, `${BASE}/storage/v1/object/public/media/bulletin/l/1-960.webp`],
+    ]);
   });
 });

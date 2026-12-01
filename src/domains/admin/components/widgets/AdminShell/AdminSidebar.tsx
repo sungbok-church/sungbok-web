@@ -39,7 +39,8 @@ import {
   SidebarRail,
   useSidebar,
 } from '@/shared/components/ui/sidebar';
-import { ChevronRightIcon, ChurchIcon, CircleIcon } from 'lucide-react';
+import { AdminBrandIcon, AdminBrandMark } from '@/shared/components/features/BrandProvider';
+import { ChevronRightIcon, CircleIcon } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 
 import { UserMenu } from './UserMenu';
@@ -74,11 +75,18 @@ export const AdminSidebar = ({ nav, user, userName }: Props) => {
           <SidebarMenuItem>
             <SidebarMenuButton
               size="lg"
-              tooltip="관리자 첫 화면"
+              tooltip="대시보드"
               render={<IntentLink href="/admin" onClick={closeSheet} />}
             >
-              <span className="bg-sidebar-primary text-sidebar-primary-foreground flex aspect-square size-8 items-center justify-center rounded-md">
-                <ChurchIcon aria-hidden />
+              {/* 올린 로고가 있으면 그 그림(«로고 · 파비콘», 2026-12-01) — 펼치면 높이에 맞춘 로고, 접으면(아이콘만) 정사각형 파비콘 */}
+              <span className="flex shrink-0 group-data-[collapsible=icon]:hidden">
+                <AdminBrandMark
+                  tileClassName="aspect-square size-8 rounded-md"
+                  logoClassName="h-8 max-w-24"
+                />
+              </span>
+              <span className="hidden shrink-0 group-data-[collapsible=icon]:flex">
+                <AdminBrandIcon className="aspect-square size-8 rounded-md" />
               </span>
               <span className="grid flex-1 text-left leading-tight">
                 <span className="truncate text-sm font-semibold">성복교회</span>
@@ -95,7 +103,7 @@ export const AdminSidebar = ({ nav, user, userName }: Props) => {
             <SidebarGroupLabel>메뉴</SidebarGroupLabel>
             <SidebarMenu>
               {nav.map(group => {
-                // 묶음 밖의 화면(첫 화면)은 바로 가는 항목
+                // 묶음 밖의 화면(대시보드)은 바로 가는 항목
                 if (!group.label) {
                   return group.items.map(item => (
                     <LeafItem

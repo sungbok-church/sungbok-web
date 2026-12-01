@@ -1,10 +1,12 @@
 // 콘텐츠 미리보기(설계 6.10 — 사용자 결정 2026-11-20) — 등록 · 수정 화면이 저장하지 않은 지금 값을 미리보기 틀(iframe)에 보낸다.
 // 서버에 아무것도 남기지 않는다. 틀은 같은 출처(관리자 주소 아래)이고, 같은 출처의 메시지만 받는다.
+import type { WorshipDayCode } from '@/domains/home/api/worshipSchedule';
 import type { Album, BulletinIssue } from '@/domains/news/api/news.types';
 import type { DepartmentSlug } from '@/domains/next-generation/config/departmentSlug';
 import type { Resource } from '@/domains/resources/api/resource.types';
 import type { Sermon } from '@/domains/worship-video/api/worshipVideo.types';
 import { storagePublicUrl } from '@/shared/lib/storageUrl';
+import { toUploadedPhoto } from '@/shared/lib/uploadedPhoto';
 
 import { MEDIA_BUCKET } from './fileUpload';
 import type { FileItem } from './input/fileInput';
@@ -18,6 +20,11 @@ export const ADMIN_PREVIEW_PATH = '/admin/preview/';
 export const PREVIEW_READY = 'admin:preview-ready';
 /** 지금 값(화면 → 틀) — 칸을 고칠 때마다 다시 보낸다 */
 export const PREVIEW_VALUES = 'admin:preview-values';
+/** 고치는 자리로 옮기기(화면 → 틀) — 수정 화면 C안에서 탭을 바꾸면 미리보기가 그 자리로 간다 */
+export const PREVIEW_SCROLL = 'admin:preview-scroll';
+/** 옮길 수 있는 자리 — 맨 위 · LP 턴테이블(홈 히어로) · 정보 · 사진(다음세대 부서). 공개 화면의 data-preview-target */
+export const PREVIEW_TARGETS = ['top', 'lp', 'info', 'photos'] as const;
+export type PreviewTarget = (typeof PREVIEW_TARGETS)[number];
 
 /** 미리보기 폭 — 실제 기기처럼 배치가 바뀌게 틀의 폭을 바꾼다 */
 export const PREVIEW_WIDTHS = [
@@ -63,6 +70,8 @@ export type DepartmentPreviewValues = {
   extra: string;
   photos: FileItem[];
   staff: { name: string; roleLabel: string; greeting: string; photo: FileItem | null }[];
+  /** 고치는 중인 예배 줄(요일 값 · «HH:MM» · 장소) — 시각이 빈 줄은 틀이 뺀다 */
+  worship: { day: WorshipDayCode; startsAt: string; place: string }[];
 };
 
 /** 홈 히어로 — 종류 · 대표 사진(한 장) · 유튜브 주소(글자 그대로 — 틀이 영상 id 로 바꾼다) */
@@ -70,6 +79,11 @@ export type HomeHeroPreviewValues = {
   kind: 'PHOTO' | 'YOUTUBE';
   photo: FileItem | null;
   video: string;
+  /** LP 영상(유튜브 주소 · 글자 그대로) — 틀이 영상 id 로 바꾼다. 채널 칩은 끄면 null */
+  youthVideo: string;
+  youthEyebrow: string;
+  youthTitle: string;
+  youthChannel: { label: string; href: string } | null;
 };
 
 /** 메뉴마다 보내는 값 */
@@ -94,7 +108,9 @@ const PREVIEW_MENUS: readonly string[] = [
 ];
 
 export type PreviewMessage =
-  { type: typeof PREVIEW_READY } | ({ type: typeof PREVIEW_VALUES } & PreviewPayload);
+  | { type: typeof PREVIEW_READY }
+  | { type: typeof PREVIEW_SCROLL; target: PreviewTarget }
+  | ({ type: typeof PREVIEW_VALUES } & PreviewPayload);
 
 /** postMessage 를 받을 때 — 같은 출처 · 정한 모양만. 아니면 null */
 export const readPreviewMessage = (
@@ -102,9 +118,16 @@ export const readPreviewMessage = (
   origin: string
 ): PreviewMessage | null => {
   if (event.origin !== origin) return null;
-  const data = event.data as { type?: unknown; menu?: unknown; values?: unknown } | null;
+  const data = event.data as {
+    type?: unknown;
+    menu?: unknown;
+    values?: unknown;
+    target?: unknown;
+  } | null;
   if (!data || typeof data !== 'object') return null;
   if (data.type === PREVIEW_READY) return { type: PREVIEW_READY };
+  if (data.type === PREVIEW_SCROLL && (PREVIEW_TARGETS as readonly unknown[]).includes(data.target))
+    return { type: PREVIEW_SCROLL, target: data.target as PreviewTarget };
   if (
     data.type === PREVIEW_VALUES &&
     typeof data.menu === 'string' &&
@@ -121,12 +144,9 @@ export const toPreviewIssue = (values: BulletinPreviewValues, baseUrl: string): 
   status: 'published',
   date: values.date,
   pages: values.pages
-    .filter(p => p.kind === 'IMAGE' && p.width && p.height)
-    .map(p => ({
-      src: storagePublicUrl(baseUrl, MEDIA_BUCKET, p.path),
-      width: p.width as number,
-      height: p.height as number,
-    })),
+    .filter(p => p.kind === 'IMAGE')
+    // 원본 + 폭별 파일(크기를 모르는 그림은 뺀다)
+    .flatMap(p => toUploadedPhoto(baseUrl, p) ?? []),
 });
 
 /** 주일광고 · 성복의 뜰 폼의 지금 값 → 공개 «영상 한 편» 화면(SermonWatchPage)의 영상. 영상이 없으면 null */
@@ -149,12 +169,9 @@ export const toPreviewAlbum = (values: AlbumPreviewValues, baseUrl: string): Alb
   title: values.title,
   category: values.categoryLabel,
   images: values.images
-    .filter(p => p.kind === 'IMAGE' && p.width && p.height)
-    .map(p => ({
-      src: storagePublicUrl(baseUrl, MEDIA_BUCKET, p.path),
-      width: p.width as number,
-      height: p.height as number,
-    })),
+    .filter(p => p.kind === 'IMAGE')
+    // 원본 + 폭별 파일(크기를 모르는 그림은 뺀다)
+    .flatMap(p => toUploadedPhoto(baseUrl, p) ?? []),
 });
 
 /** 설교 시트지 폼의 지금 값 → 공개 «문서 열람»(ResourceViewPage)의 한 건과 영상 링크(미리보기는 유튜브로) */

@@ -1,3 +1,4 @@
+import { loadWorshipServices } from '@/domains/home/api/worshipLoad.server';
 import { WorshipTimesTable } from '@/domains/home/components/widgets/WorshipTimes/WorshipTimesTable';
 import { Directions } from '@/domains/location/components/widgets/Directions';
 import { SectionShell } from '@/shared/components/layout/SectionShell';
@@ -5,7 +6,8 @@ import { SectionShell } from '@/shared/components/layout/SectionShell';
 // 처음 오는 분이 어디로·언제를 한 페이지에서 본다. 위치(지도·주소·주차·대중교통)가 먼저, 예배 시간이 다음.
 // 지도는 홈에 있던 섹션을 옮겨 왔고(2026-11-16, ADR 0015), 예배 시간표는 예배 메뉴의 «예배 안내»에서
 // 옮겨 왔다(2026-11-12, 예배 메뉴는 영상만) — 홈 예배 시간 섹션과 같은 부품(WorshipTimesTable).
-export default function Page() {
+export default async function Page() {
+  const worship = await loadWorshipServices();
   return (
     <SectionShell section="location">
       <section aria-labelledby="directions-title">
@@ -20,7 +22,12 @@ export default function Page() {
         <h2 id="worship-times-title" className="text-b1-text text-h3 mb-5 text-balance md:mb-6">
           예배 시간
         </h2>
-        <WorshipTimesTable />
+        {/* 예배가 없으면(모두 지웠거나 DB 를 못 읽음) 표 대신 한 줄 — 구역은 늘 둔다(#worship-times 로 오는 주소) */}
+        {worship.length > 0 ? (
+          <WorshipTimesTable services={worship} />
+        ) : (
+          <p className="text-b1-sub text-body m-0">예배 시간을 준비하고 있습니다.</p>
+        )}
       </section>
     </SectionShell>
   );

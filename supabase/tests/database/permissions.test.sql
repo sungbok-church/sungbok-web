@@ -603,7 +603,7 @@ select throws_ok(
 );
 select throws_ok(
   $$insert into public.group_permissions (group_id, menu_id, action)
-    select '00000000-0000-7000-8000-000000000030', id, 'CREATE' from public.menus where area = 'ADMIN' and key = 'home-hero'$$,
+    select '00000000-0000-7000-8000-000000000030', id, 'CREATE' from public.menus where area = 'ADMIN' and key = 'brand'$$,
   '23514', null, '메뉴에 없는 기능은 권한으로 줄 수 없다(«전체 관리» 여도)'
 );
 select throws_ok(

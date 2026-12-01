@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
-import { loadAlbum } from './album.server';
+import { loadAlbum, loadOtherAlbumTitles } from './album.server';
 
 const ID = '0190a0b0-0000-7000-8000-0000000000b1';
 const file = (sort: number) => ({
@@ -52,5 +52,37 @@ describe('loadAlbum', () => {
   });
   it('없으면 null', async () => {
     expect(await loadAlbum(clientWith(null), ID)).toBeNull();
+  });
+  it('그림의 폭별 파일도 읽는다 — 수정해 저장할 때 빠지지 않게(2026-12-01)', async () => {
+    let columns = '';
+    const c = { eq: () => c, maybeSingle: async () => ({ data: null, error: null }) };
+    await loadAlbum(
+      {
+        from: () => ({
+          select: (cols: string) => {
+            columns = cols;
+            return c;
+          },
+        }),
+      } as never,
+      ID
+    );
+    expect(columns).toMatch(/files\([^)]*variants/);
+  });
+});
+
+describe('loadOtherAlbumTitles — «올리기 전 확인» 이 쓰는 다른 앨범 제목', () => {
+  it('휴지통에 없는 앨범의 제목, 고치는 앨범은 뺀다', async () => {
+    const neq = vi.fn(async () => ({ data: [{ title: '여름성경학교' }], error: null }));
+    const is = vi.fn(() => ({ neq }));
+    const client = { from: () => ({ select: () => ({ is }) }) } as never;
+    expect(await loadOtherAlbumTitles(client, ID)).toEqual(['여름성경학교']);
+    expect(is).toHaveBeenCalledWith('deleted_at', null);
+    expect(neq).toHaveBeenCalledWith('id', ID);
+  });
+  it('읽지 못하면 null — 화면이 «같은 날 · 같은 제목» 을 맞음으로 잘못 보이지 않게', async () => {
+    const neq = vi.fn(async () => ({ data: null, error: { message: 'x' } }));
+    const client = { from: () => ({ select: () => ({ is: () => ({ neq }) }) }) } as never;
+    expect(await loadOtherAlbumTitles(client, ID)).toBeNull();
   });
 });

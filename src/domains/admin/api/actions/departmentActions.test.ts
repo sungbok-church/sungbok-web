@@ -14,6 +14,10 @@ const m = vi.hoisted(() => ({
   updateTag: vi.fn(),
   revalidatePath: vi.fn(),
   lists: 0,
+  current: null as {
+    photos_list_id: string;
+    department_staff: { id: string; photo_list_id: string | null }[];
+  } | null,
 }));
 
 vi.mock('next/cache', () => ({ updateTag: m.updateTag, revalidatePath: m.revalidatePath }));
@@ -23,9 +27,14 @@ vi.mock('../server/adminContext.server', () => ({
   ),
   NO_PERMISSION: { ok: false, error: { code: 'NO_PERMISSION', message: '권한이 없습니다.' } },
 }));
-vi.mock('../server/fileList.server', () => ({ writeFileList: m.write }));
+vi.mock('../server/fileList.server', () => ({ keepFileList: m.write }));
 vi.mock('@/shared/api/supabase/serverClient.server', () => ({
   createSupabaseServerClient: vi.fn(async () => ({
+    from: () => ({
+      select: () => ({
+        eq: () => ({ maybeSingle: async () => ({ data: m.current, error: null }) }),
+      }),
+    }),
     rpc: async (name: string, args: unknown) =>
       name === 'my_department_limit' ? { data: m.limit, error: null } : m.rpc(name, args),
   })),
@@ -59,6 +68,7 @@ beforeEach(() => {
   m.allowed = true;
   m.limit = null;
   m.lists = 0;
+  m.current = null;
   m.write.mockImplementation(async () => ({
     ok: true,
     data: { listId: `0190a0b0-0000-7000-8000-0000000000e${++m.lists}` },
@@ -68,11 +78,37 @@ beforeEach(() => {
 afterEach(() => vi.clearAllMocks());
 
 describe('saveDepartment', () => {
+  it('사진 · 담당자 사진은 지금 묶음 id 를 함께 넘겨 같으면 그대로 쓰게 한다(새 담당자 · 지금 묶음이 없으면 null)', async () => {
+    m.current = {
+      photos_list_id: 'L-photos',
+      department_staff: [{ id: STAFF, photo_list_id: 'L-staff' }],
+    };
+    await saveDepartment(input);
+    expect(m.write).toHaveBeenNthCalledWith(
+      1,
+      expect.anything(),
+      'departments',
+      expect.anything(),
+      'L-photos'
+    );
+    expect(m.write).toHaveBeenNthCalledWith(
+      2,
+      expect.anything(),
+      'departments',
+      expect.anything(),
+      'L-staff'
+    );
+  });
+
   it('사진 · 담당자 사진을 새 묶음에 적고 한 번에 저장한다 — 공개 태그 갱신', async () => {
     const res = await saveDepartment(input);
-    expect(m.write).toHaveBeenNthCalledWith(1, expect.anything(), 'departments', [
-      expect.objectContaining({ path: input.photos[0].path, variants: input.photos[0].variants }),
-    ]);
+    expect(m.write).toHaveBeenNthCalledWith(
+      1,
+      expect.anything(),
+      'departments',
+      [expect.objectContaining({ path: input.photos[0].path, variants: input.photos[0].variants })],
+      null
+    );
     expect(m.write).toHaveBeenCalledTimes(2); // 사진 없는 담당자는 묶음을 만들지 않는다
     expect(m.rpc).toHaveBeenCalledWith('save_department', {
       p_slug: 'LOWER_ELEMENTARY',
@@ -112,5 +148,48 @@ describe('saveDepartment', () => {
     m.allowed = false;
     expect(await saveDepartment(input)).toMatchObject({ error: { code: 'NO_PERMISSION' } });
     expect(m.write).not.toHaveBeenCalled();
+  });
+
+  it('예배 줄을 넘기면 함께 저장하고 예배 시간표 태그도 지운다', async () => {
+    const W = '0190a0b0-0000-7000-8000-0000000000f1';
+    await saveDepartment({
+      ...input,
+      worship: {
+        rows: [
+          {
+            id: W,
+            day: 'SUNDAY',
+            name: '유년부',
+            startsAt: '11:30',
+            place: '소망성전 2F',
+            note: '',
+          },
+        ],
+        seen: [{ id: W, updatedAt: 'w1' }],
+      },
+    });
+    expect(m.rpc).toHaveBeenCalledWith(
+      'save_department',
+      expect.objectContaining({
+        p_worship: [
+          {
+            id: W,
+            day: 'SUNDAY',
+            name: '유년부',
+            starts_at: '11:30',
+            place: '소망성전 2F',
+            note: '',
+          },
+        ],
+        p_worship_seen: [{ id: W, updated_at: 'w1' }],
+      })
+    );
+    expect(m.updateTag).toHaveBeenCalledWith('worship');
+  });
+
+  it('예배 줄을 넘기지 않으면 예배는 그대로', async () => {
+    await saveDepartment(input);
+    expect(m.rpc.mock.calls[0][1]).not.toHaveProperty('p_worship');
+    expect(m.updateTag).not.toHaveBeenCalledWith('worship');
   });
 });

@@ -35,7 +35,7 @@ describe('albumCreateSchema', () => {
   });
   it('그림이 없거나 너무 많거나 다른 메뉴의 파일이면 안 된다', () => {
     const r = albumCreateSchema.safeParse({ ...valid, images: [] });
-    expect(r.error?.issues[0]?.message).toBe('그림을 한 장 이상 올려 주세요.');
+    expect(r.error?.issues[0]?.message).toBe('사진을 한 장 이상 올려 주세요.');
     const many = Array.from({ length: MAX_ALBUM_IMAGES + 1 }, () => image(2));
     expect(albumCreateSchema.safeParse({ ...valid, images: many }).success).toBe(false);
     const other = { ...image(2), path: image(2).path.replace('album/', 'bulletin/') };

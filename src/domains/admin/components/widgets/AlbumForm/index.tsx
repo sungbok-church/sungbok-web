@@ -11,8 +11,10 @@ import {
 } from '@/domains/admin/components/features/AdminForm';
 import { CategoryField } from '@/domains/admin/components/features/CategoryField';
 import { ContentFormActions } from '@/domains/admin/components/features/ContentFormActions';
+import { EditWithPreview } from '@/domains/admin/components/features/EditWithPreview';
 import { FileListField } from '@/domains/admin/components/features/FileListField';
 import { PreviewDialog } from '@/domains/admin/components/features/PreviewDialog';
+import { UploadChecks } from '@/domains/admin/components/features/UploadChecks';
 import { useAdminNavigate } from '@/domains/admin/hooks/useAdminNavigate';
 import {
   useFormDraft,
@@ -23,6 +25,7 @@ import type { ActionResult } from '@/domains/admin/lib/actionResult';
 import { albumFormSchema, MAX_ALBUM_IMAGES } from '@/domains/admin/lib/input/albumInput';
 import type { FileItem } from '@/domains/admin/lib/input/fileInput';
 import { notifyResult } from '@/domains/admin/lib/notify';
+import { albumChecks } from '@/domains/admin/lib/uploadChecks';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/shared/components/ui/field';
 import { useForm, useStore } from '@tanstack/react-form';
@@ -40,6 +43,8 @@ interface Props {
   /** 사용자 · 분류 목록을 아직 받지 못했다 — 폼은 바로 쓰고 분류 칸만 비어 있다가 채워진다, 임시 저장은 받은 뒤부터(ADR 0027) */
   pending?: boolean;
   editing?: { id: string; updatedAt: string; status: Status };
+  /** 다른 앨범(휴지통 제외 · 고치는 앨범 빼고)의 제목 — «올리기 전 확인»(같은 제목) */
+  existingTitles?: readonly string[] | null;
 }
 
 const LIST = '/admin/album';
@@ -56,6 +61,7 @@ export const AlbumForm = ({
   canAddCategory,
   editing,
   pending = false,
+  existingTitles = [],
 }: Props) => {
   const navigate = useAdminNavigate();
   const [uploading, setUploading] = useState(false);
@@ -92,6 +98,7 @@ export const AlbumForm = ({
   };
 
   const values = useStore(form.store, s => s.values);
+  const attempted = useStore(form.store, s => s.submissionAttempts > 0);
   const dirty = useStore(form.store, s => s.isDirty);
   const submitting = useStore(form.store, s => s.isSubmitting);
   const draft = useFormDraft<Values>({
@@ -119,66 +126,96 @@ export const AlbumForm = ({
         saveAsIs();
       }}
     >
-      <Card>
-        <CardContent>
-          <FieldGroup>
-            {draft.available && (
-              <DraftNotice
-                onDiscard={draft.discard}
-                onRestore={() =>
-                  draft.restore(saved => {
-                    if (typeof saved.title === 'string') form.setFieldValue('title', saved.title);
-                    if (typeof saved.categoryId === 'string')
-                      form.setFieldValue('categoryId', saved.categoryId);
-                    if (saved.images) form.setFieldValue('images', saved.images);
-                  })
-                }
-              />
-            )}
-            <form.Field name="title">
-              {field => (
-                <TextField field={field} id="album-title" label="제목" required max={200} />
-              )}
-            </form.Field>
-            <form.Field name="categoryId">
-              {field => (
-                <CategoryField
-                  id="album-category"
-                  groupKey="ALBUM_CATEGORY"
-                  options={categories}
-                  value={field.state.value}
-                  onChange={next => field.handleChange(next)}
-                  canAdd={canAddCategory}
-                  errors={field.state.meta.errors}
-                />
-              )}
-            </form.Field>
-            <form.Field name="images">
-              {field => (
-                <Field data-invalid={!field.state.meta.isValid || undefined}>
-                  <FieldLabel id="album-images-label" htmlFor="album-images">
-                    그림 <RequiredMark />
-                  </FieldLabel>
-                  <FileListField
-                    id="album-images"
-                    labelId="album-images-label"
-                    menuKey="album"
-                    kinds={['IMAGE']}
-                    itemLabel="번째 그림"
-                    max={MAX_ALBUM_IMAGES}
+      {draft.available && (
+        <DraftNotice
+          onDiscard={draft.discard}
+          onRestore={() =>
+            draft.restore(saved => {
+              if (typeof saved.title === 'string') form.setFieldValue('title', saved.title);
+              if (typeof saved.categoryId === 'string')
+                form.setFieldValue('categoryId', saved.categoryId);
+              if (saved.images) form.setFieldValue('images', saved.images);
+            })
+          }
+        />
+      )}
+      <EditWithPreview
+        payload={
+          values.images.length > 0
+            ? {
+                menu: 'album',
+                values: { title: values.title, categoryLabel, images: values.images },
+              }
+            : null
+        }
+        empty="사진을 올리면 공개 앨범 화면이 여기에 보입니다."
+        title="앨범 미리보기"
+      >
+        <Card>
+          <CardContent>
+            <FieldGroup>
+              <form.Field name="title">
+                {field => (
+                  <TextField field={field} id="album-title" label="제목" required max={200} />
+                )}
+              </form.Field>
+              <form.Field name="categoryId">
+                {field => (
+                  <CategoryField
+                    id="album-category"
+                    groupKey="ALBUM_CATEGORY"
+                    options={categories}
                     value={field.state.value}
                     onChange={next => field.handleChange(next)}
-                    onBusyChange={setUploading}
-                    disabled={submitting}
-                    invalid={!field.state.meta.isValid}
+                    canAdd={canAddCategory}
+                    errors={field.state.meta.errors}
                   />
-                  <FieldError errors={field.state.meta.errors} />
-                </Field>
+                )}
+              </form.Field>
+              <form.Field name="images">
+                {field => (
+                  <Field data-invalid={!field.state.meta.isValid || undefined}>
+                    <FieldLabel id="album-images-label" htmlFor="album-images">
+                      사진 <RequiredMark />
+                    </FieldLabel>
+                    <FileListField
+                      id="album-images"
+                      labelId="album-images-label"
+                      menuKey="album"
+                      kinds={['IMAGE']}
+                      // 폭별 파일(640 · 960 · 1280 · 1920)도 만든다 — 공개 목록 · 썸네일이 작은 파일을 받게(2026-12-01 사용자)
+                      variants
+                      itemLabel="번째 사진"
+                      pickLabel="사진 올리기"
+                      max={MAX_ALBUM_IMAGES}
+                      value={field.state.value}
+                      onChange={next => field.handleChange(next)}
+                      onBusyChange={setUploading}
+                      disabled={submitting}
+                      invalid={!field.state.meta.isValid}
+                    />
+                    <FieldError errors={field.state.meta.errors} />
+                  </Field>
+                )}
+              </form.Field>
+              {/* 다른 앨범 제목을 받기 전(새 앨범 화면이 막 열린 때)에는 «같은 제목» 을 판단할 수 없어 그리지 않는다 */}
+              {/* 놓치기 쉬운 것 — 제목 · 같은 제목 · 장수 · 목록 썸네일이 될 첫 장(2026-11-30 사용자) */}
+              {!pending && (
+                <UploadChecks
+                  attempted={attempted}
+                  checks={albumChecks({
+                    title: values.title,
+                    images: values.images,
+                    // 읽지 못했으면(null) «같은 제목» 을 판단하지 않는다
+                    existingTitles: existingTitles ?? [],
+                    max: MAX_ALBUM_IMAGES,
+                  })}
+                />
               )}
-            </form.Field>
-          </FieldGroup>
-        </CardContent>
-      </Card>
+            </FieldGroup>
+          </CardContent>
+        </Card>
+      </EditWithPreview>
 
       <form.Subscribe selector={s => s.isSubmitting}>
         {submitting => (

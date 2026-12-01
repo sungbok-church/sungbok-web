@@ -31,9 +31,13 @@ interface Props {
   resource: Resource;
   /** 연결된 설교 영상을 볼 주소 — 서버가 찾아 준다(sermonLinkFor). 영상이 없는 자료는 빈 배열 */
   videoLinks: readonly SermonLink[];
+  /** «자료 목록» 돌아가기 — 관리자 미리보기는 끈다(목록이 없는 틀 — 2026-12-01 사용자) */
+  backLink?: boolean;
 }
 
-const ACTION = 'text-label min-h-11 px-4';
+// 휴대폰 · 태블릿은 제목 아래 한 줄을 나눠 갖고(단추 크기가 같다 — 글자는 꺾지 않고 모자라면 단추째 다음 줄로),
+// PC 는 제목 오른쪽에 글자 폭대로(2026-12-01 사용자)
+const ACTION = 'text-label min-h-11 flex-1 whitespace-nowrap px-4 lg:flex-none';
 const PRIMARY_BTN =
   'bg-b1-accent text-b1-surface hover:bg-b1-accent/90 duration-fast inline-flex items-center justify-center gap-2 rounded-md font-bold transition-colors';
 
@@ -43,7 +47,7 @@ const PRIMARY_BTN =
  * 자료의 실제 형태대로 그린다: 미리보기가 있으면 열람기, 없으면(한글 파일) 내려받아 보라는 안내.
  * 원본 파일이 없는 자료(이미지로만 제공)에는 «내려받기» 를 만들지 않고 보고 있는 쪽을 저장하는 «이미지 저장» 을 둔다.
  */
-export const ResourceViewPage = ({ resource: r, videoLinks }: Props) => {
+export const ResourceViewPage = ({ resource: r, videoLinks, backLink = true }: Props) => {
   const headId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const lenis = useLenis(); // 사이트 스크롤은 Lenis 가 맡는다(_provider)
@@ -82,43 +86,47 @@ export const ResourceViewPage = ({ resource: r, videoLinks }: Props) => {
 
   return (
     <div ref={rootRef} className="mx-auto max-w-[1050px]">
-      <Link
-        href={resourcePath(r.section)}
-        // 목록의 보던 자리로 돌아간다 — 화면 위치는 목록 화면이 맞춘다(ResourceListPage)
-        scroll={false}
-        onClick={e => {
-          if (isPlainClick(e)) markListReturn(r.section); // 새 탭으로 열면 이 탭은 돌아가지 않는다
-        }}
-        className={cn(
-          'text-b1-sub hover:text-b1-accent text-label duration-fast -mt-2 mb-2 inline-flex min-h-11 items-center gap-2 rounded transition-colors',
-          FOCUS
-        )}
-      >
-        <ArrowLeft aria-hidden className="size-4" />
-        자료 목록
-      </Link>
+      {backLink && (
+        <Link
+          href={resourcePath(r.section)}
+          // 목록의 보던 자리로 돌아간다 — 화면 위치는 목록 화면이 맞춘다(ResourceListPage)
+          scroll={false}
+          onClick={e => {
+            if (isPlainClick(e)) markListReturn(r.section); // 새 탭으로 열면 이 탭은 돌아가지 않는다
+          }}
+          className={cn(
+            'text-b1-sub hover:text-b1-accent text-label duration-fast -mt-2 mb-2 inline-flex min-h-11 items-center gap-2 rounded transition-colors',
+            FOCUS
+          )}
+        >
+          <ArrowLeft aria-hidden className="size-4" />
+          자료 목록
+        </Link>
+      )}
 
       <article
         aria-labelledby={headId}
         className="border-b1-border bg-b1-placeholder overflow-hidden rounded-xl border"
       >
-        <header className="border-b1-border bg-b1-surface border-b px-4 py-4 md:px-6 md:py-5">
-          <p className="text-b1-accent text-caption font-bold">{groupLabel(r)}</p>
-          <h2
-            id={headId}
-            className="text-b1-text text-h3 mt-1.5 font-bold tracking-[-0.02em] wrap-anywhere"
-          >
-            {r.title}
-          </h2>
-          {meta.length > 0 && (
-            <p className="text-b1-sub text-caption mt-2 flex flex-wrap gap-x-3.5 gap-y-1 tabular-nums">
-              {meta.map((v, i) => (
-                <span key={i}>{v}</span>
-              ))}
-            </p>
-          )}
+        <header className="border-b1-border bg-b1-surface border-b px-4 py-4 md:px-6 md:py-5 lg:flex lg:items-start lg:justify-between lg:gap-6">
+          <div className="min-w-0">
+            <p className="text-b1-accent text-caption font-bold">{groupLabel(r)}</p>
+            <h2
+              id={headId}
+              className="text-b1-text text-h3 mt-1.5 font-bold tracking-[-0.02em] wrap-anywhere"
+            >
+              {r.title}
+            </h2>
+            {meta.length > 0 && (
+              <p className="text-b1-sub text-caption mt-2 flex flex-wrap gap-x-3.5 gap-y-1 tabular-nums">
+                {meta.map((v, i) => (
+                  <span key={i}>{v}</span>
+                ))}
+              </p>
+            )}
+          </div>
           {(download || videoLinks.length > 0) && (
-            <div className="mt-4 flex flex-wrap gap-2">
+            <div className="mt-4 flex flex-wrap gap-2 lg:mt-0 lg:max-w-1/2 lg:justify-end">
               {download && (
                 <a
                   href={download.href}

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
-import { copyFileList, writeFileList } from './fileList.server';
+import { copyFileList, keepFileList, writeFileList } from './fileList.server';
 
 const OLD = '0190a0b0-0000-7000-8000-00000000000b';
 const path = (n: number) => `bulletin/${OLD}/0190a0b0-0000-7000-8000-00000000000${n}.webp`;
@@ -122,5 +122,33 @@ describe('copyFileList', () => {
         original_name: '1.webp',
       }),
     ]);
+  });
+});
+
+describe('keepFileList — 지금 묶음과 같으면(경로 · 설명 · 순서) 새로 만들지 않고 그 묶음을 그대로', () => {
+  const CURRENT = '0190a0b0-0000-7000-8000-0000000000aa';
+  it('같으면 지금 묶음 id 를 돌려주고 아무것도 쓰지 않는다(이력에 «사진» 이 바뀐 것으로 남지 않게)', async () => {
+    m.source = [
+      { path: path(2), alt: null },
+      { path: path(1), alt: null },
+    ];
+    const res = await keepFileList(client, 'bulletin', [item(2), item(1)], CURRENT);
+    expect(res).toEqual({ ok: true, data: { listId: CURRENT } });
+    expect(m.listInsert).not.toHaveBeenCalled();
+    expect(m.filesInsert).not.toHaveBeenCalled();
+  });
+  it('순서 · 설명 · 파일이 하나라도 다르거나 지금 묶음이 없으면 새 묶음', async () => {
+    m.source = [
+      { path: path(1), alt: null },
+      { path: path(2), alt: null },
+    ];
+    const swapped = await keepFileList(client, 'bulletin', [item(2), item(1)], CURRENT);
+    expect(swapped.ok && swapped.data?.listId).not.toBe(CURRENT);
+    m.source = [{ path: path(2), alt: '예배' }];
+    const alt = await keepFileList(client, 'bulletin', [item(2)], CURRENT);
+    expect(alt.ok && alt.data?.listId).not.toBe(CURRENT);
+    const none = await keepFileList(client, 'bulletin', [item(2)], null);
+    expect(none.ok && none.data?.listId).not.toBe(CURRENT);
+    expect(m.listInsert).toHaveBeenCalledTimes(3);
   });
 });

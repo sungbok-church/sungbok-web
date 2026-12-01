@@ -15,7 +15,8 @@ import { DEPARTMENTS } from './input/userInput';
 export type ChangeLine = { field: string; before: string; after: string };
 type AuditRow = { table_name: string; action: string; changes: unknown };
 
-const HIDDEN = '(값 숨김)';
+/** 값을 남기지 않는 개인정보 칸의 표시(historyRows 도 이 값으로 «바뀜» 을 가린다) */
+export const HIDDEN = '(값 숨김)';
 const SKIP = new Set(['id']);
 
 export const tableLabel = (table: string) => TABLE_LABELS[table] ?? table;
@@ -39,6 +40,7 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   status: CONTENT_STATUS_LABELS,
   feed: { ANNOUNCEMENTS: '주일광고', GARDEN: '성복의 뜰' },
   date_from: { EVENT: '행사 날짜', UPLOAD: '유튜브 업로드' },
+  favicon_from: { LOGO: '로고와 같게', OWN: '따로 올리기' },
 };
 
 /** 등록 때는 늘 비어 있어 보일 것이 없는 칸(휴지통) */

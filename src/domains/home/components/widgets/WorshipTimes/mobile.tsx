@@ -1,9 +1,9 @@
-import { DAY_SECTIONS, type WorshipServiceSummary } from '@/domains/home/data/worshipTimes';
+import type { WorshipServiceSummary, WorshipTable } from '@/domains/home/data/worshipTimes';
 import { Reveal } from '@/shared/components/features/Reveal';
 import { cn } from '@/shared/lib/utils';
 
 const ServiceRow = ({ service }: { service: WorshipServiceSummary }) => (
-  <li className="border-b1-border grid grid-cols-[78px_1fr_auto] items-center gap-3 border-t px-5 py-3">
+  <li className="border-b1-border grid grid-cols-[78px_minmax(0,1fr)_minmax(0,auto)] items-center gap-3 border-t px-5 py-3">
     <span className="b1-mono text-b1-accent text-caption font-bold tracking-[-0.01em]">
       {service.time}
     </span>
@@ -13,17 +13,18 @@ const ServiceRow = ({ service }: { service: WorshipServiceSummary }) => (
         <span className="text-b1-muted text-caption ml-1.5 font-normal">{service.note}</span>
       )}
     </span>
-    <span className="b1-mono text-b1-muted text-caption text-right tracking-[0.02em]">
+    {/* 장소는 관리자가 넣는 글(50자까지) — 길면 이름 칸을 밀지 않고 줄을 바꾼다 */}
+    <span className="b1-mono text-b1-sub text-caption max-w-28 text-right tracking-[0.02em] break-words">
       {service.place}
     </span>
   </li>
 );
 
 // 모바일 전용: 요일별(주일 · 새벽 · 수요일 · 금요일) 세로 리스트. 주일만 장년·다음세대 두 묶음. 데스크톱은 desktop.tsx(T3) 사용.
-export const WorshipTimesMobile = () => (
+export const WorshipTimesMobile = ({ table }: { table: WorshipTable }) => (
   <div className="flex flex-col gap-4">
-    {DAY_SECTIONS.map((section, si) => {
-      const sunday = si === 0;
+    {table.DAY_SECTIONS.map((section, si) => {
+      const sunday = section.day === '주일';
       return (
         <Reveal
           key={section.day}
@@ -50,7 +51,7 @@ export const WorshipTimesMobile = () => (
               )}
               <ul className="m-0 list-none p-0">
                 {lane.services.map(service => (
-                  <ServiceRow key={service.name} service={service} />
+                  <ServiceRow key={service.id} service={service} />
                 ))}
               </ul>
             </div>

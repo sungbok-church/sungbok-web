@@ -35,14 +35,32 @@ const MENU_FIELDS = new Set(['menu_id', 'parent_id']);
 const GROUP_FIELDS = new Set(['group_id']);
 const USER_FIELDS = new Set(['user_id', 'handled_by', 'deleted_by']);
 const CATEGORY_FIELDS = new Set(['category_id', 'series_id']);
-/** 글이 가리키는 파일 묶음 칸 — 저장할 때마다 새 묶음으로 바뀌므로 id 대신 «파일 n개» 로 보인다 */
+/** 글이 가리키는 파일 묶음 칸 — 묶음 id 대신 «파일 n개(이름…)» 로 보인다 */
 export const LIST_FIELDS = new Set([
   'pages_list_id',
   'images_list_id',
   'file_list_id',
   'photos_list_id',
   'photo_list_id',
+  'logo_list_id',
+  'favicon_list_id',
 ]);
+
+/** 한 번에 물을 묶음 수 — 앨범 한 묶음은 30장까지라 20묶음이면 600줄(서버가 한 번에 주는 1000줄 안), 주소도 짧게 */
+const CHUNK = 20;
+
+/** id 를 나눠 물어 결과를 합친다 — 이력을 500건까지 읽으면 묶음이 수백 개가 된다 */
+const inChunks = async <T>(
+  ids: readonly string[],
+  ask: (ids: string[]) => PromiseLike<{ data: T[] | null }>
+): Promise<{ data: T[] }> => {
+  const parts = await Promise.all(
+    Array.from({ length: Math.ceil(ids.length / CHUNK) }, (_, i) =>
+      ask(ids.slice(i * CHUNK, (i + 1) * CHUNK))
+    )
+  );
+  return { data: parts.flatMap(p => p.data ?? []) };
+};
 
 /**
  * 바뀐 칸에 나온 다른 행의 id(메뉴 · 그룹 · 사람)를 이름표로 만든다 — 이력에 uuid 대신 이름이 보이게(설계 6.7).
@@ -92,8 +110,14 @@ export const referenceNames = async (
           .in('id', [...groups])
       : null,
     users.size > 0 ? client.rpc('actor_names', { p_ids: [...users] }) : null,
-    lists.size > 0 ? client.from('file_lists').select('id').in('id', listIds) : null,
-    lists.size > 0 ? client.from('files').select('list_id').in('list_id', listIds) : null,
+    lists.size > 0
+      ? inChunks(listIds, ids => client.from('file_lists').select('id').in('id', ids))
+      : null,
+    lists.size > 0
+      ? inChunks(listIds, ids =>
+          client.from('files').select('list_id, original_name, sort').in('list_id', ids)
+        )
+      : null,
     categories.size > 0
       ? client
           .from('categories')
@@ -107,10 +131,24 @@ export const referenceNames = async (
   for (const c of categoryRes?.data ?? []) names[c.id] = c.label;
   // 예약 작업이 지운(주인 없는 지 하루 넘은) 앞 묶음은 남아 있지 않다
   const alive = new Set((listRes?.data ?? []).map(l => l.id));
-  const counts = new Map<string, number>();
-  for (const f of fileRes?.data ?? []) counts.set(f.list_id, (counts.get(f.list_id) ?? 0) + 1);
-  for (const id of listIds)
-    names[id] = alive.has(id) ? `파일 ${counts.get(id) ?? 0}개` : '파일 정리됨';
+  // 장수와 앞 두 파일 이름 — 같은 장수로 바꿔 끼운 것도 이력에서 다르게 보인다
+  const files = new Map<string, { name: string; sort: number }[]>();
+  for (const f of fileRes?.data ?? [])
+    files.set(f.list_id, [
+      ...(files.get(f.list_id) ?? []),
+      { name: f.original_name, sort: f.sort },
+    ]);
+  for (const id of listIds) {
+    if (!alive.has(id)) {
+      names[id] = '파일 정리됨';
+      continue;
+    }
+    const list = (files.get(id) ?? []).sort((a, b) => a.sort - b.sort).map(f => f.name);
+    const head = list.slice(0, 2).join(', ');
+    names[id] = list.length
+      ? `파일 ${list.length}개(${head}${list.length > 2 ? ` 외 ${list.length - 2}` : ''})`
+      : '파일 0개';
+  }
   return names;
 };
 

@@ -47,6 +47,10 @@ export const ContentStatusBadge = ({
     <Badge variant="neutral">임시저장</Badge>
   );
 
+/** 목록 줄의 상태 — 공개는 그리지 않고 예외(임시저장 · 휴지통)만(2026-11-30 C안) */
+export const ContentStatusMark = (props: Parameters<typeof ContentStatusBadge>[0]) =>
+  !props.deletedAt && props.status === 'PUBLISHED' ? null : <ContentStatusBadge {...props} />;
+
 /** 새가족 처리 상태 — 접수(아직 연락 전, 눈에 띄게) · 연락함 · 완료 */
 export const NewcomerStatusBadge = ({ status }: { status: string }) =>
   status === 'NEW' ? (

@@ -8,7 +8,8 @@ import { type ActionResult, parseInput, toActionError } from '../../lib/actionRe
 import { actionPermission, NO_PERMISSION } from '../server/adminContext.server';
 import { referenceNames, withActorNames } from '../server/auditRows.server';
 
-const LIMIT = 30;
+// 한 번에 다 읽어 창이 거르고 쪽을 나눈다(글 하나의 이력은 많지 않다) — 넘으면 최근 것까지만
+const LIMIT = 500;
 
 /**
  * 이력을 여는 표 → 그 화면의 메뉴(«이력조회» 권한을 이 메뉴로 본다). 화면이 생길 때 더한다.
@@ -27,6 +28,7 @@ const ROW_HISTORY: Record<string, readonly string[]> = {
   // 개인정보 칸은 값 없이 «바뀜» 만 남는다(DB 감사 트리거)
   newcomers: ['newcomers'],
   home_hero: ['home-hero'],
+  site_brand: ['brand'],
 };
 const TABLE_HISTORY: Record<string, readonly string[]> = {
   menus: ['menus'],
@@ -50,6 +52,7 @@ const inputSchema = z.union([
       'departments',
       'newcomers',
       'home_hero',
+      'site_brand',
     ]),
     rowId: z.uuid(),
   }),
@@ -71,10 +74,10 @@ export type HistoryItem = {
 
 /**
  * 변경 이력(설계 6.7) — 상세 · 목록 화면의 «변경 이력» 버튼이 열 때 읽는다. 한 건이면 그 행과 묶인 딸린 행
- * (그룹 소속 · 그룹 권한)의 변경, 표 전체면 그 표의 변경(새가족은 엑셀 받기 기록만)을 최신 30개씩. 그 메뉴의 «이력조회» 권한이
+ * (그룹 소속 · 그룹 권한)의 변경, 표 전체면 그 표의 변경(새가족은 엑셀 받기 기록만)을 최신 500개까지. 그 메뉴의 «이력조회» 권한이
  * 있어야 하고, DB(RLS)가 다시 거른다.
- * before: «더 보기» — 이미 받은 것 중 가장 오래된 줄의 id. 그보다 오래된 것만 이어서 받는다(창 안에서 끝까지 볼 수 있다 —
- * 전체 «변경 이력» 화면은 2026-11-26 없앴다).
+ * 창은 한 번에 받아 그 안에서 거르고 쪽을 나눈다(2026-12-01). before(그 id 보다 오래된 것만)는 500개를 넘는 이력을 이어
+ * 받을 자리로 남겨 둔다 — 지금 창은 쓰지 않는다. 전체 «변경 이력» 화면은 두지 않는다(2026-11-26 · 12-01 사용자).
  */
 export const loadHistory = async (
   raw: unknown,

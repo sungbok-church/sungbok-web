@@ -33,6 +33,8 @@ export type AdminDepartment = {
   tagline: string;
   intro: string;
   extra: string;
+  createdAt: string;
+  createdBy: string | null;
   updatedAt: string;
   updatedBy: string | null;
   photos: FileItem[];
@@ -49,7 +51,7 @@ export const loadDepartment = async (
   const { data } = await client
     .from('departments')
     .select(
-      `id, slug, ages, tagline, intro, extra, updated_at, updated_by, photos:file_lists!departments_photos_list_id_fkey(${FILES}), department_staff(id, sort, name, role_id, greeting, photo:file_lists(${FILES}))`
+      `id, slug, ages, tagline, intro, extra, created_at, created_by, updated_at, updated_by, photos:file_lists!departments_photos_list_id_fkey(${FILES}), department_staff(id, sort, name, role_id, greeting, photo:file_lists(${FILES}))`
     )
     .eq('slug', toDbSlug(slug))
     .maybeSingle();
@@ -71,6 +73,8 @@ export const loadDepartment = async (
     tagline: data.tagline,
     intro: data.intro,
     extra: data.extra ?? '',
+    createdAt: data.created_at,
+    createdBy: data.created_by,
     updatedAt: data.updated_at,
     updatedBy: data.updated_by,
     photos: toFileItems((data.photos as { files: FileRows } | null)?.files ?? []),

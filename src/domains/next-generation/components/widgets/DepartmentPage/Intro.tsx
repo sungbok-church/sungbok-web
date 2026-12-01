@@ -127,10 +127,12 @@ export default function Intro({ dept, door, children }: IntroProps) {
   const info = (variant: 'desk' | 'mob') => (
     <div className={`en-info en-info--${variant}`}>
       <p className="en-facts text-b1-text">
-        <span>
-          {dept.worship.day} {dept.worship.time}
-        </span>
-        <span>{dept.worship.place}</span>
+        {/* 예배 하나가 한 칸(«요일 시각 · 장소») — 여럿이면(청년부 — 주일 · 수요) 어느 장소가 어느 예배인지 묶여 보이게 */}
+        {dept.worship.map((w, i) => (
+          <span key={i}>
+            {w.day} {w.time} · {w.place}
+          </span>
+        ))}
         <span>{dept.ages}</span>
       </p>
       <p className="en-intro text-b1-text">{dept.intro}</p>
@@ -178,7 +180,8 @@ export default function Intro({ dept, door, children }: IntroProps) {
   );
 
   return (
-    <section className="en-root">
+    // data-preview-target — 관리자 수정 화면의 «예배 · 소개 · 담당자» 탭이 미리보기를 이 구역 끝(정보가 다 보이는 자리)으로 옮긴다
+    <section className="en-root" data-preview-target="info">
       <style>{`
         .en-root { --en-ease: cubic-bezier(0.23, 1, 0.32, 1); }
         .en-stage {

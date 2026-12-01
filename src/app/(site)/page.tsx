@@ -1,4 +1,5 @@
 import { loadHomeHero } from '@/domains/home/api/homeHeroLoad.server';
+import { loadWorshipServices } from '@/domains/home/api/worshipLoad.server';
 import { loadHomeVideoFeed } from '@/domains/home/api/homeVideoCache.server';
 import { devHomeVideoMock } from '@/domains/home/data/homeVideoMock';
 import { HomeVideoFeedProvider } from '@/domains/home/api/useHomeVideoFeed';
@@ -50,14 +51,15 @@ export default async function Home() {
   const mock = devHomeVideoMock();
   const feed = mock ? Promise.resolve(mock) : loadForPage(() => loadHomeVideoFeed());
   // 홈 히어로(관리자 설정 — 서버 캐시, 저장하면 바로 반영). 못 읽으면 직전 홈 · 장애 대비 사진
-  const hero = await loadHomeHero();
+  // 예배 시간표(관리자 «예배 시간표» — 서버 캐시, 저장하면 바로 반영)
+  const [hero, worship] = await Promise.all([loadHomeHero(), loadWorshipServices()]);
   return (
     <>
       {/* 히어로 → 사진 띠 → 표어 → 담임 (HomeLead 가 HomeHero 를 품고 변형 무대로 잇는다) */}
       <HomeLead hero={hero} />
       <HomeVideoWarmup />
       <div className="bg-b1-bg relative z-0">
-        <WorshipTimes />
+        <WorshipTimes services={worship} />
         {/* 영상 준비는 첫 화면과 독립적으로 완료되는 대로 반영한다. */}
         <Suspense fallback={<HomeVideoFallback />}>
           <HomeVideoSections feed={feed} />
@@ -71,6 +73,7 @@ export default async function Home() {
           <TurntableStage
             key={hero.youthVideoId}
             videoId={hero.youthVideoId}
+            labels={hero.youthLabels}
             endW={80}
             endH={45}
             endRadiusPx={16}

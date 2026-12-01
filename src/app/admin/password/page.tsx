@@ -10,7 +10,7 @@ import { IntentLink as Link } from '@/domains/admin/components/features/IntentLi
 export const instant = false;
 
 // 비밀번호 바꾸기. (panel) 묶음 밖에 둔다 — 그 레이아웃은 «비밀번호를 바꿔야 함» 이면 여기로 보내기 때문이다.
-// 꼭 바꿔야 하는 사람은 관리자 첫 화면으로 갈 수 없으니(다시 여기로 온다) 나가는 길로 «로그아웃» 을 둔다.
+// 꼭 바꿔야 하는 사람은 대시보드로 갈 수 없으니(다시 여기로 온다) 나가는 길로 «로그아웃» 을 둔다.
 export default async function AdminPasswordPage() {
   const { user, profile } = await loadAdminContext();
   const who = profile.name || user.email;
@@ -26,7 +26,7 @@ export default async function AdminPasswordPage() {
         ) : (
           <Button variant="link" nativeButton={false} render={<Link href="/admin" />}>
             <ArrowLeftIcon data-icon="inline-start" aria-hidden />
-            관리자 첫 화면으로
+            대시보드로
           </Button>
         )
       }

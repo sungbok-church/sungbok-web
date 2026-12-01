@@ -38,6 +38,13 @@ const DASHBOARD = 'dashboard';
 export const SCREENS_READY: ReadonlySet<string> = ADMIN_SCREENS_READY;
 const ROOT = '/admin';
 
+/**
+ * 왼쪽 메뉴 · 메뉴 관리에 그리지 않는 메뉴 — 분류 · 코드는 각 화면의 [○○ 편집] 창에서 고친다(2026-11-30 사용자).
+ * 메뉴 행은 남긴다: DB 의 행 권한 규칙과 그룹 · 권한 화면이 이 메뉴의 권한(만들기 · 고치기 · 지우기)을 본다.
+ * 주소(/admin/categories · /admin/codes)는 남아 있다 — 개발자가 잠긴 코드 묶음을 볼 때.
+ */
+export const NAV_HIDDEN: ReadonlySet<string> = new Set(['categories', 'codes']);
+
 export const can = (perms: readonly Permission[], menuKey: string, action: PermissionAction) =>
   perms.some(p => p.menuKey === menuKey && p.action === action);
 
@@ -59,6 +66,7 @@ export const buildAdminNav = (
   const visible = (m: MenuRow): m is MenuRow & { path: string } =>
     m.isActive &&
     m.path !== null &&
+    !NAV_HIDDEN.has(m.key) &&
     (!ready || ready.has(m.key)) &&
     (m.key === DASHBOARD || can(perms, m.key, 'READ'));
   const toItem = (m: MenuRow & { path: string }): AdminNavItem => ({
@@ -103,7 +111,7 @@ export type Crumb = { label: string; href?: string };
 
 /**
  * 위쪽 막대의 경로 표시(대메뉴 › 메뉴 › 새로 만들기 · 상세 › 수정) — 스타터의 Breadcrumbs 와 같은 자리.
- * 메뉴 아래 `new` = «새로 만들기», `<id>` = «상세», `<id>/edit` = «상세 › 수정»(설계 6.10 «목록 → 상세 → 수정»).
+ * 메뉴 아래 `new` = «새로 만들기», `edit` = «수정»(한 화면짜리 메뉴), `<id>` = «상세», `<id>/edit` = «상세 › 수정»(설계 6.10 «목록 → 상세 → 수정»).
  */
 export const buildBreadcrumbs = (pathname: string, nav: readonly AdminNavGroup[]): Crumb[] => {
   const group = nav.find(g => g.items.some(i => activeNavItem(pathname, [i])));
@@ -114,6 +122,8 @@ export const buildBreadcrumbs = (pathname: string, nav: readonly AdminNavGroup[]
   crumbs.push({ label: item.label, href: item.href });
   const [first, second] = pathname.slice(item.href.length).split('/').filter(Boolean);
   if (first === 'new') crumbs.push({ label: '새로 만들기' });
+  // 한 화면짜리 메뉴(홈 히어로 · 예배 시간표) — 메뉴 주소가 보기, 그 아래 edit 가 고치기(2026-12-01)
+  else if (first === 'edit') crumbs.push({ label: '수정' });
   else if (first && second === 'edit') {
     crumbs.push({ label: '상세', href: `${item.href}/${first}` }, { label: '수정' });
   } else if (first) crumbs.push({ label: '상세' });

@@ -4,6 +4,7 @@ import {
   activeNavItem,
   type AdminNavItem,
   buildAdminNav,
+  NAV_HIDDEN,
   buildBreadcrumbs,
   can,
   flattenNav,
@@ -13,7 +14,7 @@ import {
 } from './adminNav';
 
 const ITEMS: AdminNavItem[] = [
-  { key: 'dashboard', href: '/admin', label: '첫 화면' },
+  { key: 'dashboard', href: '/admin', label: '대시보드' },
   { key: 'bulletin', href: '/admin/bulletin', label: '주보' },
   { key: 'bulletin-archive', href: '/admin/bulletin-archive', label: '지난 주보' },
 ];
@@ -29,7 +30,7 @@ describe('activeNavItem', () => {
     expect(activeNavItem(pathname, ITEMS)?.key).toBe(key);
   });
 
-  it('첫 화면은 자기 주소일 때만 켜진다(모든 주소가 /admin 으로 시작한다)', () => {
+  it('대시보드는 자기 주소일 때만 켜진다(모든 주소가 /admin 으로 시작한다)', () => {
     expect(activeNavItem('/admin/unknown', ITEMS)).toBeUndefined();
   });
 
@@ -48,7 +49,7 @@ const menu = (over: Partial<MenuRow> & Pick<MenuRow, 'id' | 'key' | 'defaultLabe
 });
 
 const MENUS: MenuRow[] = [
-  menu({ id: 'm0', key: 'dashboard', defaultLabel: '첫 화면', path: '/admin', sort: 0 }),
+  menu({ id: 'm0', key: 'dashboard', defaultLabel: '대시보드', path: '/admin', sort: 0 }),
   menu({ id: 'g1', key: 'content', defaultLabel: '콘텐츠', sort: 10 }),
   menu({ id: 'g2', key: 'system', defaultLabel: '시스템', sort: 40 }),
   menu({
@@ -105,7 +106,7 @@ describe('buildAdminNav', () => {
       {
         key: 'dashboard',
         label: '',
-        items: [{ key: 'dashboard', href: '/admin', label: '첫 화면' }],
+        items: [{ key: 'dashboard', href: '/admin', label: '대시보드' }],
       },
       {
         key: 'content',
@@ -118,14 +119,41 @@ describe('buildAdminNav', () => {
     ]);
   });
 
-  it('첫 화면은 권한이 없어도 보이고, 화면이 하나도 없는 묶음은 뺀다', () => {
+  it('대시보드는 권한이 없어도 보이고, 화면이 하나도 없는 묶음은 뺀다', () => {
     expect(buildAdminNav(MENUS, [])).toEqual([
       {
         key: 'dashboard',
         label: '',
-        items: [{ key: 'dashboard', href: '/admin', label: '첫 화면' }],
+        items: [{ key: 'dashboard', href: '/admin', label: '대시보드' }],
       },
     ]);
+  });
+
+  it('분류 관리 · 코드 관리는 왼쪽 메뉴에 그리지 않는다 — 각 화면의 [○○ 편집] 창이 대신하고, 메뉴는 권한의 그릇으로 남는다(2026-11-30 사용자)', () => {
+    const menus = [
+      ...MENUS,
+      menu({
+        id: 'c4',
+        key: 'categories',
+        defaultLabel: '분류 관리',
+        path: '/admin/categories',
+        parentId: 'g1',
+        sort: 50,
+      }),
+      menu({
+        id: 's2',
+        key: 'codes',
+        defaultLabel: '코드 관리',
+        path: '/admin/codes',
+        parentId: 'g2',
+        sort: 20,
+      }),
+    ];
+    const keys = buildAdminNav(menus, read('bulletin', 'categories', 'codes', 'users'))
+      .flatMap(g => g.items)
+      .map(i => i.key);
+    expect(keys).toEqual(['dashboard', 'bulletin', 'users']);
+    expect(NAV_HIDDEN.has('categories')).toBe(true);
   });
 
   it('조회가 아닌 권한만으로는 메뉴가 보이지 않는다', () => {
@@ -168,8 +196,15 @@ describe('buildBreadcrumbs', () => {
     ]);
   });
 
-  it('첫 화면 · 모르는 주소', () => {
-    expect(buildBreadcrumbs('/admin', NAV)).toEqual([{ label: '첫 화면', href: '/admin' }]);
+  it('한 화면짜리 메뉴(홈 히어로 · 예배 시간표)의 «edit» 는 보기 › 수정', () => {
+    expect(buildBreadcrumbs('/admin/users/edit', NAV).slice(1)).toEqual([
+      { label: '사용자', href: '/admin/users' },
+      { label: '수정' },
+    ]);
+  });
+
+  it('대시보드 · 모르는 주소', () => {
+    expect(buildBreadcrumbs('/admin', NAV)).toEqual([{ label: '대시보드', href: '/admin' }]);
     expect(buildBreadcrumbs('/admin/nope', NAV)).toEqual([{ label: '관리자' }]);
   });
 });

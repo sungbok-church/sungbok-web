@@ -1,4 +1,6 @@
 import { SpeedInsights } from '@vercel/speed-insights/next';
+import { brandAssetPath } from '@/shared/api/brand';
+import { loadBrand } from '@/shared/api/brandLoad.server';
 import type { Metadata } from 'next';
 // 폰트는 외부 CDN 없이 우리 도메인에서 제공한다(ADR 0009). 둘 다 unicode-range 조각이라 쓰인 글자만 받는다.
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
@@ -10,13 +12,18 @@ import '@fontsource/jetbrains-mono/latin-600.css';
 import '@fontsource/jetbrains-mono/latin-700.css';
 import './globals.css';
 
-export const metadata: Metadata = {
-  title: '성복교회',
-  description: '성복교회 홈페이지',
-  icons: {
-    icon: '/icon.png',
-    apple: '/apple-icon.png',
-  },
+// 파비콘 · 휴대폰 바로가기 아이콘은 관리자 «로고 · 파비콘» 설정에서(2026-12-01) — 설정이 바뀌면 주소(?v=)가 바뀐다.
+// 올리지 않았으면 레포의 기본 파비콘(app/brand 가 public/default-favicon.png 로 보낸다).
+export const generateMetadata = async (): Promise<Metadata> => {
+  const { version } = await loadBrand();
+  return {
+    title: '성복교회',
+    description: '성복교회 홈페이지',
+    icons: {
+      icon: [{ url: brandAssetPath('icon', 32, version), sizes: '32x32', type: 'image/png' }],
+      apple: [{ url: brandAssetPath('icon', 180, version), sizes: '180x180', type: 'image/png' }],
+    },
+  };
 };
 
 export default function RootLayout({

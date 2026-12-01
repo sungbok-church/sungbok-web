@@ -7,7 +7,7 @@ const issue = (date: string): BulletinIssue => ({
   id: date,
   status: 'published',
   date,
-  pages: [{ src: `/b/${date}-1.webp`, width: 1200, height: 854 }],
+  pages: [{ src: `/b/${date}-1.webp`, width: 1200, height: 854, variants: [] }],
 });
 
 // 최신 주일부터(저장소가 주는 순서) — 연도가 넘어가는 경우 포함

@@ -12,6 +12,7 @@ const album = (id: string, title: string, category: string, images = 1): Album =
     src: `/a/${id}-${i + 1}.webp`,
     width: 700,
     height: 990,
+    variants: [],
   })),
 });
 const ALBUMS = [

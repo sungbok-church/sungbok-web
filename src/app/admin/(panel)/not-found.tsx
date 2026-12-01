@@ -21,7 +21,7 @@ export default function AdminNotFound() {
       <EmptyContent>
         {/* 버튼을 링크로 그릴 때는 nativeButton={false} 를 함께 준다(Base UI) */}
         <Button variant="outline" nativeButton={false} render={<Link href="/admin" />}>
-          첫 화면으로
+          대시보드로
         </Button>
       </EmptyContent>
     </Empty>

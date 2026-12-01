@@ -70,7 +70,7 @@ const MENUS = [
     key: 'dashboard',
     parent_id: null,
     label: null,
-    default_label: '첫 화면',
+    default_label: '대시보드',
     path: '/admin',
     sort: 0,
     is_active: true,
@@ -143,7 +143,7 @@ describe('loadAdminContext', () => {
     expect(none?.badge).toBeUndefined();
   });
 
-  it('DB 를 읽지 못하면 권한 없음 + 첫 화면만(오류 화면을 내지 않는다)', async () => {
+  it('DB 를 읽지 못하면 권한 없음 + 대시보드도 없음(오류 화면을 내지 않는다)', async () => {
     db.failed = true;
     const ctx = await loadAdminContext();
     expect(ctx.permissions).toEqual([]);

@@ -69,7 +69,12 @@
     ├── 0025-admin-drag-reorder-dnd-kit.md
     ├── 0026-site-menu-db-overrides.md
     ├── 0027-admin-instant-navigation.md
-    └── 0028-delete-unused-admin-records.md
+    ├── 0028-delete-unused-admin-records.md
+    ├── 0029-admin-action-button-colors.md
+    ├── 0030-reorder-handle-and-arrows.md
+    ├── 0031-admin-date-picker.md
+    ├── 0032-worship-schedule-db.md
+    └── 0033-home-hero-versions-and-site-brand.md
 ```
 
 향후 추가될 카테고리(빈 폴더는 미리 만들지 않음):
@@ -160,6 +165,11 @@
 - [0026-site-menu-db-overrides.md](decisions/0026-site-menu-db-overrides.md) — 2026-11-25 — 홈페이지 메뉴: 코드 `siteNav` 는 «어떤 페이지», DB `menus(area = SITE)` 는 «덮어쓸 값»(이름 · 순서 · 사용 여부) — `mergeSiteNav` · `loadSiteNav`(태그 `site-menus`) · `SiteNavProvider`. 끈 메뉴는 폴더 레이아웃(`siteMenuRoute`)이 404 · 제목, 상위 주소는 켜진 첫 하위로 접속 때 넘김(ADR 0004 의 빌드 때 넘김을 바꿈). 홈 고정 링크는 잠김
 - [0027-admin-instant-navigation.md](decisions/0027-admin-instant-navigation.md) — 2026-11-28 — 관리자를 Next 권장 «즉시 이동»(미리 만든 틀 + Suspense)으로. 관리자 CSP 는 nonce 없이(`script-src 'self' 'unsafe-inline'`, 나머지 그대로, `react/no-danger` lint) — nonce 는 PPR 과 함께 못 쓴다. 관리자 틀은 처음 열 때만 기다리고(`instant = false`) 화면은 틀을 미리 만든다. 단계: 시험(새 시트지) → 등록 → 목록 → 상세 · 수정 → 임시 장치 정리. ADR 0024 8번 대체
 - [0028-delete-unused-admin-records.md](decisions/0028-delete-unused-admin-records.md) — 2026-11-30 — 사용자 · 그룹 · 분류 · 코드는 «한 번도 쓰이지 않은 것만» 지운다(설계 6.6 «지우지 않고 끈다» 를 좁힘). 판정은 DB 의 `private.in_use` 하나 — 지키는 규칙과 화면 [삭제] 표시가 같이 쓴다. 메뉴는 지우지 않는다
+- [0029-admin-action-button-colors.md](decisions/0029-admin-action-button-colors.md) — 2026-11-30 — 관리자 단추는 하는 일별 색(스타터에 없는 추가 — 사용자 선택): 만들기 · 확정 파랑 / 수정 연한 파랑(accent) / 휴지통 연한 빨강 / 완전 삭제 빨강 채움(danger) / 복구 주황(warning) / 엑셀 초록(success) / 검색 · 초기화 회색(neutral) / 보기 · 도구 흰 테두리 / 취소 글자만. `Button` 에 변형 5개(B1 토큰), className 덮어쓰기 금지
+- [0030-reorder-handle-and-arrows.md](decisions/0030-reorder-handle-and-arrows.md) — 2026-11-30 — 순서 바꾸기는 모든 곳에 점 손잡이 끌기 + 화살표(줄 ↑↓ · 격자 ←→). 공용 `SortableArea`, 파일 칸 · 부서 담당자 · 메뉴/분류/코드 관리. ADR 0025 의 «↑/↓ 없앰» 만 대체 — 화살표도 끌기와 같은 저장 길
+- [0031-admin-date-picker.md](decisions/0031-admin-date-picker.md) — 2026-11-30 — 관리자 날짜 칸은 달력(shadcn calendar · popover · react-day-picker, 스타터 방식), 값은 «YYYY-MM-DD» 글자 그대로. 변환은 `calendarDate`, 표시는 Intl — 우리 코드에 date-fns · Temporal 없음(react-day-picker 내부 의존성만). 목록 기간도 달력, 반쯤 친 날짜 처리 없앰
+- [0032-worship-schedule-db.md](decisions/0032-worship-schedule-db.md) — 2026-11-30 — 예배 시간표를 DB(`worship_services`)로. 장년 · 부서 무리째 저장(충돌 막기), «예배 시간표» 화면 + 부서 수정 화면, 부서 담당자는 자기 부서 줄만. 홈 · 찾아오시는 길 · 부서 페이지가 같은 목록(캐시 태그 `worship`)
+- [0033-home-hero-versions-and-site-brand.md](decisions/0033-home-hero-versions-and-site-brand.md) — 2026-12-01 — 홈 히어로를 여러 모습으로(«기본» + 기간, LP 는 «기본» 의 것) · 로고 · 파비콘을 설정 한 줄(`site_brand`)로
 
 ## 컨벤션
 
