@@ -29,8 +29,22 @@ describe('prepareImage', () => {
   });
 
   it('브라우저가 WebP 를 만들지 못하면(일부 Safari) JPEG 로', async () => {
-    const d = deps({ width: 100, height: 100 }, ['image/jpeg']);
+    const d = deps({ width: 2400, height: 2400 }, ['image/jpeg']);
+    const out = await prepareImage(file('image/jpeg'), d);
+    expect(d.encode).toHaveBeenLastCalledWith(expect.any(File), 2000, 2000, 'image/jpeg', 0.85);
+    expect(out).toMatchObject({ type: 'image/jpeg', resized: true });
+  });
+
+  it('PNG 는 WebP 를 못 만들면 PNG 로 — JPEG 로 바꾸면 투명한 곳이 검게 된다(로고, 2026-12-01 리뷰)', async () => {
+    const d = deps({ width: 100, height: 100 }, ['image/jpeg', 'image/png']);
     const out = await prepareImage(file('image/png'), d);
+    expect(d.encode).toHaveBeenLastCalledWith(expect.any(File), 100, 100, 'image/png', 0.85);
+    expect(out).toMatchObject({ type: 'image/png', resized: false });
+  });
+
+  it('(옛 시험) PNG 가 아니고 WebP 를 못 만들면 JPEG', async () => {
+    const d = deps({ width: 100, height: 100 }, ['image/jpeg']);
+    const out = await prepareImage(file('image/gif'), d);
     expect(d.encode).toHaveBeenLastCalledWith(expect.any(File), 100, 100, 'image/jpeg', 0.85);
     expect(out).toMatchObject({ type: 'image/jpeg', resized: false });
   });

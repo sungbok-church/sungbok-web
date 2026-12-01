@@ -479,7 +479,11 @@ function PanelContent({ flow }: { flow: PanelFlow }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PanelHeader flow={flow} />
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
+      {/* 사이트 스크롤(Lenis)이 휠을 가져가 뒤의 홈페이지가 내려가지 않게 — 패널 안은 패널이 스크롤한다(2026-12-01 사용자) */}
+      <div
+        data-lenis-prevent
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5"
+      >
         {flow.step === 'intent' && <IntentMenu onSelect={flow.selectIntent} />}
         {flow.step === 'guide' && <GuidePanel onRegister={() => flow.selectIntent('register')} />}
         {flow.step === 'form' && <MiniForm intent={flow.intent} onSubmit={flow.submit} />}

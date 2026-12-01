@@ -13,6 +13,10 @@ const photo = {
   alt: '성복교회 전경',
 };
 const valid = {
+  name: ' 기본 ',
+  periodOn: false,
+  showFrom: '',
+  showUntil: '',
   kind: 'PHOTO',
   photo: [photo],
   video: '',
@@ -110,5 +114,52 @@ describe('homeHeroSaveSchema', () => {
       ['youthChannelLabel', '채널 칩 글자를 넣어 주세요.'],
       ['youthChannelHref', 'https:// 로 시작하는 주소를 넣어 주세요.'],
     ]);
+  });
+});
+
+describe('homeHeroSaveSchema — 이름 · 보이는 기간(여러 모습, 2026-12-01 시안 B)', () => {
+  it('이름은 꼭(40자까지), 기간을 끄면 비운다', () => {
+    expect(homeHeroSaveSchema.parse(valid)).toMatchObject({
+      name: '기본',
+      showFrom: null,
+      showUntil: null,
+    });
+    expect(homeHeroSaveSchema.safeParse({ ...valid, name: ' ' }).success).toBe(false);
+  });
+  it('기간을 켜면 시작 · 끝이 다 있고 시작이 끝보다 늦지 않아야 한다', () => {
+    expect(
+      homeHeroSaveSchema.parse({
+        ...valid,
+        periodOn: true,
+        showFrom: '2026-12-20',
+        showUntil: '2026-12-26',
+      })
+    ).toMatchObject({ showFrom: '2026-12-20', showUntil: '2026-12-26' });
+    const r = homeHeroSaveSchema.safeParse({
+      ...valid,
+      periodOn: true,
+      showFrom: '2026-12-26',
+      showUntil: '2026-12-20',
+    });
+    expect(r.success).toBe(false);
+    expect(r.error?.issues[0]?.path).toEqual(['showUntil']);
+    expect(
+      homeHeroSaveSchema.safeParse({
+        ...valid,
+        periodOn: true,
+        showFrom: '2026-12-20',
+        showUntil: '',
+      }).success
+    ).toBe(false);
+  });
+  it('없는 날짜(2월 31일)는 막는다', () => {
+    expect(
+      homeHeroSaveSchema.safeParse({
+        ...valid,
+        periodOn: true,
+        showFrom: '2026-02-31',
+        showUntil: '2026-03-02',
+      }).success
+    ).toBe(false);
   });
 });

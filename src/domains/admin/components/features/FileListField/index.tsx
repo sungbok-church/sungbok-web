@@ -11,6 +11,7 @@ import {
 } from '@/domains/admin/components/features/SortableArea';
 import { Badge } from '@/shared/components/ui/badge';
 import { Button } from '@/shared/components/ui/button';
+import { FieldDescription } from '@/shared/components/ui/field';
 import { Input } from '@/shared/components/ui/input';
 import { Spinner } from '@/shared/components/ui/spinner';
 import { reorder } from '@/shared/lib/reorder';
@@ -173,7 +174,13 @@ export const FileListField = ({
           onMove={(i, j) => move(i, j, 'drag')}
           disabled={disabled}
         >
-          <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <ol
+            className={cn(
+              'grid gap-3',
+              // 한 장뿐인 칸(홈 히어로 대표 사진)은 크게 — 좁은 편집 패널에서 작은 칸 하나가 되지 않게
+              max === 1 ? 'grid-cols-1' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'
+            )}
+          >
             {value.map((f, i) => {
               const name = `${i + 1}${itemLabel}`;
               return (
@@ -252,8 +259,9 @@ export const FileListField = ({
                       <Input
                         value={f.alt ?? ''}
                         maxLength={300}
-                        placeholder="대체 텍스트"
-                        aria-label={`${name} 대체 텍스트`}
+                        placeholder="사진 설명"
+                        aria-label={`${name} 설명`}
+                        aria-describedby={`${id}-alt-help`}
                         disabled={disabled}
                         onChange={e =>
                           onChange(
@@ -268,6 +276,14 @@ export const FileListField = ({
             })}
           </ol>
         </SortableArea>
+      )}
+
+      {withAlt && value.some(f => f.kind === 'IMAGE') && (
+        // 사진 아래 칸이 무엇인지 — 화면에 보이지 않아 고쳐도 미리보기가 바뀌지 않는다(2026-12-01 사용자: «고쳐도 반응이 없다»)
+        <FieldDescription id={`${id}-alt-help`}>
+          사진 아래 칸은 사진 설명입니다. 화면에는 보이지 않고, 사진을 볼 수 없는 분께 화면 낭독기가
+          읽어 줍니다.
+        </FieldDescription>
       )}
 
       <p aria-live="polite" className="sr-only">

@@ -268,14 +268,14 @@ isOneToOne: false
                   ]
                 },"home_hero": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"id": string,"kind": Database["public"]['Enums']["hero_media_kind"],"photo_list_id": string,"singleton": boolean,"updated_at": string,"updated_by": string | null,"youth_channel_href": string | null,"youth_channel_label": string | null,"youth_eyebrow": string,"youth_title": string,"youth_video_id": string,"youtube_video_id": string | null
+                    "created_at": string,"created_by": string | null,"id": string,"is_default": boolean,"kind": Database["public"]['Enums']["hero_media_kind"],"name": string,"photo_list_id": string,"show_from": string | null,"show_until": string | null,"updated_at": string,"updated_by": string | null,"youth_channel_href": string | null,"youth_channel_label": string | null,"youth_eyebrow": string,"youth_title": string,"youth_video_id": string,"youtube_video_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["hero_media_kind"],"photo_list_id": string,"singleton"?: boolean,"updated_at"?: string,"updated_by"?: string | null,"youth_channel_href"?: string | null,"youth_channel_label"?: string | null,"youth_eyebrow"?: string,"youth_title"?: string,"youth_video_id"?: string,"youtube_video_id"?: string | null
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"is_default"?: boolean,"kind"?: Database["public"]['Enums']["hero_media_kind"],"name"?: string,"photo_list_id": string,"show_from"?: string | null,"show_until"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"youth_channel_href"?: string | null,"youth_channel_label"?: string | null,"youth_eyebrow"?: string,"youth_title"?: string,"youth_video_id"?: string,"youtube_video_id"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["hero_media_kind"],"photo_list_id"?: string,"singleton"?: boolean,"updated_at"?: string,"updated_by"?: string | null,"youth_channel_href"?: string | null,"youth_channel_label"?: string | null,"youth_eyebrow"?: string,"youth_title"?: string,"youth_video_id"?: string,"youtube_video_id"?: string | null
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"is_default"?: boolean,"kind"?: Database["public"]['Enums']["hero_media_kind"],"name"?: string,"photo_list_id"?: string,"show_from"?: string | null,"show_until"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"youth_channel_href"?: string | null,"youth_channel_label"?: string | null,"youth_eyebrow"?: string,"youth_title"?: string,"youth_video_id"?: string,"youtube_video_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -404,6 +404,32 @@ isOneToOne: true
 isOneToOne: false
       referencedRelation: "categories"
       referencedColumns: ["group_key","id"]
+    }
+                  ]
+                },"site_brand": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"favicon_from": string,"favicon_list_id": string | null,"id": string,"logo_list_id": string | null,"show_name": boolean,"singleton": boolean,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"favicon_from"?: string,"favicon_list_id"?: string | null,"id"?: string,"logo_list_id"?: string | null,"show_name"?: boolean,"singleton"?: boolean,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"favicon_from"?: string,"favicon_list_id"?: string | null,"id"?: string,"logo_list_id"?: string | null,"show_name"?: boolean,"singleton"?: boolean,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "site_brand_favicon_list_id_fkey"
+      columns: ["favicon_list_id"]
+isOneToOne: true
+      referencedRelation: "file_lists"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "site_brand_logo_list_id_fkey"
+      columns: ["logo_list_id"]
+isOneToOne: true
+      referencedRelation: "file_lists"
+      referencedColumns: ["id"]
     }
                   ]
                 },"submission_attempts": {
@@ -545,6 +571,9 @@ isOneToOne: false
                            },
 "save_worship":
 { Args: { "p_department"?: Database["public"]['Enums']["department_slug"],"p_rows": Json,"p_seen": Json }; Returns: boolean
+                           },
+"set_home_hero_default":
+{ Args: { "p_id": string }; Returns: boolean
                            },
 "storage_usage":
 { Args: Record<PropertyKey, never>; Returns: number

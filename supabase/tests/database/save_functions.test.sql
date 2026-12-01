@@ -176,7 +176,7 @@ select throws_ok(
       '00000000-0000-7000-8000-00000000b003',
       (select updated_at from public.groups where id = '00000000-0000-7000-8000-00000000b003'),
       '반쯤 저장되면 안 됨', null, true,
-      '{album:READ,home-hero:CREATE}', '{album:READ}'
+      '{album:READ,brand:CREATE}', '{album:READ}'
     )$$,
   '23514', null,
   'save_group: 메뉴에 없는 기능은 줄 수 없다'
@@ -217,7 +217,7 @@ select is(
   'create_group: 처음 권한이 함께 들어갔다'
 );
 select throws_ok(
-  $$select public.create_group('막힐 묶음', null, '{album:READ,home-hero:CREATE}')$$,
+  $$select public.create_group('막힐 묶음', null, '{album:READ,brand:CREATE}')$$,
   '23514', null,
   'create_group: 메뉴에 없는 기능은 줄 수 없다'
 );

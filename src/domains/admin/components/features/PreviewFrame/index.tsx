@@ -14,11 +14,9 @@ import {
   toPreviewSermon,
 } from '@/domains/admin/lib/preview';
 import { type HomeHeroData, YOUTH_VIDEO_DEFAULT_ID } from '@/domains/home/api/homeHero';
-import { HomeLead } from '@/domains/home/components/widgets/HomeLead';
+import { HomeHero } from '@/domains/home/components/widgets/HomeHero';
 import { TurntableStage } from '@/domains/home/components/widgets/RecentSermons/TurntableStage';
 import { formatKoTime, WORSHIP_DAY_LABEL } from '@/domains/home/api/worshipSchedule';
-import { WorshipTimes } from '@/domains/home/components/widgets/WorshipTimes';
-import type { WorshipServiceSummary } from '@/domains/home/data/worshipTimes';
 import { toDepartmentPage } from '@/domains/next-generation/api/departmentPage';
 import { parseYoutubeVideoId } from '@/domains/resources/api/resourceInput';
 import { toUploadedPhoto } from '@/shared/lib/uploadedPhoto';
@@ -33,10 +31,11 @@ import { useEffect, useState } from 'react';
 /** 저장 전 값을 공개 화면 부품 그대로 — 주보는 주보 화면, 교회앨범은 앨범 화면, 주일광고 · 성복의 뜰은 «영상 한 편» 화면 */
 const Preview = ({
   payload,
-  worship,
+  target,
 }: {
   payload: PreviewPayload;
-  worship: readonly WorshipServiceSummary[];
+  /** 고치는 자리(수정 화면의 탭) — 홈 히어로는 그 부분만 그린다 */
+  target: PreviewTarget | null;
 }) => {
   if (payload.menu === 'home-hero') {
     const v = payload.values;
@@ -51,25 +50,32 @@ const Preview = ({
       youthVideoId: parseYoutubeVideoId(v.youthVideo) ?? YOUTH_VIDEO_DEFAULT_ID,
       youthLabels: { eyebrow: v.youthEyebrow, title: v.youthTitle, channel: v.youthChannel },
     };
-    // 홈처럼 히어로 다음 섹션 · LP 턴테이블까지 — 스크롤하면 카드로 줄어들어 사진 띠에 내려앉는 것까지 본다
+    // 고치는 부분만(2026-12-01 사용자) — «첫 화면» 탭이면 히어로만, «LP 영상» 탭이면 LP 턴테이블만, 탭이 없는 [미리보기] 창은
+    // 둘 다. LP 는 홈처럼 넓은 화면에서만 보인다 — 좁은 폭(휴대폰)에서는 빈 화면 대신 그렇다고 알린다
+    const lp = (
+      <div data-preview-target="lp">
+        <p className="text-body-sm text-b1-sub px-[6vw] py-12 text-center md:hidden">
+          LP 턴테이블은 태블릿 · PC 화면에서만 보입니다.
+        </p>
+        <div className="hidden md:block">
+          <TurntableStage
+            key={hero.youthVideoId}
+            videoId={hero.youthVideoId}
+            labels={hero.youthLabels}
+            endW={80}
+            endH={45}
+            endRadiusPx={16}
+            darkHex="#0b0b0d" /* design-lint-ignore: 홈 LP 무대와 같은 어둠(홈 page.tsx 와 같은 값) */
+          />
+        </div>
+      </div>
+    );
+    if (target === 'lp') return lp;
+    if (target === 'top') return <HomeHero hero={hero} />;
     return (
       <>
-        <HomeLead hero={hero} />
-        <div className="bg-b1-bg relative z-0">
-          <WorshipTimes services={worship} />
-          {/* LP 턴테이블 — 고친 영상 · 글자 · 채널 칩 그대로(홈처럼 넓은 화면에서만). 수정 화면의 «LP 영상» 탭이 이리로 옮긴다 */}
-          <div data-preview-target="lp" className="hidden md:block">
-            <TurntableStage
-              key={hero.youthVideoId}
-              videoId={hero.youthVideoId}
-              labels={hero.youthLabels}
-              endW={80}
-              endH={45}
-              endRadiusPx={16}
-              darkHex="#0b0b0d" /* design-lint-ignore: 홈 LP 무대와 같은 어둠(홈 page.tsx 와 같은 값) */
-            />
-          </div>
-        </div>
+        <HomeHero hero={hero} />
+        {lp}
       </>
     );
   }
@@ -99,7 +105,7 @@ const Preview = ({
       payload.values,
       readSupabaseEnv()?.url ?? ''
     );
-    return <ResourceViewPage resource={resource} videoLinks={videoLinks} />;
+    return <ResourceViewPage resource={resource} videoLinks={videoLinks} backLink={false} />;
   }
   if (payload.menu === 'album') {
     const album = toPreviewAlbum(payload.values, readSupabaseEnv()?.url ?? '');
@@ -120,20 +126,13 @@ const Preview = ({
  * 미리보기 틀(iframe) 안 — 부모(등록 · 수정 화면)가 보낸 저장 전 값을 공개 화면 부품 그대로 그린다(설계 6.10).
  * 붙으면 부모에게 «준비됨» 을 알리고, 값이 올 때마다 다시 그린다. 같은 출처 · 이 틀의 메뉴 메시지만 받는다.
  */
-export const PreviewFrame = ({
-  menu,
-  worship = [],
-}: {
-  menu: PreviewMenu;
-  /** 저장된 예배 시간표(홈 히어로 미리보기가 히어로 아래에 그린다) */
-  worship?: readonly WorshipServiceSummary[];
-}) => {
+export const PreviewFrame = ({ menu }: { menu: PreviewMenu }) => {
   const [payload, setPayload] = useState<PreviewPayload | null>(null);
   const [target, setTarget] = useState<PreviewTarget | null>(null);
   // 값이 처음 왔는지만 본다 — 값이 바뀔 때마다 옮기면 글자를 칠 때마다 보던 자리에서 튕긴다(자리는 탭을 바꿀 때만)
   const hasPayload = payload !== null;
 
-  // 틀 안의 링크(헤더 메뉴 · 섹션 탭 · 다른 글)는 따라가지 않는다 — 공개 주소는 이 사이트의 iframe 안에 들어갈 수 없어(CSP)
+  // 틀 안의 링크(공개 화면 부품 안의 다른 글 · 오시는 길 등)는 따라가지 않는다 — 공개 주소는 이 사이트의 iframe 안에 들어갈 수 없어(CSP)
   // 틀이 깨진다. 미리보기는 보여 주기만 한다
   useEffect(() => {
     const stay = (event: MouseEvent) => {
@@ -168,7 +167,7 @@ export const PreviewFrame = ({
       // 다 보이는 곳(그 구역의 끝, 그 안에 사진 쇼케이스가 이어지면 쇼케이스가 화면 아래에 닿기 직전)까지 내린다. 사진은 그 시작으로
       const at = (name: string) => document.querySelector(`[data-preview-target="${name}"]`);
       const el = at(target);
-      // 숨은 구역(휴대폰 폭의 LP 무대 등)은 크기가 없다 — 옮기지 않는다
+      // 숨은 구역은 크기가 없다 — 옮기지 않는다(LP 자리는 휴대폰 폭이면 안내 한 줄이라 그대로 맨 위)
       if (!el || el.getClientRects().length === 0) return;
       const pageY = (r: DOMRect, edge: 'top' | 'bottom') => r[edge] + window.scrollY;
       if (target === 'photos') window.scrollTo({ top: pageY(el.getBoundingClientRect(), 'top') });
@@ -186,5 +185,5 @@ export const PreviewFrame = ({
     return () => window.removeEventListener('resize', go);
   }, [hasPayload, target]);
 
-  return payload ? <Preview payload={payload} worship={worship} /> : null;
+  return payload ? <Preview payload={payload} target={target} /> : null;
 };

@@ -39,14 +39,17 @@ export const FirstVisit = () => {
         <div aria-hidden className="absolute inset-0 bg-slate-950/35" />
         <div className="relative z-10 w-full px-[6vw]">
           <div className="mx-auto max-w-[1320px]">
-            <div className="max-w-[460px] rounded-3xl border border-white/25 bg-white/10 p-8 text-white backdrop-blur-md md:p-10">
+            {/* 태블릿 · PC 에서는 카드 · 제목을 넓고 크게 — 고정 460px · 580px 도 좁았다(2026-12-01 사용자 두 번) */}
+            <div className="max-w-[460px] rounded-3xl border border-white/25 bg-white/10 p-8 text-white backdrop-blur-md md:max-w-[560px] md:p-10 lg:max-w-[640px] xl:max-w-[740px] xl:p-14 2xl:max-w-[820px] 2xl:p-16">
               <div className="b1-mono text-eyebrow mb-4 tracking-[0.2em] text-white/80">
                 {SECTION.eyebrow}
               </div>
-              <h2 className="m-0 text-[30px] leading-[1.12] font-bold tracking-[-0.02em] md:text-[40px]">
+              <h2 className="text-h1 xl:text-display m-0 leading-[1.12] font-bold tracking-[-0.02em]">
                 {SECTION.headingShort}
               </h2>
-              <p className="text-body-sm mt-4 leading-[1.8] text-white/90">{SECTION.lead}</p>
+              <p className="text-body-sm xl:text-body mt-4 leading-[1.8] text-white/90">
+                {SECTION.lead}
+              </p>
               <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2">
                 <button
                   type="button"

@@ -55,6 +55,33 @@ export const writeFileList = async (
   return { ok: true, data: { listId: list.id } };
 };
 
+/**
+ * 설정 화면(홈 히어로 · 다음세대 부서)의 저장 — 지금 묶음과 파일 · 설명 · 순서가 같으면 새로 만들지 않고 그 묶음을 그대로 쓴다.
+ * 사진을 건드리지 않은 저장마다 새 묶음이 생기면 변경 이력에 «사진: 파일 3개 → 파일 3개» 가 쌓인다(2026-12-01 리뷰).
+ * 지금 묶음을 읽지 못하면(없음 · 오류) 새로 만든다 — 늘 안전한 쪽.
+ */
+export const keepFileList = async (
+  client: Client,
+  menuKey: ContentMenu,
+  items: readonly FileItem[],
+  currentListId: string | null
+): Promise<ActionResult<{ listId: string }>> => {
+  if (currentListId) {
+    const { data, error } = await client
+      .from('files')
+      .select('path, alt')
+      .eq('list_id', currentListId)
+      .order('sort');
+    const same =
+      !error &&
+      data !== null &&
+      data.length === items.length &&
+      data.every((f, i) => f.path === items[i].path && (f.alt ?? null) === (items[i].alt ?? null));
+    if (same) return { ok: true, data: { listId: currentListId } };
+  }
+  return writeFileList(client, menuKey, items);
+};
+
 /** 묶음 복사(복제해서 새로 쓰기) — 같은 Storage 파일을 가리키는 줄로 새 묶음을 만든다. 원본을 지워도 복사본은 깨지지 않는다 */
 export const copyFileList = async (
   client: Client,

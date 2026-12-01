@@ -41,7 +41,9 @@ describe('buildAdminCsp', () => {
     });
     expect(preview).toContain(
       "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com"
-    );
+    ); // 홈 히어로 영상 · LP 턴테이블은 유튜브 플레이어 API(스크립트)로 튼다 — 미리보기 틀에서만 그 스크립트를 받는다
+    expect(preview).toContain("script-src 'self' 'unsafe-inline' https://www.youtube.com");
+    expect(directive('script-src')).not.toContain('youtube');
   });
 
   it('worker 는 이 사이트 파일만(PDF 쪽 그림 만들기)', () => {

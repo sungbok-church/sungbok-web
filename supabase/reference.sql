@@ -74,7 +74,7 @@ on conflict do nothing;
 
 with spec (key, parent_key, default_label, path, sort, is_locked, actions) as (
   values
-    ('dashboard',     null,       '첫 화면',      '/admin',               0,  true,  '{}'::public.permission_action[]),
+    ('dashboard',     null,       '대시보드',     '/admin',               0,  true,  '{}'::public.permission_action[]),
     ('content',       null,       '콘텐츠',       null,                   10, false, '{}'),
     ('site-screens',  null,       '사이트 화면',  null,                   20, false, '{}'),
     ('intake',        null,       '접수',         null,                   30, false, '{}'),
@@ -105,11 +105,13 @@ with spec (key, parent_key, default_label, path, sort, is_locked, actions) as (
     ('categories',    'content',      '분류 관리',    '/admin/categories',    60, false,
        '{READ,CREATE,UPDATE,DELETE,HISTORY}'),
     ('home-hero',     'site-screens', '홈 히어로',    '/admin/home-hero',     10, false,
-       '{READ,UPDATE,HISTORY}'),
+       '{READ,CREATE,UPDATE,DELETE,HISTORY}'),
     ('departments',   'site-screens', '다음세대 부서', '/admin/departments',  20, false,
        '{READ,UPDATE,HISTORY}'),
     ('worship',       'site-screens', '예배 시간표',  '/admin/worship',       30, false,
        '{READ,UPDATE}'),
+    ('brand',         'site-screens', '로고 · 파비콘', '/admin/brand',        40, false,
+       '{READ,UPDATE,HISTORY}'),
     ('newcomers',     'intake',       '새가족',       '/admin/newcomers',     10, false,
        '{READ,UPDATE,EXPORT,PURGE,HISTORY}'),
     ('users',         'system',       '사용자',       '/admin/users',         10, true,
@@ -317,3 +319,14 @@ begin
   end if;
 end
 $$;
+
+-- ----------------------------------------------------------------------------
+-- 로고 · 파비콘 — 한 줄뿐인 설정(비어 있으면 화면이 지금 모습을 그린다)
+-- ----------------------------------------------------------------------------
+
+insert into public.site_brand (singleton) values (true) on conflict do nothing;
+
+-- 홈 히어로가 여러 모습이 되면서(2026-12-01) — 옮기기 스크립트가 만든 처음 한 줄을 «기본» 으로(«기본» 이 없을 때만)
+update public.home_hero set is_default = true
+ where id = (select id from public.home_hero order by created_at limit 1)
+   and not exists (select 1 from public.home_hero where is_default);

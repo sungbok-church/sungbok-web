@@ -36,7 +36,7 @@ export const saveWorship = async (raw: unknown): Promise<ActionResult> => {
   });
   if (error) return { ok: false, error: toActionError(error) };
   if (!saved) return fail('CONFLICT');
-  revalidatePath('/admin/worship');
+  revalidatePath('/admin/worship', 'layout');
   // 부서 수정 화면도 그 부서의 예배 줄을 보여 준다
   revalidatePath('/admin/departments', 'layout');
   updateTag(WORSHIP_TAG);

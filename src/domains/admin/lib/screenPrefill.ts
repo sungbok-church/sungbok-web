@@ -23,6 +23,7 @@ export const CREATE_SCREENS: ReadonlySet<string> = new Set([
   'bulletin',
   'garden',
   'groups',
+  'home-hero',
   'resources',
   'users',
 ]);
@@ -40,6 +41,7 @@ export const DETAIL_SCREENS: ReadonlySet<string> = new Set([
   'departments',
   'garden',
   'groups',
+  'home-hero',
   'newcomers',
   'resources',
   'users',
@@ -52,6 +54,7 @@ export const EDIT_SCREENS: ReadonlySet<string> = new Set([
   'bulletin',
   'garden',
   'groups',
+  'home-hero',
   'resources',
   'users',
 ]);

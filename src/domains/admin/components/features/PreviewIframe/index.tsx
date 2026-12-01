@@ -73,8 +73,8 @@ export const PreviewIframe = ({
     <iframe
       ref={frame}
       title={title}
-      // 부서는 부서마다 섹션 메뉴의 자리가 달라 slug 를 붙인다(틀은 주소의 slug 로 머리만 맞춘다 — 값은 메시지로)
-      src={`${ADMIN_PREVIEW_PATH}${payload.menu}${payload.menu === 'departments' ? `?slug=${payload.values.slug}` : ''}`}
+      // 값은 메시지로 — 틀은 메뉴만 안다
+      src={`${ADMIN_PREVIEW_PATH}${payload.menu}`}
       className={className}
       style={style}
     />

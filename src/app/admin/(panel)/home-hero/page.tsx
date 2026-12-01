@@ -1,70 +1,184 @@
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
-import { loadAdminHomeHero } from '@/domains/admin/api/server/homeHero.server';
+import { readListDefaults } from '@/domains/admin/api/server/listDefaults.server';
+import {
+  AdminTable,
+  type TableRowData,
+} from '@/domains/admin/components/features/AdminList/AdminTable';
+import { ListToolbar } from '@/domains/admin/components/features/AdminList/ListToolbar';
+import { IfCan, ScreenHeader } from '@/domains/admin/components/features/AdminSession';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
-import { HistorySheet } from '@/domains/admin/components/features/HistorySheet';
-import { PageHeader } from '@/domains/admin/components/features/PageHeader';
-import { FormScreenSkeleton } from '@/domains/admin/components/features/ScreenSkeleton';
-import { YOUTH_LABELS_DEFAULT } from '@/domains/home/api/homeHero';
-import { HomeHeroForm } from '@/domains/admin/components/widgets/HomeHeroForm';
-import { can, screenLabel } from '@/domains/admin/lib/adminNav';
+import { IntentLink as Link } from '@/domains/admin/components/features/IntentLink';
+import { ListThumb } from '@/domains/admin/components/features/ListThumb';
+import { ListTitle } from '@/domains/admin/components/features/ListTitle';
+import { ListBodySkeleton } from '@/domains/admin/components/features/ScreenSkeleton';
+import { HomeHeroActions } from '@/domains/admin/components/widgets/HomeHeroActions';
+import { can } from '@/domains/admin/lib/adminNav';
+import { formatAdminTime } from '@/domains/admin/lib/adminTime';
+import { type ListSpec, orIlike, parseListQuery, rangeOf } from '@/domains/admin/lib/listQuery';
+import { type ListFile } from '@/domains/admin/lib/listThumb';
+import { pickHomeHero, seoulToday } from '@/domains/home/api/homeHero';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
+import { Badge } from '@/shared/components/ui/badge';
 import { Button } from '@/shared/components/ui/button';
-import { ExternalLinkIcon } from 'lucide-react';
-import { notFound, redirect } from 'next/navigation';
+import { Card, CardContent } from '@/shared/components/ui/card';
+import { PlusIcon } from 'lucide-react';
 
-// 변경 이력 단추가 그 줄(id)을 알아야 해 화면 전체가 서버에서 오는 대로(Deferred — ADR 0027), 오기 전에는 폼 뼈대
+// 머리(제목 · 새로 만들기)는 미리 만든 틀로 누르는 즉시, 검색 막대 · 줄은 서버에서 오는 대로(Deferred — ADR 0027)
 export const instant = true;
 
-// 홈 히어로(설계 6.12) — 한 줄뿐인 설정을 바로 고친다(저장하면 바로 공개). 줄은 옮기기 스크립트가 만든다. 조회만이면 공개 홈.
-export default function AdminHomeHeroPage() {
-  return <Deferred content={homeHeroScreen()} fallback={<FormScreenSkeleton />} />;
-}
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-/** 머리 · 폼 — 권한을 확인하고(없으면 «없음», 조회만이면 공개 홈) 설정 한 줄을 읽어 그린다 */
-const homeHeroScreen = async () => {
-  const supabase = await createSupabaseServerClient();
-  const [ctx, hero] = await Promise.all([
-    requirePermission('home-hero', 'READ'),
-    loadAdminHomeHero(supabase),
-  ]);
-  // 조회만 있으면 고칠 것이 없다 — 공개 홈을 연다(다음세대 부서와 같은 규칙)
-  if (!can(ctx.permissions, 'home-hero', 'UPDATE')) redirect('/');
-  if (!hero) notFound();
+const PATH = '/admin/home-hero';
+
+/** «상태» 고르기 — 기본(늘) · 기간(정한 때만) · 준비 중(보이지 않음) */
+const STATE_OPTIONS = [
+  { value: 'DEFAULT', label: '기본' },
+  { value: 'PERIOD', label: '기간' },
+  { value: 'READY', label: '준비 중' },
+];
+
+// 홈 히어로(2026-12-01 사용자 — 시안 B: 여러 모습을 만들어 두고 하나만 홈에). 다른 목록과 같은 공용 부품(사용자 — 검색 ·
+// 몇 개씩 · 쪽 넘김): 검색어는 이름, 조건은 상태(기본 · 기간 · 준비 중), 정렬은 마지막 수정 · 이름. 줄을 누르면 그 모습 보기,
+// 줄 끝 «작업»: 기본으로 · 복제 · 지우기. «지금 홈에 보임» 은 공개 홈과 같은 규칙(pickHomeHero)으로 모든 줄에서 고른다.
+export default function AdminHomeHeroListPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <>
-      <PageHeader
-        title={screenLabel(ctx.nav, 'home-hero', '홈 히어로')}
+      <ScreenHeader
+        menuKey="home-hero"
+        fallback="홈 히어로"
         actions={
-          <>
-            <Button
-              variant="outline"
-              nativeButton={false}
-              render={<a href="/" target="_blank" rel="noreferrer" />}
-            >
-              <ExternalLinkIcon data-icon="inline-start" />
-              사이트에서 보기
+          <IfCan menuKey="home-hero" action="CREATE">
+            <Button nativeButton={false} render={<Link href={`${PATH}/new`} />}>
+              <PlusIcon data-icon="inline-start" />새 히어로 만들기
             </Button>
-            {can(ctx.permissions, 'home-hero', 'HISTORY') && (
-              <HistorySheet table="home_hero" rowId={hero.id} subject="홈 히어로" />
-            )}
-          </>
+          </IfCan>
         }
       />
-      <HomeHeroForm
-        key={hero.updatedAt}
+      <Deferred content={heroList(searchParams)} fallback={<ListBodySkeleton />} />
+    </>
+  );
+}
+
+const heroList = async (searchParams: SearchParams) => {
+  // 로그인 쿠키를 먼저 읽고 나서 지금 시각을 읽는다(Cache Components)
+  const supabase = await createSupabaseServerClient();
+  const sp = await searchParams;
+  const spec: ListSpec = {
+    sorts: ['updated_at', 'name'],
+    defaultSort: 'updated_at',
+    defaultDir: 'desc',
+    filters: { state: STATE_OPTIONS.map(o => o.value) },
+  };
+  const query = parseListQuery(sp, spec, await readListDefaults());
+  let req = supabase
+    .from('home_hero')
+    .select(
+      'id, name, is_default, show_from, show_until, kind, youtube_video_id, updated_at, photo:file_lists(files(path, kind, width, height, sort, variants))',
+      { count: 'exact' }
+    )
+    .order(query.sort, { ascending: query.dir === 'asc' })
+    .order('sort', { referencedTable: 'photo.files' })
+    .limit(1, { referencedTable: 'photo.files' })
+    .order('id', { ascending: false })
+    .range(...rangeOf(query.page, query.size));
+  if (query.q) req = req.or(orIlike(['name'], query.q));
+  const { state } = query.filters;
+  if (state === 'DEFAULT') req = req.eq('is_default', true);
+  if (state === 'PERIOD') req = req.not('show_from', 'is', null);
+  if (state === 'READY') req = req.eq('is_default', false).is('show_from', null);
+  // «지금 홈에 보임» 은 걸러진 쪽이 아니라 모든 모습에서 고른다(공개 홈과 같게)
+  const [ctx, { data, count }, { data: all }] = await Promise.all([
+    requirePermission('home-hero', 'READ'),
+    req,
+    supabase.from('home_hero').select('id, is_default, show_from, show_until'),
+  ]);
+  const live = pickHomeHero(all ?? [], seoulToday(new Date()))?.id;
+  const allowed = {
+    canCreate: can(ctx.permissions, 'home-hero', 'CREATE'),
+    canUpdate: can(ctx.permissions, 'home-hero', 'UPDATE'),
+    canDelete: can(ctx.permissions, 'home-hero', 'DELETE'),
+  };
+
+  const rows: TableRowData[] = (data ?? []).map(h => {
+    const href = `${PATH}/${h.id}`;
+    const file = (h.photo as { files: ListFile[] } | null)?.files[0] ?? null;
+    const thumb =
+      h.kind === 'YOUTUBE' && h.youtube_video_id ? (
+        <ListThumb kind="youtube" videoId={h.youtube_video_id} />
+      ) : (
+        <ListThumb kind="image" file={file} />
+      );
+    const when = h.is_default
+      ? '기본 — 늘(기간을 정한 모습이 없을 때)'
+      : h.show_from && h.show_until
+        ? `${h.show_from} ~ ${h.show_until}`
+        : '준비 중 — 보이지 않음';
+    const titleOf = (link?: string) => (
+      <ListTitle
+        href={link}
+        title={h.name}
+        status={h.id === live ? <Badge variant="success">지금 홈에 보임</Badge> : undefined}
+      />
+    );
+    return {
+      id: h.id,
+      href,
+      cells: {
+        thumb,
+        title: titleOf(href),
+        when: <span className="text-muted-foreground">{when}</span>,
+        updated: (
+          <span className="text-muted-foreground tabular-nums">
+            {formatAdminTime(h.updated_at)}
+          </span>
+        ),
+        actions: <HomeHeroActions id={h.id} name={h.name} isDefault={h.is_default} {...allowed} />,
+      },
+      card: (
+        <Card size="sm">
+          <CardContent className="flex items-center gap-3">
+            {thumb}
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              {titleOf()}
+              <span className="text-muted-foreground text-xs">{when}</span>
+            </div>
+          </CardContent>
+        </Card>
+      ),
+    };
+  });
+
+  return (
+    <>
+      <ListToolbar
         userId={ctx.user.id}
-        updatedAt={hero.updatedAt}
-        initial={{
-          kind: hero.kind,
-          photo: hero.photo,
-          video: hero.videoId ? `https://youtu.be/${hero.videoId}` : '',
-          youthVideo: `https://youtu.be/${hero.youthVideoId}`,
-          youthEyebrow: hero.youthEyebrow,
-          youthTitle: hero.youthTitle,
-          // 칩을 꺼 둔 채면 켤 때 채울 글자 · 주소는 처음 값(청년부 채널)
-          youthChannelOn: hero.youthChannelLabel !== null,
-          youthChannelLabel: hero.youthChannelLabel ?? YOUTH_LABELS_DEFAULT.channel?.label ?? '',
-          youthChannelHref: hero.youthChannelHref ?? YOUTH_LABELS_DEFAULT.channel?.href ?? '',
+        query={query}
+        spec={spec}
+        searchPlaceholder="이름"
+        filters={[{ name: 'state', label: '상태', options: STATE_OPTIONS }]}
+      />
+      <AdminTable
+        query={query}
+        spec={spec}
+        total={count ?? 0}
+        rows={rows}
+        columns={[
+          { key: 'thumb', header: '썸네일', srOnly: true, className: 'w-24' },
+          { key: 'title', header: '이름', sortField: 'name' },
+          { key: 'when', header: '보이는 때' },
+          {
+            key: 'updated',
+            header: '마지막 수정',
+            sortField: 'updated_at',
+            className: 'hidden md:table-cell',
+          },
+          { key: 'actions', header: '작업', srOnly: true, className: 'w-12 text-right' },
+        ]}
+        empty={{
+          title: '홈 히어로가 없습니다',
+          create: allowed.canCreate
+            ? { href: `${PATH}/new`, label: '새 히어로 만들기' }
+            : undefined,
         }}
       />
     </>

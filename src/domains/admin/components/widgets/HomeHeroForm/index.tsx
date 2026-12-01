@@ -1,6 +1,7 @@
 'use client';
 
-import { saveHomeHero } from '@/domains/admin/api/actions/homeHeroActions';
+import { createHomeHero, saveHomeHero } from '@/domains/admin/api/actions/homeHeroActions';
+import { DatePicker } from '@/domains/admin/components/features/DateField';
 import {
   applyServerErrors,
   DraftNotice,
@@ -24,9 +25,13 @@ import { notifyResult } from '@/domains/admin/lib/notify';
 import type { PreviewPayload } from '@/domains/admin/lib/preview';
 import { youtubeImages } from '@/domains/admin/lib/newsFeed';
 import { parseYoutubeVideoId } from '@/domains/resources/api/resourceInput';
+import { IntentLink as Link } from '@/domains/admin/components/features/IntentLink';
+import { Alert, AlertDescription } from '@/shared/components/ui/alert';
 import { Card, CardContent, CardHeader } from '@/shared/components/ui/card';
+import { InfoIcon } from 'lucide-react';
 import {
   Field,
+  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -36,11 +41,16 @@ import {
 import { RadioGroup, RadioGroupItem } from '@/shared/components/ui/radio-group';
 import { Switch } from '@/shared/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs';
+import { useAdminNavigate } from '@/domains/admin/hooks/useAdminNavigate';
 import { useForm, useStore } from '@tanstack/react-form';
 import { useRef, useState } from 'react';
 
 type Kind = 'PHOTO' | 'YOUTUBE';
 type Values = {
+  name: string;
+  periodOn: boolean;
+  showFrom: string;
+  showUntil: string;
   kind: Kind;
   photo: FileItem[];
   video: string;
@@ -67,23 +77,35 @@ const TAB_OF: Record<string, 'hero' | 'lp'> = {
 const formSchema = homeHeroSaveSchema;
 
 /**
- * 홈 히어로 설정(설계 6.12, C안 2026-12-01) — 왼쪽은 고치는 값 그대로의 홈(히어로 · 예배 시간 · LP 턴테이블), 오른쪽 패널의
+ * 홈 히어로 설정(설계 6.12, C안 2026-12-01) — 왼쪽은 고치는 값 그대로의 공개 홈 — 고르는 탭의 것만(«첫 화면» 은 히어로, «LP 영상» 은 LP 턴테이블), 오른쪽 패널의
  * 두 탭: «첫 화면»(종류 · 대표 사진 — 대체 텍스트 · 폭별 파일 · 유튜브 주소)과 «LP 영상»(유튜브 주소 — 썸네일이 바로 보인다 ·
  * 위 글자 · 채널 칩). 설정이라 저장하면 바로 공개된다. [미리보기] 는 화면 전체 창(PC · 태블릿 · 휴대폰).
  */
 export const HomeHeroForm = ({
   userId,
+  heroId,
+  isDefault,
   updatedAt,
   initial,
+  cancelHref,
+  baseEditHref,
 }: {
   userId: string;
+  /** 고치는 모습 — 새로 만들면 null */
+  heroId: string | null;
+  /** «기본» 모습 — 늘 보이므로 기간이 없다 */
+  isDefault: boolean;
   updatedAt: string;
   initial: Values;
+  cancelHref: string;
+  /** «기본» 모습의 고치기 주소 — LP 는 거기서 고친다(«기본» 이 아닐 때 안내에 링크) */
+  baseEditHref?: string;
 }) => {
   const [uploading, setUploading] = useState(false);
   const done = useRef(false);
   const [saved, setSaved] = useState(false);
   const [tab, setTab] = useState<'hero' | 'lp'>('hero');
+  const navigate = useAdminNavigate();
   const form = useForm({
     defaultValues: initial,
     validators: {
@@ -91,13 +113,16 @@ export const HomeHeroForm = ({
         const result = zodFormValidator(formSchema)({ value: { ...value, updatedAt } });
         // 오류가 지금 탭에 없으면 첫 오류가 있는 탭을 연다(보이지 않는 칸의 오류로 저장이 막힌 채 남지 않게)
         const names = Object.keys(result?.fields ?? {});
-        if (names.length > 0 && !names.some(n => TAB_OF[n] === tab))
+        // (이름 · 기간은 탭 밖 — 늘 보인다)
+        if (names.length > 0 && !names.some(n => !TAB_OF[n] || TAB_OF[n] === tab))
           setTab(TAB_OF[names[0]] ?? 'hero');
         return result;
       },
     },
     onSubmit: async ({ value }) => {
-      const result = await saveHomeHero({ ...value, updatedAt });
+      const result = heroId
+        ? await saveHomeHero(heroId, { ...value, updatedAt })
+        : await createHomeHero({ ...value, updatedAt: '' });
       if (!result.ok) {
         applyServerErrors(result, serverFieldError(form));
         // 서버가 돌려준 칸 오류가 숨은 탭에 있으면 그 탭을 연다
@@ -109,6 +134,9 @@ export const HomeHeroForm = ({
         // 화면이 새 수정 시각으로 다시 그려질 때까지 다시 보내지 않는다
         done.current = true;
         setSaved(true);
+        // 저장하면 그 모습의 보기 화면으로(2026-12-01 사용자 — 보기 → [수정] → 저장 → 보기)
+        const id = heroId ?? (result.data && 'id' in result.data ? result.data.id : null);
+        navigate(id ? `/admin/home-hero/${id}` : '/admin/home-hero');
       }
       notifyResult(result);
     },
@@ -118,7 +146,7 @@ export const HomeHeroForm = ({
   const submitting = useStore(form.store, s => s.isSubmitting);
   const draft = useFormDraft<Values>({
     userId,
-    formKey: 'home-hero',
+    formKey: `home-hero:${heroId ?? 'new'}`,
     values,
     dirty,
     enabled: true,
@@ -168,6 +196,10 @@ export const HomeHeroForm = ({
           onDiscard={draft.discard}
           onRestore={() =>
             draft.restore(saved => {
+              for (const k of ['name', 'showFrom', 'showUntil'] as const)
+                if (typeof saved[k] === 'string') form.setFieldValue(k, saved[k]);
+              if (typeof saved.periodOn === 'boolean' && !isDefault)
+                form.setFieldValue('periodOn', saved.periodOn);
               if (saved.kind === 'PHOTO' || saved.kind === 'YOUTUBE')
                 form.setFieldValue('kind', saved.kind);
               if (saved.photo) form.setFieldValue('photo', saved.photo);
@@ -192,6 +224,77 @@ export const HomeHeroForm = ({
         title="홈 미리보기"
         target={tab === 'lp' ? 'lp' : 'top'}
       >
+        <Card>
+          <CardContent>
+            <FieldGroup>
+              <form.Field name="name">
+                {field => <TextField field={field} id="hero-name" label="이름" required max={40} />}
+              </form.Field>
+              {/* «기본» 은 늘 보이는 모습이라 기간이 없다 — 스위치 대신 한 줄 */}
+              {isDefault ? (
+                <FieldDescription>
+                  기본 모습은 기간을 정한 모습이 없을 때 늘 보입니다.
+                </FieldDescription>
+              ) : (
+                <form.Field name="periodOn">
+                  {field => (
+                    <Field orientation="horizontal">
+                      <Switch
+                        id="hero-period"
+                        checked={field.state.value}
+                        onCheckedChange={field.handleChange}
+                        disabled={submitting}
+                      />
+                      <FieldLabel htmlFor="hero-period">기간을 정해 그때만 보이기</FieldLabel>
+                    </Field>
+                  )}
+                </form.Field>
+              )}
+              {values.periodOn && !isDefault && (
+                <div className="flex flex-wrap items-start gap-2">
+                  <form.Field name="showFrom">
+                    {field => (
+                      <Field
+                        data-invalid={!field.state.meta.isValid || undefined}
+                        className="w-auto"
+                      >
+                        <FieldLabel htmlFor="hero-from">시작일</FieldLabel>
+                        <DatePicker
+                          id="hero-from"
+                          value={field.state.value}
+                          max={values.showUntil || undefined}
+                          onChange={field.handleChange}
+                          invalid={!field.state.meta.isValid}
+                          className="w-40"
+                        />
+                        <FieldError errors={field.state.meta.errors} />
+                      </Field>
+                    )}
+                  </form.Field>
+                  <form.Field name="showUntil">
+                    {field => (
+                      <Field
+                        data-invalid={!field.state.meta.isValid || undefined}
+                        className="w-auto"
+                      >
+                        <FieldLabel htmlFor="hero-until">끝일</FieldLabel>
+                        <DatePicker
+                          id="hero-until"
+                          value={field.state.value}
+                          min={values.showFrom || undefined}
+                          onChange={field.handleChange}
+                          invalid={!field.state.meta.isValid}
+                          className="w-40"
+                        />
+                        <FieldError errors={field.state.meta.errors} />
+                      </Field>
+                    )}
+                  </form.Field>
+                </div>
+              )}
+            </FieldGroup>
+          </CardContent>
+        </Card>
         <Card>
           <Tabs value={tab} onValueChange={t => setTab(t === 'lp' ? 'lp' : 'hero')}>
             <CardHeader>
@@ -270,7 +373,24 @@ export const HomeHeroForm = ({
                 </FieldGroup>
               </TabsContent>
               <TabsContent value="lp" keepMounted>
-                <FieldGroup>
+                {/* LP 영상(홈 턴테이블)은 사이트에 하나 — «기본» 모습에서 고친다(2026-12-01 리뷰). 칸은 숨기고 값은 그대로 보낸다 */}
+                {!isDefault && (
+                  <Alert>
+                    <InfoIcon aria-hidden />
+                    <AlertDescription>
+                      LP 영상은 모든 모습이 함께 씁니다. «기본» 모습에서 고쳐 주세요.
+                      {baseEditHref && (
+                        <>
+                          {' '}
+                          <Link href={baseEditHref} className="underline underline-offset-4">
+                            기본 모습 고치기
+                          </Link>
+                        </>
+                      )}
+                    </AlertDescription>
+                  </Alert>
+                )}
+                <FieldGroup hidden={!isDefault}>
                   <form.Field name="youthVideo">
                     {field => (
                       <TextField
@@ -358,7 +478,7 @@ export const HomeHeroForm = ({
       <FormActions
         submitting={submitting || saved}
         canSubmit={canSave}
-        cancelHref="/admin"
+        cancelHref={cancelHref}
         extra={payload && <PreviewDialog payload={payload} disabled={uploading} />}
       />
     </form>

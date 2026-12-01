@@ -50,5 +50,6 @@ describe('uploadRequestSchema', () => {
     expect(uploadRequestSchema.safeParse({ ...ok, menuKey: 'users' }).success).toBe(false);
     expect(uploadRequestSchema.safeParse({ ...ok, bytes: 52_428_801 }).success).toBe(false);
     expect(CONTENT_MENUS).toContain('departments');
+    expect(CONTENT_MENUS).toContain('brand'); // 로고 · 파비콘(2026-12-01)
   });
 });

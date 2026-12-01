@@ -10,7 +10,7 @@ import {
 
 export type PreparedImage = {
   blob: Blob;
-  type: 'image/webp' | 'image/jpeg';
+  type: 'image/webp' | 'image/jpeg' | 'image/png';
   width: number;
   height: number;
   /** 줄였는가(크기를 바꿨을 때만 — 알림용) */
@@ -72,6 +72,11 @@ export const prepareImage = async (
   const webp = await deps.encode(file, width, height, 'image/webp', IMAGE_QUALITY);
   // 지원하지 않는 형식을 달라고 하면 브라우저는 PNG 를 준다
   if (webp.type === 'image/webp') return { blob: webp, type: 'image/webp', width, height, resized };
+  // PNG(로고 등 투명한 그림)는 PNG 로 — JPEG 로 바꾸면 투명한 곳이 검게 된다
+  if (file.type === 'image/png') {
+    const png = await deps.encode(file, width, height, 'image/png', IMAGE_QUALITY);
+    return { blob: png, type: 'image/png', width, height, resized };
+  }
   const jpeg = await deps.encode(file, width, height, 'image/jpeg', IMAGE_QUALITY);
   return { blob: jpeg, type: 'image/jpeg', width, height, resized };
 };

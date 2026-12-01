@@ -111,7 +111,7 @@ export type Crumb = { label: string; href?: string };
 
 /**
  * 위쪽 막대의 경로 표시(대메뉴 › 메뉴 › 새로 만들기 · 상세 › 수정) — 스타터의 Breadcrumbs 와 같은 자리.
- * 메뉴 아래 `new` = «새로 만들기», `<id>` = «상세», `<id>/edit` = «상세 › 수정»(설계 6.10 «목록 → 상세 → 수정»).
+ * 메뉴 아래 `new` = «새로 만들기», `edit` = «수정»(한 화면짜리 메뉴), `<id>` = «상세», `<id>/edit` = «상세 › 수정»(설계 6.10 «목록 → 상세 → 수정»).
  */
 export const buildBreadcrumbs = (pathname: string, nav: readonly AdminNavGroup[]): Crumb[] => {
   const group = nav.find(g => g.items.some(i => activeNavItem(pathname, [i])));
@@ -122,6 +122,8 @@ export const buildBreadcrumbs = (pathname: string, nav: readonly AdminNavGroup[]
   crumbs.push({ label: item.label, href: item.href });
   const [first, second] = pathname.slice(item.href.length).split('/').filter(Boolean);
   if (first === 'new') crumbs.push({ label: '새로 만들기' });
+  // 한 화면짜리 메뉴(홈 히어로 · 예배 시간표) — 메뉴 주소가 보기, 그 아래 edit 가 고치기(2026-12-01)
+  else if (first === 'edit') crumbs.push({ label: '수정' });
   else if (first && second === 'edit') {
     crumbs.push({ label: '상세', href: `${item.href}/${first}` }, { label: '수정' });
   } else if (first) crumbs.push({ label: '상세' });

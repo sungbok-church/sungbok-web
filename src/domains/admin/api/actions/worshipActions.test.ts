@@ -61,7 +61,7 @@ describe('saveWorship', () => {
       ],
     });
     expect(m.updateTag).toHaveBeenCalledWith('worship');
-    expect(m.revalidatePath).toHaveBeenCalledWith('/admin/worship');
+    expect(m.revalidatePath).toHaveBeenCalledWith('/admin/worship', 'layout');
   });
 
   it('부서 무리는 DB 의 부서 값으로', async () => {

@@ -409,11 +409,16 @@ create index resource_videos_video_id_idx on public.resource_videos (video_id);
 -- 사이트 화면
 -- ----------------------------------------------------------------------------
 
--- 홈 히어로 — 한 줄뿐(singleton). 대표 사진은 어느 종류에서나 필수.
+-- 홈 히어로 — 여러 모습을 만들어 두고 하나만 홈에 보인다(2026-12-01 사용자 — 시안 B). «기본»(is_default)은 늘 하나 —
+-- 기간(show_from ~ show_until, 서울 날짜)을 정한 모습은 그 기간에만 저절로 보이고, 끝나면 «기본» 으로 돌아간다. 기간이 겹치면
+-- 늦게 시작하는 쪽. «기본» 은 기간이 없고 지울 수 없다(바꾸기는 public.set_home_hero_default). 대표 사진은 어느 종류에서나 필수.
 -- 청년 예배 영상(홈 LP 턴테이블)도 이 줄에 둔다 — 관리자 «홈 히어로» 화면에서 함께 고친다(2026-11-29 사용자 결정). 늘 있다.
 create table public.home_hero (
   id               uuid primary key default private.uuid_v7(),
-  singleton        boolean not null default true unique check (singleton),
+  name             text not null default '기본' check (char_length(btrim(name)) between 1 and 40),
+  is_default       boolean not null default false,
+  show_from        date,
+  show_until       date,
   kind             public.hero_media_kind not null default 'PHOTO',
   photo_list_id    uuid not null unique references public.file_lists (id),
   youtube_video_id text check (youtube_video_id ~ '^[A-Za-z0-9_-]{11}$'),
@@ -429,7 +434,28 @@ create table public.home_hero (
   updated_at       timestamptz not null default now(),
   updated_by       uuid,
   check ((kind = 'YOUTUBE') = (youtube_video_id is not null)),
-  check ((youth_channel_label is null) = (youth_channel_href is null))
+  check ((youth_channel_label is null) = (youth_channel_href is null)),
+  check ((show_from is null) = (show_until is null)),
+  check (show_from is null or show_from <= show_until),
+  check (not (is_default and show_from is not null))
+);
+-- «기본» 은 하나뿐
+create unique index home_hero_default_key on public.home_hero (is_default) where is_default;
+
+-- 로고 · 파비콘 — 한 줄뿐(singleton, reference.sql 이 만든다). 로고는 홈페이지 머리 · 관리자 왼쪽 위 · 관리자 로그인에,
+-- 파비콘은 브라우저 탭 · 휴대폰 바로가기 아이콘에 쓴다(2026-12-01 사용자). 비어 있으면 화면이 지금 모습(파란 점 · 교회 아이콘 ·
+-- 레포의 자주색 파비콘)을 그린다. 파비콘은 «로고와 같게»(LOGO) 또는 «따로 올리기»(OWN — 비면 레포 파비콘).
+create table public.site_brand (
+  id               uuid primary key default private.uuid_v7(),
+  singleton        boolean not null default true unique check (singleton),
+  logo_list_id     uuid unique references public.file_lists (id),
+  show_name        boolean not null default true,
+  favicon_from     text not null default 'OWN' check (favicon_from in ('LOGO', 'OWN')),
+  favicon_list_id  uuid unique references public.file_lists (id),
+  created_at       timestamptz not null default now(),
+  created_by       uuid,
+  updated_at       timestamptz not null default now(),
+  updated_by       uuid
 );
 
 -- 다음세대 부서 — 8줄 고정(가져오기 스크립트가 만든다. 화면에서 추가 · 삭제하지 않는다).
@@ -606,8 +632,14 @@ create view private.file_list_owners as
          case when status = 'DRAFT' and deleted_at is null then created_by end
     from public.resources
   union all
-  select photo_list_id, 'home_hero', id, true, null, null::uuid
+  select photo_list_id, 'home_hero', id, (is_default or show_from is not null), null, null::uuid
     from public.home_hero
+  union all
+  select logo_list_id, 'site_brand', id, true, null, null::uuid
+    from public.site_brand where logo_list_id is not null
+  union all
+  select favicon_list_id, 'site_brand', id, true, null, null::uuid
+    from public.site_brand where favicon_list_id is not null
   union all
   select photos_list_id, 'departments', id, true, slug, null::uuid
     from public.departments
@@ -1107,6 +1139,33 @@ begin
 end
 $$;
 
+-- 홈 히어로의 «기본» 을 바꾼다(관리자 «기본으로 정하기») — 하나뿐이라 앞 «기본» 을 먼저 내리고 올린다. «기본» 은 기간이 없다
+-- (기간을 지운다). LP 영상(youth_*)은 사이트에 하나라 «기본» 줄에 두므로, 새 «기본» 이 앞 «기본» 의 LP 를 이어받는다. 없는 모습이면 false.
+-- security definer — 화면(로그인한 사람)은 is_default 칸을 직접 고칠 수 없고(칸 단위 GRANT) 이 함수로만 바꾼다. 권한은 함수가
+-- 직접 확인한다(has_permission 은 auth.uid() 기준). 두 사람이 동시에 바꾸면 차례로(advisory lock).
+create function public.set_home_hero_default(p_id uuid) returns boolean
+language plpgsql security definer
+set search_path = ''
+as $$
+begin
+  if not private.has_permission('home-hero', 'UPDATE') then
+    raise exception '권한이 없습니다' using errcode = '42501';
+  end if;
+  perform pg_advisory_xact_lock(hashtext('home_hero_default'));
+  if not exists (select 1 from public.home_hero where id = p_id) then
+    return false;
+  end if;
+  update public.home_hero n
+     set youth_video_id = o.youth_video_id, youth_eyebrow = o.youth_eyebrow, youth_title = o.youth_title,
+         youth_channel_label = o.youth_channel_label, youth_channel_href = o.youth_channel_href
+    from public.home_hero o
+   where n.id = p_id and o.is_default and o.id <> p_id;
+  update public.home_hero set is_default = false where is_default and id <> p_id;
+  update public.home_hero set is_default = true, show_from = null, show_until = null where id = p_id;
+  return true;
+end
+$$;
+
 -- «예배 시간표» 화면의 무리 하나 저장 — 화면을 연 뒤 바뀌었으면 아무것도 바꾸지 않고 false. 부서를 빼면(null) 장년 무리.
 create function public.save_worship(p_seen jsonb, p_rows jsonb, p_department public.department_slug default null)
 returns boolean
@@ -1365,6 +1424,7 @@ begin
     when 'resources'         then 'resources'
     when 'resource_videos'   then 'resources'
     when 'home_hero'         then 'home-hero'
+    when 'site_brand'        then 'brand'
     when 'departments'       then 'departments'
     when 'department_staff'  then 'departments'
     when 'worship_services'  then 'worship'
@@ -2078,6 +2138,7 @@ create trigger stamp before insert or update on public.news_videos       for eac
 create trigger stamp before insert or update on public.albums            for each row execute function private.stamp();
 create trigger stamp before insert or update on public.resources         for each row execute function private.stamp();
 create trigger stamp before insert or update on public.home_hero         for each row execute function private.stamp();
+create trigger stamp before insert or update on public.site_brand        for each row execute function private.stamp();
 create trigger stamp before insert or update on public.departments       for each row execute function private.stamp();
 create trigger stamp before insert or update on public.department_staff  for each row execute function private.stamp();
 create trigger stamp before insert or update on public.worship_services  for each row execute function private.stamp();
@@ -2103,6 +2164,8 @@ create trigger guard_lists before insert or update on public.resources
   for each row execute function private.guard_list_menu('resources', 'file_list_id', 'pages_list_id');
 create trigger guard_lists before insert or update on public.home_hero
   for each row execute function private.guard_list_menu('home-hero', 'photo_list_id');
+create trigger guard_lists before insert or update on public.site_brand
+  for each row execute function private.guard_list_menu('brand', 'logo_list_id', 'favicon_list_id');
 create trigger guard_lists before insert or update on public.departments
   for each row execute function private.guard_list_menu('departments', 'photos_list_id');
 create trigger guard_lists before insert or update on public.department_staff
@@ -2151,6 +2214,8 @@ create trigger audit after insert or delete on public.resource_videos
   for each row execute function private.audit_row('resource_id', 'resources');
 create trigger audit after insert or update or delete on public.home_hero
   for each row execute function private.audit_row();
+create trigger audit after insert or update or delete on public.site_brand
+  for each row execute function private.audit_row();
 create trigger audit after insert or update or delete on public.departments
   for each row execute function private.audit_row();
 create trigger audit after insert or update or delete on public.department_staff
@@ -2183,6 +2248,7 @@ alter table public.albums              enable row level security;
 alter table public.resources           enable row level security;
 alter table public.resource_videos     enable row level security;
 alter table public.home_hero           enable row level security;
+alter table public.site_brand          enable row level security;
 alter table public.departments         enable row level security;
 alter table public.department_staff    enable row level security;
 alter table public.worship_services    enable row level security;
@@ -2401,10 +2467,21 @@ create policy resource_videos_delete on public.resource_videos for delete to aut
   );
 
 -- 사이트 화면 — 방문자가 읽는다. 홈 히어로 줄은 가져오기 스크립트가 만든다(화면은 고치기만).
-create policy home_hero_select on public.home_hero for select to anon, authenticated using (true);
+-- 방문자는 홈에 보일 수 있는 모습(«기본» · 기간을 정한 모습)만 — «준비 중» 은 관리자만(2026-12-01 리뷰)
+create policy home_hero_select on public.home_hero for select to anon using (is_default or show_from is not null);
+create policy home_hero_select_admin on public.home_hero for select to authenticated using (true);
 create policy home_hero_update on public.home_hero for update to authenticated
   using ((select private.has_permission('home-hero', 'UPDATE')))
   with check ((select private.has_permission('home-hero', 'UPDATE')));
+-- 새 모습은 «기본» 이 아닌 채로만, «기본» 은 지울 수 없다(늘 하나 있어야 홈이 그린다)
+create policy home_hero_insert on public.home_hero for insert to authenticated
+  with check ((select private.has_permission('home-hero', 'CREATE')) and not is_default);
+create policy home_hero_delete on public.home_hero for delete to authenticated
+  using ((select private.has_permission('home-hero', 'DELETE')) and not is_default);
+create policy site_brand_select on public.site_brand for select to anon, authenticated using (true);
+create policy site_brand_update on public.site_brand for update to authenticated
+  using ((select private.has_permission('brand', 'UPDATE')))
+  with check ((select private.has_permission('brand', 'UPDATE')));
 
 create policy departments_select on public.departments for select to anon, authenticated using (true);
 create policy departments_update on public.departments for update to authenticated
@@ -2506,6 +2583,7 @@ grant execute on function public.save_group(uuid, timestamptz, text, text, boole
 grant execute on function public.create_group(text, text, text[]) to authenticated;
 grant execute on function public.save_department(public.department_slug, timestamptz, text, text, text, text, uuid, jsonb, jsonb, jsonb) to authenticated;
 grant execute on function public.save_worship(jsonb, jsonb, public.department_slug) to authenticated;
+grant execute on function public.set_home_hero_default(uuid) to authenticated;
 grant execute on function public.reorder_rows(text, uuid[]) to authenticated;
 grant execute on function public.storage_usage() to authenticated;
 grant execute on function public.purge_expired() to service_role;
@@ -2518,8 +2596,8 @@ grant execute on function public.replace_youtube_videos(text, jsonb) to service_
 grant select on public.menus, public.category_groups, public.categories, public.code_groups, public.codes,
                 public.file_lists, public.files,
                 public.bulletins, public.news_videos, public.albums, public.resources, public.resource_videos,
-                public.home_hero, public.departments, public.department_staff, public.worship_services,
-                public.youtube_videos
+                public.home_hero, public.site_brand, public.departments, public.department_staff,
+                public.worship_services, public.youtube_videos
   to anon;
 -- 유튜브 영상은 로그인한 사람도 같은 공개 사본을 읽는다(관리자 미리보기 · 로그인한 채 보는 공개 화면)
 grant select on public.youtube_videos to authenticated;
@@ -2538,7 +2616,15 @@ grant select, insert, update, delete on public.files to authenticated;
 grant select, insert, update, delete on public.bulletins, public.news_videos, public.albums, public.resources
   to authenticated;
 grant select, insert, delete on public.resource_videos to authenticated;
-grant select, update on public.home_hero to authenticated;
+-- «기본»(is_default)은 칸을 직접 고칠 수 없다 — set_home_hero_default 로만(늘 하나 · 지울 수 없음을 지킨다)
+grant select, delete on public.home_hero to authenticated;
+grant insert (id, name, show_from, show_until, kind, photo_list_id, youtube_video_id, youth_video_id, youth_eyebrow,
+              youth_title, youth_channel_label, youth_channel_href)
+  on public.home_hero to authenticated;
+grant update (name, show_from, show_until, kind, photo_list_id, youtube_video_id, youth_video_id, youth_eyebrow,
+              youth_title, youth_channel_label, youth_channel_href)
+  on public.home_hero to authenticated;
+grant select, update (logo_list_id, show_name, favicon_from, favicon_list_id) on public.site_brand to authenticated;
 -- 부서 slug 는 바꾸지 못한다(주소 · 부서 범위의 기준).
 grant select, update (ages, tagline, intro, extra, photos_list_id) on public.departments to authenticated;
 grant select, insert, update, delete on public.department_staff to authenticated;

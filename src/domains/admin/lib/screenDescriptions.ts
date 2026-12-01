@@ -1,4 +1,4 @@
-// 첫 화면 «바로 가기» 카드의 한 줄 설명(메뉴 key → 문구). 순수 데이터.
+// 대시보드 «바로 가기» 카드의 한 줄 설명(메뉴 key → 문구). 순수 데이터.
 // 각 화면의 머리에는 달지 않는다 — 화면 설명 문장은 쓰지 않는다(.md/domains/admin.md «문구 규칙»).
 export const SCREEN_DESCRIPTIONS: Record<string, string> = {
   users: '관리자 화면에 로그인하는 계정을 만들고, 그룹과 담당 부서를 정합니다.',
@@ -16,5 +16,6 @@ export const SCREEN_DESCRIPTIONS: Record<string, string> = {
   'home-hero': '홈 첫 화면의 사진 · 영상을 바꿉니다.',
   departments: '다음세대 부서의 소개 · 담당자 · 사진을 바꿉니다.',
   worship: '홈 · 찾아오시는 길 · 부서 페이지의 예배 요일 · 시각 · 장소를 바꿉니다.',
+  brand: '홈페이지 · 관리자의 로고와 브라우저 탭 아이콘(파비콘)을 바꿉니다.',
   newcomers: '새가족 등록 · 문의 접수를 처리합니다.',
 };

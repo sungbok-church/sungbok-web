@@ -73,7 +73,8 @@
     ├── 0029-admin-action-button-colors.md
     ├── 0030-reorder-handle-and-arrows.md
     ├── 0031-admin-date-picker.md
-    └── 0032-worship-schedule-db.md
+    ├── 0032-worship-schedule-db.md
+    └── 0033-home-hero-versions-and-site-brand.md
 ```
 
 향후 추가될 카테고리(빈 폴더는 미리 만들지 않음):
@@ -168,6 +169,7 @@
 - [0030-reorder-handle-and-arrows.md](decisions/0030-reorder-handle-and-arrows.md) — 2026-11-30 — 순서 바꾸기는 모든 곳에 점 손잡이 끌기 + 화살표(줄 ↑↓ · 격자 ←→). 공용 `SortableArea`, 파일 칸 · 부서 담당자 · 메뉴/분류/코드 관리. ADR 0025 의 «↑/↓ 없앰» 만 대체 — 화살표도 끌기와 같은 저장 길
 - [0031-admin-date-picker.md](decisions/0031-admin-date-picker.md) — 2026-11-30 — 관리자 날짜 칸은 달력(shadcn calendar · popover · react-day-picker, 스타터 방식), 값은 «YYYY-MM-DD» 글자 그대로. 변환은 `calendarDate`, 표시는 Intl — 우리 코드에 date-fns · Temporal 없음(react-day-picker 내부 의존성만). 목록 기간도 달력, 반쯤 친 날짜 처리 없앰
 - [0032-worship-schedule-db.md](decisions/0032-worship-schedule-db.md) — 2026-11-30 — 예배 시간표를 DB(`worship_services`)로. 장년 · 부서 무리째 저장(충돌 막기), «예배 시간표» 화면 + 부서 수정 화면, 부서 담당자는 자기 부서 줄만. 홈 · 찾아오시는 길 · 부서 페이지가 같은 목록(캐시 태그 `worship`)
+- [0033-home-hero-versions-and-site-brand.md](decisions/0033-home-hero-versions-and-site-brand.md) — 2026-12-01 — 홈 히어로를 여러 모습으로(«기본» + 기간, LP 는 «기본» 의 것) · 로고 · 파비콘을 설정 한 줄(`site_brand`)로
 
 ## 컨벤션
 

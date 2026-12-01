@@ -57,6 +57,7 @@ import {
   SelectValue,
 } from '@/shared/components/ui/select';
 import { toast } from '@/shared/components/ui/toast';
+import { useAdminNavigate } from '@/domains/admin/hooks/useAdminNavigate';
 import { useForm, useStore } from '@tanstack/react-form';
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, XIcon } from 'lucide-react';
 import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from 'react';
@@ -88,7 +89,7 @@ interface Props {
   updatedAt: string;
   initial: DepartmentValues;
   roles: { value: string; label: string }[];
-  /** [취소] 로 갈 곳 — 담당 부서가 정해진 사람은 목록이 이 화면으로 되돌려 보내므로 첫 화면 */
+  /** [취소] 로 갈 곳 — 그 부서 보기 화면(저장하면도 그리로 간다) */
   cancelHref: string;
   /** [직분 편집] — 직분 목록(공통코드 STAFF_ROLE)을 이 화면에서 고친다(서버가 그려 넘긴다, 권한이 없으면 없음) */
   roleEditor?: ReactNode;
@@ -163,6 +164,7 @@ export const DepartmentForm = ({
   );
 
   const [tab, setTab] = useState<Tab>('top');
+  const navigate = useAdminNavigate();
   const form = useForm({
     // 연 때의 예배 목록도 임시 보관에 함께 남긴다 — 불러올 때 그사이 «예배 시간표» 화면에서 바뀌었는지 본다
     defaultValues: { ...initial, worshipSeen, worshipBase: initial.worship } as FormValues,
@@ -194,6 +196,8 @@ export const DepartmentForm = ({
         // 화면이 새 값으로 다시 그려질 때까지(수정 시각이 바뀐다) 다시 보내지 않는다
         done.current = true;
         setSaved(true);
+        // 저장하면 보기 화면으로(2026-12-01 사용자 — 보기 → [수정] → 저장 → 보기)
+        navigate(`/admin/departments/${slug}`);
       }
       notifyResult(result);
     },

@@ -1,6 +1,6 @@
 // 관리자 화면의 Content-Security-Policy(설계 6.10 «보안 헤더»). 로그인 쿠키는 브라우저 스크립트가 읽을 수 있으므로
 // (@supabase/ssr 방식) 남의 스크립트가 실행되는 것(XSS)을 막는 것이 곧 로그인 탈취를 막는 것이다.
-// 스크립트 파일은 이 사이트 것만. 인라인 스크립트는 허용한다 — Next 가 화면 데이터를 인라인 스크립트로 싣고, 관리자 화면을
+// 스크립트 파일은 이 사이트 것만(콘텐츠 미리보기 틀만 유튜브 플레이어 API — 아래 script-src). 인라인 스크립트는 허용한다 — Next 가 화면 데이터를 인라인 스크립트로 싣고, 관리자 화면을
 // 미리 만든 틀(PPR)로 보이려면 요청마다 다른 nonce 를 쓸 수 없다(Next CSP 안내 — ADR 0027). 남이 글자를 스크립트로 끼워 넣는
 // 길은 React 가 글자를 모두 무해하게 바꾸는 것으로 막고, 그것을 우회하는 dangerouslySetInnerHTML 은 lint(react/no-danger)가 막는다.
 // 스타일은 'unsafe-inline' — Base UI · shadcn 부품이 style 속성(위치 · CSS 변수)을 쓴다. 스타일은 스크립트를 실행하지 못한다.
@@ -18,7 +18,8 @@ export const buildAdminCsp = ({
   const supabase = supabaseUrl ? ` ${new URL(supabaseUrl).origin}` : '';
   return [
     `default-src 'self'`,
-    `script-src 'self' 'unsafe-inline'${isDev ? ` 'unsafe-eval'` : ''}`,
+    // 유튜브 플레이어 API(iframe_api · 그 위젯 스크립트) — 미리보기 틀이 홈 히어로 영상 · LP 턴테이블을 틀 때만
+    `script-src 'self' 'unsafe-inline'${framable ? ' https://www.youtube.com' : ''}${isDev ? ` 'unsafe-eval'` : ''}`,
     `style-src 'self' 'unsafe-inline'`,
     // 유튜브 썸네일 — 주일광고 · 성복의 뜰 등록 · 상세가 보인다
     `img-src 'self' blob: data:${supabase} https://i.ytimg.com`,

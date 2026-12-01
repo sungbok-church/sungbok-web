@@ -8,6 +8,12 @@ import { fileItemSchema } from './fileInput';
 
 export const homeHeroSaveSchema = z
   .object({
+    /** 모습의 이름(«기본» · «성탄 2026», 2026-12-01 시안 B) */
+    name: z.string().trim().min(1, '이름을 넣어 주세요.').max(40, '이름은 40자까지입니다.'),
+    /** 보이는 기간 — 켜면 그 기간(서울 날짜, 첫날 · 끝날 포함)에만 홈에 보인다. «기본» 에는 없다 */
+    periodOn: z.boolean(),
+    showFrom: z.string(),
+    showUntil: z.string(),
     kind: z.enum(['PHOTO', 'YOUTUBE']),
     photo: z
       .array(fileItemSchema('home-hero'))
@@ -29,8 +35,8 @@ export const homeHeroSaveSchema = z
     youthChannelOn: z.boolean(),
     youthChannelLabel: z.string().trim().max(40, '채널 칩 글자는 40자까지입니다.'),
     youthChannelHref: z.string().trim().max(300, '주소는 300자까지입니다.'),
-    /** 화면이 열었을 때의 수정 시각(동시 수정 막기) */
-    updatedAt: z.string().min(1),
+    /** 화면이 열었을 때의 수정 시각(동시 수정 막기) — 새로 만들 때는 빈 값 */
+    updatedAt: z.string(),
   })
   .transform((v, ctx) => {
     // 두 칸을 모두 본 뒤 틀린 칸마다 오류를 단다 — 하나씩 고치며 여러 번 저장하지 않게
@@ -59,9 +65,31 @@ export const homeHeroSaveSchema = z
         path: ['youthChannelHref'],
         message: 'https:// 로 시작하는 주소를 넣어 주세요.',
       });
-    if ((v.kind === 'YOUTUBE' && !videoId) || !youthVideoId || !channelOk) return z.NEVER;
+    // 있는 날짜만(2월 31일 등은 DB 에서 오류가 된다)
+    const day = {
+      test: (d: string) =>
+        /^\d{4}-\d{2}-\d{2}$/.test(d) &&
+        !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) &&
+        new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d,
+    };
+    if (v.periodOn && !day.test(v.showFrom))
+      ctx.addIssue({ code: 'custom', path: ['showFrom'], message: '시작일을 골라 주세요.' });
+    if (v.periodOn && !day.test(v.showUntil))
+      ctx.addIssue({ code: 'custom', path: ['showUntil'], message: '끝일을 골라 주세요.' });
+    const periodOk =
+      !v.periodOn || (day.test(v.showFrom) && day.test(v.showUntil) && v.showFrom <= v.showUntil);
+    if (v.periodOn && day.test(v.showFrom) && day.test(v.showUntil) && v.showFrom > v.showUntil)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['showUntil'],
+        message: '끝일은 시작일과 같거나 뒤여야 합니다.',
+      });
+    if ((v.kind === 'YOUTUBE' && !videoId) || !youthVideoId || !channelOk || !periodOk)
+      return z.NEVER;
     return {
       ...v,
+      showFrom: v.periodOn ? v.showFrom : null,
+      showUntil: v.periodOn ? v.showUntil : null,
       videoId: videoId ?? null,
       youthVideoId,
       youthChannel: v.youthChannelOn
