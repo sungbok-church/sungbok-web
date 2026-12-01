@@ -360,6 +360,10 @@
   [data-slot^='toast'] {
     transition-duration: 0.01ms !important;
   }
+  /* 머리 로고 자리의 파란 점(로고를 올리지 않았을 때) — 계속 뛰는 움직임이라 멈춘다 */
+  .b1-pulse-dot {
+    animation: none;
+  }
 }
 
 /* 떠 있는 새가족 버튼이 있는 페이지는 푸터 아래에 버튼 높이만큼 여백 — 마지막 콘텐츠가 가려지지 않게 */

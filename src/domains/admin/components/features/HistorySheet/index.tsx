@@ -237,6 +237,10 @@ export const HistorySheet = ({ subject, open: openProp, onOpenChange, ...target 
                 </Empty>
               ) : (
                 <>
+                  {/* 목록 화면(AdminTable)처럼 «총 N건» 은 표 위에 */}
+                  <span className="text-muted-foreground text-sm tabular-nums">
+                    총 {new Set(rows.map(r => r.entryId)).size}건
+                  </span>
                   {/* 칸 너비를 지키고(table-fixed) 좁은 화면에서는 표를 옆으로 민다 — 값 칸이 한 글자 폭으로 눌리지 않게 */}
                   <div className="overflow-hidden rounded-lg border">
                     <Table className="min-w-[40rem] table-fixed">
@@ -288,11 +292,8 @@ export const HistorySheet = ({ subject, open: openProp, onOpenChange, ...target 
                       </TableBody>
                     </Table>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-muted-foreground text-sm tabular-nums">
-                      총 {new Set(rows.map(r => r.entryId)).size}건
-                    </span>
-                    {pages > 1 && (
+                  {pages > 1 && (
+                    <div className="flex justify-end">
                       <nav aria-label="쪽 넘기기" className="flex items-center gap-1">
                         <Button
                           variant="outline"
@@ -332,8 +333,8 @@ export const HistorySheet = ({ subject, open: openProp, onOpenChange, ...target 
                           <ChevronRightIcon />
                         </Button>
                       </nav>
-                    )}
-                  </div>
+                    </div>
+                  )}
                   {loaded?.hasMore && (
                     <p className="text-muted-foreground text-xs">
                       최근 {loaded.items.length}번의 변경까지 보입니다.

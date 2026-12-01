@@ -39,7 +39,11 @@ import {
   SidebarRail,
   useSidebar,
 } from '@/shared/components/ui/sidebar';
-import { AdminBrandIcon, AdminBrandMark } from '@/shared/components/features/BrandProvider';
+import {
+  AdminBrandIcon,
+  AdminBrandMark,
+  BrandName,
+} from '@/shared/components/features/BrandProvider';
 import { ChevronRightIcon, CircleIcon } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 
@@ -89,7 +93,7 @@ export const AdminSidebar = ({ nav, user, userName }: Props) => {
                 <AdminBrandIcon className="aspect-square size-8 rounded-md" />
               </span>
               <span className="grid flex-1 text-left leading-tight">
-                <span className="truncate text-sm font-semibold">성복교회</span>
+                <BrandName className="truncate text-sm font-semibold" />
                 <span className="text-sidebar-foreground/70 truncate text-xs">관리자</span>
               </span>
             </SidebarMenuButton>

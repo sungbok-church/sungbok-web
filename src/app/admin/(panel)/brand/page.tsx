@@ -70,7 +70,7 @@ const brandView = async () => {
             <CardTitle>쓰이는 곳</CardTitle>
           </CardHeader>
           <CardContent>
-            <BrandPreview logo={logo} icon={icon} showName={brand.showName} />
+            <BrandPreview logo={logo} icon={icon} />
           </CardContent>
         </Card>
         <Card size="sm" className="lg:sticky lg:top-20">
@@ -83,15 +83,6 @@ const brandView = async () => {
                 {
                   label: '로고',
                   value: brand.logo[0]?.originalName ?? '없음(파란 점 · 교회 아이콘)',
-                },
-                {
-                  label: '교회 이름',
-                  value:
-                    brand.logo.length === 0
-                      ? '파란 점 옆에 보임'
-                      : brand.showName
-                        ? '로고 옆에 보임'
-                        : '숨김',
                 },
                 {
                   label: '파비콘',

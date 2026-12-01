@@ -4,7 +4,6 @@ import { loadAdminHomeHero, loadAdminHomeHeroes } from '@/domains/admin/api/serv
 import { Deferred } from '@/domains/admin/components/features/Deferred';
 import { DetailWithPreview } from '@/domains/admin/components/features/Detail/DetailWithPreview';
 import { RecordMeta } from '@/domains/admin/components/features/Detail/RecordMeta';
-import { HistorySheet } from '@/domains/admin/components/features/HistorySheet';
 import { IntentLink as Link } from '@/domains/admin/components/features/IntentLink';
 import { PageHeader } from '@/domains/admin/components/features/PageHeader';
 import { DetailScreenSkeleton } from '@/domains/admin/components/features/ScreenSkeleton';
@@ -42,10 +41,10 @@ const homeHeroView = async (params: Params) => {
   const names = await actorNameMap(supabase, [hero.createdBy, hero.updatedBy]);
   const title = hero.name;
   const when = hero.isDefault
-    ? '기본 — 기간을 정한 모습이 없을 때 늘 보임'
+    ? '기본 — 기간 히어로가 없을 때 보임'
     : hero.showFrom && hero.showUntil
       ? `${hero.showFrom} ~ ${hero.showUntil}`
-      : '준비 중 — 보이지 않음(기간을 정하거나 «기본으로 정하기» 하면 보입니다)';
+      : '준비 중 — 보이지 않음';
   const channel =
     base.youthChannelLabel && base.youthChannelHref
       ? { label: base.youthChannelLabel, href: base.youthChannelHref }
@@ -75,9 +74,6 @@ const homeHeroView = async (params: Params) => {
               <ExternalLinkIcon data-icon="inline-start" />
               사이트에서 보기
             </Button>
-            {can(ctx.permissions, 'home-hero', 'HISTORY') && (
-              <HistorySheet table="home_hero" rowId={hero.id} subject={hero.name} />
-            )}
             <HomeHeroActions
               id={hero.id}
               name={hero.name}
@@ -86,6 +82,8 @@ const homeHeroView = async (params: Params) => {
               canUpdate={can(ctx.permissions, 'home-hero', 'UPDATE')}
               canDelete={can(ctx.permissions, 'home-hero', 'DELETE')}
               afterDeleteHref="/admin/home-hero"
+              detail
+              canHistory={can(ctx.permissions, 'home-hero', 'HISTORY')}
             />
             {can(ctx.permissions, 'home-hero', 'UPDATE') && (
               <Button
@@ -125,7 +123,7 @@ const homeHeroView = async (params: Params) => {
           ...(hero.videoId ? [{ label: '첫 화면 영상', value: link(hero.videoId) }] : []),
           {
             label: 'LP 영상',
-            value: hero.isDefault ? link(base.youthVideoId) : '기본 모습의 LP 를 함께 씁니다',
+            value: hero.isDefault ? link(base.youthVideoId) : '기본 히어로의 LP 를 함께 씁니다',
           },
           ...(hero.isDefault
             ? [

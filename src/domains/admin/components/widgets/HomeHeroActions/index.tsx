@@ -6,6 +6,7 @@ import {
   setHomeHeroDefault,
 } from '@/domains/admin/api/actions/homeHeroActions';
 import { ConfirmAction } from '@/domains/admin/components/features/ConfirmAction';
+import { HistorySheet } from '@/domains/admin/components/features/HistorySheet';
 import { useAdminAction } from '@/domains/admin/hooks/useAdminAction';
 import { useAdminNavigate } from '@/domains/admin/hooks/useAdminNavigate';
 import { Button } from '@/shared/components/ui/button';
@@ -15,14 +16,16 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/shared/components/ui/dropdown-menu';
-import { CopyIcon, EllipsisIcon, EyeIcon, Trash2Icon } from 'lucide-react';
+import { CopyIcon, EllipsisIcon, HistoryIcon, StarIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
 
 /**
  * 홈 히어로 한 모습의 «작업» 메뉴(목록 줄 끝 · 상세 머리, 2026-12-01 시안 B) — [기본으로 정하기] · [복제해서 새로
  * 만들기] · [지우기](확인 창 — «기본» 은 지울 수 없다). 권한이 없는 항목은 그리지 않는다(서버도 다시 확인한다).
+ * 상세 머리(`detail`)에서는 콘텐츠 상세(ContentDetailActions)처럼 «더 보기» 단추이고 «변경 이력» 도 이 메뉴에 둔다.
  */
 export const HomeHeroActions = ({
   id,
@@ -33,6 +36,9 @@ export const HomeHeroActions = ({
   canDelete,
   /** 지운 뒤 갈 곳 — 상세에서 지우면 목록으로 */
   afterDeleteHref,
+  /** 상세 머리 — 옆 단추와 같은 크기의 «더 보기» + «변경 이력» */
+  detail = false,
+  canHistory = false,
 }: {
   id: string;
   name: string;
@@ -41,32 +47,48 @@ export const HomeHeroActions = ({
   canUpdate: boolean;
   canDelete: boolean;
   afterDeleteHref?: string;
+  detail?: boolean;
+  canHistory?: boolean;
 }) => {
   const [confirm, setConfirm] = useState(false);
+  const [history, setHistory] = useState(false);
+  const showHistory = detail && canHistory;
   const { pending, run } = useAdminAction();
   const navigate = useAdminNavigate();
   const showDefault = canUpdate && !isDefault;
   const showDelete = canDelete && !isDefault;
-  if (!showDefault && !canCreate && !showDelete) return null;
+  const hasWork = showDefault || canCreate || showDelete;
+  if (!hasWork && !showHistory) return null;
   // 다른 목록의 줄 메뉴(ContentRowActions)와 같은 모양 — 메뉴 · 확인 창 안의 클릭이 줄 클릭(상세로 이동)으로 새지 않게 감싼다
   return (
     <span className="inline-flex" onClick={e => e.stopPropagation()}>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger
           render={
-            <Button variant="ghost" size="icon-sm" aria-label={`${name} 작업`} disabled={pending} />
+            detail ? (
+              <Button variant="outline" size="icon" aria-label="더 보기" disabled={pending} />
+            ) : (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`${name} 작업`}
+                disabled={pending}
+              />
+            )
           }
         >
           <EllipsisIcon />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuGroup>
-            <DropdownMenuLabel>작업</DropdownMenuLabel>
-          </DropdownMenuGroup>
+        <DropdownMenuContent align="end" className="w-auto">
+          {hasWork && (
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>작업</DropdownMenuLabel>
+            </DropdownMenuGroup>
+          )}
           <DropdownMenuGroup>
             {showDefault && (
               <DropdownMenuItem onClick={() => run(() => setHomeHeroDefault(id))}>
-                <EyeIcon aria-hidden />
+                <StarIcon aria-hidden />
                 기본으로 정하기
               </DropdownMenuItem>
             )}
@@ -92,8 +114,28 @@ export const HomeHeroActions = ({
               </DropdownMenuItem>
             )}
           </DropdownMenuGroup>
+          {showHistory && (
+            <>
+              {hasWork && <DropdownMenuSeparator />}
+              <DropdownMenuGroup>
+                <DropdownMenuItem onClick={() => setHistory(true)}>
+                  <HistoryIcon aria-hidden />
+                  변경 이력
+                </DropdownMenuItem>
+              </DropdownMenuGroup>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
+      {showHistory && (
+        <HistorySheet
+          table="home_hero"
+          rowId={id}
+          subject={name}
+          open={history}
+          onOpenChange={setHistory}
+        />
+      )}
       {showDelete && (
         <ConfirmAction
           kind="delete"

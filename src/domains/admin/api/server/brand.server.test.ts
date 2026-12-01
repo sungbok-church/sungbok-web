@@ -23,7 +23,6 @@ describe('loadAdminBrand — 로고 · 파비콘 설정 한 줄(관리자 화면
     const b = await loadAdminBrand(
       client({
         id: 'r',
-        show_name: false,
         favicon_from: 'LOGO',
         created_at: 'c',
         created_by: null,
@@ -35,12 +34,12 @@ describe('loadAdminBrand — 로고 · 파비콘 설정 한 줄(관리자 화면
     );
     expect(b).toMatchObject({
       id: 'r',
-      showName: false,
       faviconFrom: 'LOGO',
       favicon: [],
       updatedAt: 'u',
       updatedBy: 'p',
     });
+    expect(b).not.toHaveProperty('showName');
     expect(b?.logo).toEqual([
       expect.objectContaining({ path: 'brand/L/a.webp', originalName: 'a.webp' }),
     ]);

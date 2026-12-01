@@ -20,17 +20,21 @@ import {
   CardHeader,
   CardTitle,
 } from '@/shared/components/ui/card';
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/shared/components/ui/field';
-import { Label } from '@/shared/components/ui/label';
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from '@/shared/components/ui/field';
 import { RadioGroup, RadioGroupItem } from '@/shared/components/ui/radio-group';
 import { Separator } from '@/shared/components/ui/separator';
-import { Switch } from '@/shared/components/ui/switch';
 import { storagePublicUrl } from '@/shared/lib/storageUrl';
 import { useState, useTransition } from 'react';
 
 type Values = {
   logo: FileItem[];
-  showName: boolean;
   faviconFrom: 'LOGO' | 'OWN';
   favicon: FileItem[];
 };
@@ -45,7 +49,6 @@ export const BrandForm = ({ brand, cancelHref }: { brand: AdminBrand; cancelHref
   const navigate = useAdminNavigate();
   const initial: Values = {
     logo: brand.logo,
-    showName: brand.showName,
     faviconFrom: brand.faviconFrom,
     favicon: brand.favicon,
   };
@@ -99,7 +102,7 @@ export const BrandForm = ({ brand, cancelHref }: { brand: AdminBrand; cancelHref
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <BrandPreview logo={logoUrl} icon={iconUrl} showName={values.showName} />
+            <BrandPreview logo={logoUrl} icon={iconUrl} />
           </CardContent>
         </Card>
 
@@ -125,22 +128,13 @@ export const BrandForm = ({ brand, cancelHref }: { brand: AdminBrand; cancelHref
                   disabled={pending}
                 />
               </Field>
-              <Field orientation="horizontal">
-                <Switch
-                  id="brand-show-name"
-                  checked={values.showName || values.logo.length === 0}
-                  onCheckedChange={showName => set({ showName })}
-                  // 로고가 없으면 늘 «성복교회» 글자가 보인다(파란 점 옆) — 고를 것이 없다
-                  disabled={pending || values.logo.length === 0}
-                />
-                <FieldLabel htmlFor="brand-show-name">홈페이지에서 로고 옆에 교회 이름</FieldLabel>
-              </Field>
               <Separator />
-              <Field>
-                <FieldLabel id="brand-favicon-label">파비콘</FieldLabel>
+              <FieldSet>
+                <FieldLegend id="brand-favicon-label" variant="label">
+                  파비콘
+                </FieldLegend>
                 <FieldDescription>브라우저 탭 · 휴대폰 아이콘</FieldDescription>
                 <RadioGroup
-                  aria-labelledby="brand-favicon-label"
                   value={values.faviconFrom}
                   onValueChange={v => set({ faviconFrom: v === 'LOGO' ? 'LOGO' : 'OWN' })}
                   // 올리는 중에 바꾸면 올리던 칸이 사라진다 — 끝날 때까지 막는다
@@ -148,11 +142,15 @@ export const BrandForm = ({ brand, cancelHref }: { brand: AdminBrand; cancelHref
                 >
                   <Field orientation="horizontal">
                     <RadioGroupItem value="LOGO" id="brand-favicon-logo" />
-                    <Label htmlFor="brand-favicon-logo">로고와 같게</Label>
+                    <FieldLabel htmlFor="brand-favicon-logo" className="font-normal">
+                      로고와 같게
+                    </FieldLabel>
                   </Field>
                   <Field orientation="horizontal">
                     <RadioGroupItem value="OWN" id="brand-favicon-own" />
-                    <Label htmlFor="brand-favicon-own">따로 올리기</Label>
+                    <FieldLabel htmlFor="brand-favicon-own" className="font-normal">
+                      따로 올리기
+                    </FieldLabel>
                   </Field>
                 </RadioGroup>
                 {values.faviconFrom === 'OWN' && (
@@ -170,7 +168,7 @@ export const BrandForm = ({ brand, cancelHref }: { brand: AdminBrand; cancelHref
                     disabled={pending}
                   />
                 )}
-              </Field>
+              </FieldSet>
             </FieldGroup>
           </CardContent>
         </Card>

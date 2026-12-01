@@ -4,14 +4,14 @@ import { brandAssetPath } from '@/shared/api/brand';
 import { useBrand } from '@/shared/components/features/BrandProvider';
 import Link from 'next/link';
 
-// 홈페이지 머리의 교회 표시 — 관리자 «로고 · 파비콘» 에서 올린 로고가 있으면 그 그림(+ «성복교회» 글자는 설정대로),
-// 없으면 지금처럼 파란 점 + «성복교회».
+// 홈페이지 머리의 교회 표시 — 관리자 «로고 · 파비콘» 에서 올린 로고가 있으면 그 그림만(로고가 이름을 대신한다 — 링크 이름은
+// «성복교회»), 없으면 지금처럼 파란 점 + «성복교회».
 const LOGO_HEIGHT = 32;
 const LOGO_MAX_WIDTH = 128;
 
 export const HomeLogo = () => {
   const brand = useBrand();
-  const showName = !brand.logoUrl || brand.showName;
+  const showName = !brand.logoUrl;
   const logoWidth = brand.logoSize
     ? Math.min(
         LOGO_MAX_WIDTH,

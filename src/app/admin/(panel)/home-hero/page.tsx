@@ -92,7 +92,8 @@ const heroList = async (searchParams: SearchParams) => {
     req,
     supabase.from('home_hero').select('id, is_default, show_from, show_until'),
   ]);
-  const live = pickHomeHero(all ?? [], seoulToday(new Date()))?.id;
+  const today = seoulToday(new Date());
+  const live = pickHomeHero(all ?? [], today)?.id;
   const allowed = {
     canCreate: can(ctx.permissions, 'home-hero', 'CREATE'),
     canUpdate: can(ctx.permissions, 'home-hero', 'UPDATE'),
@@ -109,9 +110,10 @@ const heroList = async (searchParams: SearchParams) => {
         <ListThumb kind="image" file={file} />
       );
     const when = h.is_default
-      ? '기본 — 늘(기간을 정한 모습이 없을 때)'
+      ? '기본 — 기간 히어로가 없을 때 보임'
       : h.show_from && h.show_until
-        ? `${h.show_from} ~ ${h.show_until}`
+        ? // 끝난 기간은 다시 보이지 않는다 — «지남» 으로 앞으로 올 기간과 가른다
+          `${h.show_from} ~ ${h.show_until}${h.show_until < today ? ' · 지남' : ''}`
         : '준비 중 — 보이지 않음';
     const titleOf = (link?: string) => (
       <ListTitle

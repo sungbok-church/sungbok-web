@@ -16,6 +16,15 @@ export const BrandProvider = ({ brand, children }: PropsWithChildren<{ brand: Br
 export const useBrand = () => useContext(BrandContext);
 
 /**
+ * «성복교회» 글자(관리자 왼쪽 메뉴 머리 · 로그인) — 올린 로고가 있으면 로고가 이름을 대신해 화면에는 숨기고 낭독기에만 읽힌다
+ * (2026-12-01 사용자 — «교회 이름 보이기» 설정은 없앴다. 로고에 이름이 들어 있으면 두 번 보이므로).
+ */
+export const BrandName = ({ className }: { className: string }) => {
+  const brand = useBrand();
+  return <span className={brand.logoUrl ? 'sr-only' : className}>성복교회</span>;
+};
+
+/**
  * 관리자 쪽 교회 표시(왼쪽 메뉴 머리 · 로그인 화면) — 올린 로고가 있으면 그 그림을 높이에 맞추고 가로는 비율대로(가로로 긴
  * 로고가 정사각형 칸에 갇혀 작아지지 않게), 없으면 지금의 교회 아이콘 타일. 로고는 작은 PNG 주소(app/brand)로 받는다.
  */

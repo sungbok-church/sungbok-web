@@ -17,7 +17,7 @@ const readBrand = async (): Promise<Brand | null> => {
   const { data, error } = await client
     .from('site_brand')
     .select(
-      'show_name, favicon_from, updated_at, logo:file_lists!site_brand_logo_list_id_fkey(files(path, sort, width, height)), favicon:file_lists!site_brand_favicon_list_id_fkey(files(path, sort))'
+      'favicon_from, updated_at, logo:file_lists!site_brand_logo_list_id_fkey(files(path, sort, width, height)), favicon:file_lists!site_brand_favicon_list_id_fkey(files(path, sort))'
     )
     .maybeSingle();
   if (error) throw new Error(`로고 · 파비콘을 읽지 못했습니다: ${error.message}`);

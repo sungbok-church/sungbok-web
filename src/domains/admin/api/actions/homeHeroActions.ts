@@ -27,18 +27,23 @@ const changed = () => {
 };
 
 /** 입력 → DB 칸(대표 사진 묶음 · «기본» 은 부르는 쪽이 정한다) */
-const toColumns = (v: Input) => ({
+/** 그 히어로만의 칸 */
+const ownColumns = (v: Input) => ({
   name: v.name,
   show_from: v.showFrom,
   show_until: v.showUntil,
   kind: v.kind,
   youtube_video_id: v.videoId,
+});
+/** LP(홈 턴테이블) 칸 — 사이트에 하나라 «기본» 줄에서만 고친다 */
+const lpColumns = (v: Input) => ({
   youth_video_id: v.youthVideoId,
   youth_eyebrow: v.youthEyebrow,
   youth_title: v.youthTitle,
   youth_channel_label: v.youthChannel?.label ?? null,
   youth_channel_href: v.youthChannel?.href ?? null,
 });
+const toColumns = (v: Input) => ({ ...ownColumns(v), ...lpColumns(v) });
 
 /** 한 모습 고치기 — 화면을 연 뒤 바뀌었으면 «충돌». «기본» 에는 기간을 저장하지 않는다 */
 export const saveHomeHero = async (
@@ -62,10 +67,11 @@ export const saveHomeHero = async (
   // 사진을 그대로 두면 지금 묶음을 그대로(이력에 «사진» 이 바뀐 것으로 남지 않게)
   const list = await keepFileList(supabase, 'home-hero', input.data.photo, row.photo_list_id);
   if (!list.ok || !list.data) return list.ok ? fail('INTERNAL') : list;
-  const columns = toColumns(input.data);
+  // «기본» 이 아닌 히어로의 수정 화면도 LP 칸을 «기본» 값으로 채워 보낸다(숨김) — 그대로 적으면 고친 적 없는 LP 가
+  // 이 히어로의 이력에 «바뀜» 으로 남는다(2026-12-01 리뷰). «기본» 으로 정할 때 LP 는 앞 «기본» 에서 이어받는다
   const res = await updateVersioned(supabase, 'home_hero', row.id, input.data.updatedAt, {
-    ...columns,
-    ...(row.is_default ? { show_from: null, show_until: null } : {}),
+    ...ownColumns(input.data),
+    ...(row.is_default ? { ...lpColumns(input.data), show_from: null, show_until: null } : {}),
     photo_list_id: list.data.listId,
   });
   if (res.ok) changed();
@@ -101,7 +107,7 @@ export const setHomeHeroDefault = async (rawId: unknown): Promise<ActionResult> 
   if (!data) return fail('NOT_FOUND');
   changed();
   // «기본» 이 바뀐 것 — 지금 기간이 걸린 모습이 있으면 홈은 그 기간이 끝난 뒤 이 모습이 된다
-  return { ok: true, message: '기본 모습을 바꿨습니다.' };
+  return { ok: true, message: '기본 히어로를 바꿨습니다.' };
 };
 
 /** 지우기 — «기본» 은 지울 수 없다(DB 도 막는다 — 0줄이면 «없음» 으로 보이므로 먼저 본다) */
@@ -118,7 +124,7 @@ export const deleteHomeHero = async (rawId: unknown): Promise<ActionResult> => {
   if (!row) return fail('NOT_FOUND');
   if (row.is_default)
     return fail('NOT_ALLOWED', {
-      detail: '기본 모습은 지울 수 없습니다. 다른 모습을 «기본으로 정하기» 한 뒤 지워 주세요.',
+      detail: '기본 히어로는 지울 수 없습니다. 다른 히어로를 «기본으로 정하기» 한 뒤 지워 주세요.',
     });
   const { data, error } = await supabase.from('home_hero').delete().eq('id', id.data).select('id');
   if (error) return { ok: false, error: toActionError(error) };

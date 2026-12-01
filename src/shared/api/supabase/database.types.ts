@@ -408,14 +408,14 @@ isOneToOne: false
                   ]
                 },"site_brand": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"favicon_from": string,"favicon_list_id": string | null,"id": string,"logo_list_id": string | null,"show_name": boolean,"singleton": boolean,"updated_at": string,"updated_by": string | null
+                    "created_at": string,"created_by": string | null,"favicon_from": string,"favicon_list_id": string | null,"id": string,"logo_list_id": string | null,"singleton": boolean,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"favicon_from"?: string,"favicon_list_id"?: string | null,"id"?: string,"logo_list_id"?: string | null,"show_name"?: boolean,"singleton"?: boolean,"updated_at"?: string,"updated_by"?: string | null
+                    "created_at"?: string,"created_by"?: string | null,"favicon_from"?: string,"favicon_list_id"?: string | null,"id"?: string,"logo_list_id"?: string | null,"singleton"?: boolean,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"favicon_from"?: string,"favicon_list_id"?: string | null,"id"?: string,"logo_list_id"?: string | null,"show_name"?: boolean,"singleton"?: boolean,"updated_at"?: string,"updated_by"?: string | null
+                    "created_at"?: string,"created_by"?: string | null,"favicon_from"?: string,"favicon_list_id"?: string | null,"id"?: string,"logo_list_id"?: string | null,"singleton"?: boolean,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {

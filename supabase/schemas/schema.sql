@@ -444,12 +444,12 @@ create unique index home_hero_default_key on public.home_hero (is_default) where
 
 -- 로고 · 파비콘 — 한 줄뿐(singleton, reference.sql 이 만든다). 로고는 홈페이지 머리 · 관리자 왼쪽 위 · 관리자 로그인에,
 -- 파비콘은 브라우저 탭 · 휴대폰 바로가기 아이콘에 쓴다(2026-12-01 사용자). 비어 있으면 화면이 지금 모습(파란 점 · 교회 아이콘 ·
--- 레포의 자주색 파비콘)을 그린다. 파비콘은 «로고와 같게»(LOGO) 또는 «따로 올리기»(OWN — 비면 레포 파비콘).
+-- 레포의 자주색 파비콘)을 그린다. 로고를 올리면 로고가 «성복교회» 글자를 대신한다(«교회 이름 보이기» 칸은 없앴다 — 2026-12-01
+-- 사용자). 파비콘은 «로고와 같게»(LOGO) 또는 «따로 올리기»(OWN — 비면 레포 파비콘).
 create table public.site_brand (
   id               uuid primary key default private.uuid_v7(),
   singleton        boolean not null default true unique check (singleton),
   logo_list_id     uuid unique references public.file_lists (id),
-  show_name        boolean not null default true,
   favicon_from     text not null default 'OWN' check (favicon_from in ('LOGO', 'OWN')),
   favicon_list_id  uuid unique references public.file_lists (id),
   created_at       timestamptz not null default now(),
@@ -2624,7 +2624,7 @@ grant insert (id, name, show_from, show_until, kind, photo_list_id, youtube_vide
 grant update (name, show_from, show_until, kind, photo_list_id, youtube_video_id, youth_video_id, youth_eyebrow,
               youth_title, youth_channel_label, youth_channel_href)
   on public.home_hero to authenticated;
-grant select, update (logo_list_id, show_name, favicon_from, favicon_list_id) on public.site_brand to authenticated;
+grant select, update (logo_list_id, favicon_from, favicon_list_id) on public.site_brand to authenticated;
 -- 부서 slug 는 바꾸지 못한다(주소 · 부서 범위의 기준).
 grant select, update (ages, tagline, intro, extra, photos_list_id) on public.departments to authenticated;
 grant select, insert, update, delete on public.department_staff to authenticated;

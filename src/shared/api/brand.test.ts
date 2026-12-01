@@ -7,7 +7,6 @@ const file = (path: string, width = 512, height = 512) => ({
   files: [{ path, sort: 1, width, height }],
 });
 const row = {
-  show_name: true,
   favicon_from: 'OWN',
   updated_at: '2026-12-01T08:00:00.000Z',
   logo: null,
@@ -19,7 +18,6 @@ describe('rowToBrand — 로고 · 파비콘 설정 한 줄을 화면이 쓰는 
     expect(rowToBrand(BASE, row)).toEqual({
       logoUrl: null,
       logoSize: null,
-      showName: true,
       faviconUrl: null,
       version: '2026-12-01T08:00:00.000Z',
     });
@@ -58,7 +56,6 @@ describe('rowToBrand — 로고 · 파비콘 설정 한 줄을 화면이 쓰는 
     expect(BRAND_DEFAULT).toEqual({
       logoUrl: null,
       logoSize: null,
-      showName: true,
       faviconUrl: null,
       version: '0',
     });

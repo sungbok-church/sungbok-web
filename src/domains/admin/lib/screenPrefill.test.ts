@@ -8,6 +8,7 @@ import {
   DETAIL_SCREENS,
   EDIT_SCREENS,
   PREFILL_PLACEHOLDER,
+  SETTINGS_EDIT_SCREENS,
   prefillPaths,
   shouldPrefill,
 } from './screenPrefill';
@@ -146,9 +147,40 @@ describe('prefillPaths — 상세 · 수정 화면(글마다 주소가 달라도
           existsSync(join(PANEL, dir, e.name, 'page.tsx'))
       )
     );
-    const edit = dirs.filter(dir => existsSync(join(PANEL, dir, '[id]/edit/page.tsx')));
+    const edit = dirs.filter(dir =>
+      readdirSync(join(PANEL, dir), { withFileTypes: true }).some(
+        e =>
+          e.isDirectory() &&
+          /^\[[a-z]+\]$/.test(e.name) &&
+          existsSync(join(PANEL, dir, e.name, 'edit/page.tsx'))
+      )
+    );
     expect([...DETAIL_SCREENS].sort()).toEqual(detail.sort());
     expect([...EDIT_SCREENS].sort()).toEqual(edit.sort());
+  });
+});
+
+describe('prefillPaths — 설정 화면의 수정(<메뉴>/edit — 글 하나뿐인 설정)', () => {
+  const settings: AdminNavGroup[] = [
+    {
+      key: 'site',
+      label: '사이트 화면',
+      items: [
+        { key: 'worship', href: '/admin/worship', label: '예배 시간표' },
+        { key: 'brand', href: '/admin/brand', label: '로고 · 파비콘' },
+      ],
+    },
+  ];
+
+  it('고치기 권한이 있으면 <메뉴>/edit 를 넣는다', () => {
+    const paths = prefillPaths(settings, perms(['worship', 'UPDATE'], ['brand', 'READ']));
+    expect(paths).toContain('/admin/worship/edit');
+    expect(paths).not.toContain('/admin/brand/edit');
+  });
+
+  it('SETTINGS_EDIT_SCREENS 는 실제 화면(<메뉴>/edit/page.tsx)과 같다', () => {
+    const actual = readdirSync(PANEL).filter(dir => existsSync(join(PANEL, dir, 'edit/page.tsx')));
+    expect([...SETTINGS_EDIT_SCREENS].sort()).toEqual(actual.sort());
   });
 });
 

@@ -104,7 +104,7 @@ beforeEach(() => {
 afterEach(() => vi.clearAllMocks());
 
 describe('saveHomeHero — 한 모습 고치기', () => {
-  it('사진이 그대로면 지금 묶음(keepFileList), 이름 · 기간 · 종류 · LP 를 고치고 공개 홈 태그를 지운다', async () => {
+  it('사진이 그대로면 지금 묶음(keepFileList), 이름 · 기간 · 종류를 고치고 공개 홈 태그를 지운다', async () => {
     const res = await saveHomeHero(HERO, input);
     expect(m.keep).toHaveBeenCalledWith(
       expect.anything(),
@@ -112,13 +112,30 @@ describe('saveHomeHero — 한 모습 고치기', () => {
       [expect.objectContaining({ path: photo.path })],
       LIST
     );
+    // LP(youth_*) 칸은 «기본» 이 아니면 적지 않는다
+    const own = Object.fromEntries(
+      Object.entries(columns).filter(([k]) => !k.startsWith('youth_'))
+    );
     expect(m.versioned).toHaveBeenCalledWith(expect.anything(), 'home_hero', HERO, 't1', {
-      ...columns,
+      ...own,
       photo_list_id: 'L-keep',
     });
     expect(res).toMatchObject({ ok: true });
     expect(m.updateTag).toHaveBeenCalledWith('home-hero');
     expect(m.revalidatePath).toHaveBeenCalledWith('/admin/home-hero', 'layout');
+  });
+  it('LP 는 «기본» 줄에서만 고친다 — 다른 히어로에 숨겨 온 LP 값을 적지 않는다(이력에 거짓 «LP 바뀜» 이 남지 않게)', async () => {
+    await saveHomeHero(HERO, input);
+    expect(Object.keys(m.versioned.mock.calls[0][4]).filter(k => k.startsWith('youth_'))).toEqual(
+      []
+    );
+    m.versioned.mockClear();
+    m.row = { ...m.row!, is_default: true };
+    await saveHomeHero(HERO, input);
+    expect(m.versioned.mock.calls[0][4]).toMatchObject({
+      youth_video_id: columns.youth_video_id,
+      youth_title: columns.youth_title,
+    });
   });
   it('«기본» 에는 기간을 저장하지 않는다(늘 보이는 모습)', async () => {
     m.row = { ...m.row!, is_default: true };
@@ -164,7 +181,7 @@ describe('setHomeHeroDefault · deleteHomeHero · duplicateHomeHero', () => {
   it('«홈에 보이기» — DB 함수로 «기본» 을 바꾼다', async () => {
     expect(await setHomeHeroDefault(HERO)).toMatchObject({
       ok: true,
-      message: '기본 모습을 바꿨습니다.',
+      message: '기본 히어로를 바꿨습니다.',
     });
     expect(m.rpc).toHaveBeenCalledWith('set_home_hero_default', { p_id: HERO });
     m.rpc.mockResolvedValue({ data: false, error: null });
