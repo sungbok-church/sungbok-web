@@ -7,8 +7,9 @@ import { z, type ZodType } from 'zod';
 import { fail } from '@/shared/api/result';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
 
-import { type ActionResult, parseInput, toActionError } from '../../lib/actionResult';
+import { type ActionResult, toActionError } from '../../lib/actionResult';
 import { actionPermission, NO_PERMISSION } from './adminContext.server';
+import { permittedInput } from './permittedInput.server';
 import { reorderSchema } from '../../lib/input/reorderInput';
 import { applyReorder } from './sortRows.server';
 import { updateVersioned } from './versionedUpdate.server';
@@ -47,8 +48,7 @@ export const saveRow = async (
   },
   raw: unknown
 ): Promise<ActionResult<{ updatedAt: string }>> => {
-  if (!(await actionPermission(menuKey, 'UPDATE'))) return NO_PERMISSION;
-  const input = parseInput(schema, raw);
+  const input = await permittedInput(menuKey, 'UPDATE', schema, raw);
   if (!input.ok) return input;
   const { id, updatedAt, label, isActive } = input.data;
   const supabase = await createSupabaseServerClient();
@@ -67,8 +67,7 @@ export const saveRowOrder = async (
   { table, menuKey, revalidate }: RowSpec,
   raw: unknown
 ): Promise<ActionResult> => {
-  if (!(await actionPermission(menuKey, 'UPDATE'))) return NO_PERMISSION;
-  const input = parseInput(reorderSchema, raw);
+  const input = await permittedInput(menuKey, 'UPDATE', reorderSchema, raw);
   if (!input.ok) return input;
   const supabase = await createSupabaseServerClient();
   const result = await applyReorder(supabase, table, input.data.ids);

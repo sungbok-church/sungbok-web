@@ -4,7 +4,7 @@ import type { Database } from '@/shared/api/supabase/database.types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { FileItem } from '../../lib/input/fileInput';
-import { toFileItems } from './bulletin.server';
+import { type FileRow, toFileItems } from '../../lib/fileItems';
 
 // 홈 히어로 읽기(관리자, 설계 6.12) — 여러 모습(2026-12-01 시안 B): 목록(모습마다 한 줄)과 한 모습.
 
@@ -35,26 +35,28 @@ export type AdminHomeHero = {
 const COLUMNS =
   'id, name, is_default, show_from, show_until, kind, youtube_video_id, youth_video_id, youth_eyebrow, youth_title, youth_channel_label, youth_channel_href, created_at, created_by, updated_at, updated_by, photo:file_lists(files(path, kind, width, height, bytes, original_name, alt, sort, variants))';
 
-const toAdminHomeHero = (data: Record<string, unknown>): AdminHomeHero => {
-  const d = data as {
-    id: string;
-    name: string;
-    is_default: boolean;
-    show_from: string | null;
-    show_until: string | null;
-    kind: 'PHOTO' | 'YOUTUBE';
-    youtube_video_id: string | null;
-    youth_video_id: string;
-    youth_eyebrow: string;
-    youth_title: string;
-    youth_channel_label: string | null;
-    youth_channel_href: string | null;
-    created_at: string;
-    created_by: string | null;
-    updated_at: string;
-    updated_by: string | null;
-    photo: { files: Parameters<typeof toFileItems>[0] } | null;
-  };
+/** DB 의 한 줄(COLUMNS) — 읽은 값을 그대로 받는다(칸이 바뀌면 타입 검사가 잡는다) */
+type HeroRow = {
+  id: string;
+  name: string;
+  is_default: boolean;
+  show_from: string | null;
+  show_until: string | null;
+  kind: 'PHOTO' | 'YOUTUBE';
+  youtube_video_id: string | null;
+  youth_video_id: string;
+  youth_eyebrow: string;
+  youth_title: string;
+  youth_channel_label: string | null;
+  youth_channel_href: string | null;
+  created_at: string;
+  created_by: string | null;
+  updated_at: string;
+  updated_by: string | null;
+  photo: { files: FileRow[] } | null;
+};
+
+const toAdminHomeHero = (d: HeroRow): AdminHomeHero => {
   return {
     id: d.id,
     name: d.name,
@@ -83,7 +85,7 @@ export const loadAdminHomeHeroes = async (
   const { data } = await client.from('home_hero').select(COLUMNS).order('updated_at', {
     ascending: false,
   });
-  return ((data ?? []) as Record<string, unknown>[])
+  return (data ?? [])
     .map(toAdminHomeHero)
     .sort(
       (a, b) =>
@@ -98,5 +100,5 @@ export const loadAdminHomeHero = async (
   id: string
 ): Promise<AdminHomeHero | null> => {
   const { data } = await client.from('home_hero').select(COLUMNS).eq('id', id).maybeSingle();
-  return data ? toAdminHomeHero(data as Record<string, unknown>) : null;
+  return data ? toAdminHomeHero(data) : null;
 };

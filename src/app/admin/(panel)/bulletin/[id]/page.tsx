@@ -20,6 +20,7 @@ import { storagePublicUrl } from '@/shared/lib/storageUrl';
 import { ExternalLinkIcon, PencilIcon } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
+import { actorLabel } from '@/domains/admin/lib/actorLabel';
 
 // 머리(제목 · 상태 · 단추)부터 항목마다 달라 화면 전체를 서버에서 오는 대로 그린다 — 오기 전에는 상세 뼈대(Deferred — ADR 0027)
 export const instant = true;
@@ -62,11 +63,7 @@ const bulletinDetail = async (params: Params) => {
               id={bulletin.id}
               subject={title}
               trashed={bulletin.trashed}
-              canCreate={can(ctx.permissions, 'bulletin', 'CREATE')}
-              canUpdate={can(ctx.permissions, 'bulletin', 'UPDATE')}
-              canTrash={can(ctx.permissions, 'bulletin', 'DELETE')}
-              canPurge={can(ctx.permissions, 'bulletin', 'PURGE')}
-              canHistory={can(ctx.permissions, 'bulletin', 'HISTORY')}
+              permissions={ctx.permissions}
             >
               {live && (
                 <Button
@@ -124,9 +121,9 @@ const bulletinDetail = async (params: Params) => {
         meta={
           <RecordMeta
             createdAt={bulletin.createdAt}
-            createdBy={bulletin.createdBy ? names[bulletin.createdBy] : '시스템'}
+            createdBy={actorLabel(names, bulletin.createdBy)}
             updatedAt={bulletin.updatedAt}
-            updatedBy={bulletin.updatedBy ? names[bulletin.updatedBy] : '시스템'}
+            updatedBy={actorLabel(names, bulletin.updatedBy)}
           />
         }
       />

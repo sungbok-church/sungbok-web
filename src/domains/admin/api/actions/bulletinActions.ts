@@ -6,12 +6,12 @@ import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.s
 import { revalidatePath, updateTag } from 'next/cache';
 import { z } from 'zod';
 
-import { type ActionResult, parseInput, toActionError } from '../../lib/actionResult';
-import { addDays, seoulToday, upcomingSunday } from '../../lib/content';
-import { uuidV7 } from '../../lib/fileUpload';
+import { type ActionResult, toActionError } from '../../lib/actionResult';
+import { addDays, seoulToday, upcomingSunday } from '@/shared/lib/seoulDate';
+import { newId } from '../../lib/fileUpload';
 import { bulletinCreateSchema, bulletinUpdateSchema } from '../../lib/input/bulletinInput';
-import { actionPermission, NO_PERMISSION } from '../server/adminContext.server';
-import { purgeRow, setTrashed } from '../server/contentState.server';
+import { permittedInput } from '../server/permittedInput.server';
+import { contentStateActions } from '../server/contentStateActions.server';
 import { copyFileList, writeFileList } from '../server/fileList.server';
 import { updateVersioned } from '../server/versionedUpdate.server';
 
@@ -28,8 +28,6 @@ const changed = () => {
   updateTag(BULLETINS_TAG);
 };
 
-const newId = () => uuidV7(Date.now(), crypto.getRandomValues(new Uint8Array(16)));
-
 const saveError = (error: { code?: string; message?: string } | null, duplicate: string) =>
   error?.code === '23505'
     ? fail('DUPLICATE', { detail: duplicate })
@@ -37,8 +35,7 @@ const saveError = (error: { code?: string; message?: string } | null, duplicate:
 
 /** 새 주보 — 등록 권한. 임시저장 · 공개 둘 다 여기서 */
 export const createBulletin = async (raw: unknown): Promise<ActionResult<{ id: string }>> => {
-  if (!(await actionPermission('bulletin', 'CREATE'))) return NO_PERMISSION;
-  const input = parseInput(bulletinCreateSchema, raw);
+  const input = await permittedInput('bulletin', 'CREATE', bulletinCreateSchema, raw);
   if (!input.ok) return input;
   const { date, pages, status } = input.data;
   const supabase = await createSupabaseServerClient();
@@ -62,8 +59,7 @@ export const createBulletin = async (raw: unknown): Promise<ActionResult<{ id: s
 export const updateBulletin = async (
   raw: unknown
 ): Promise<ActionResult<{ updatedAt: string }>> => {
-  if (!(await actionPermission('bulletin', 'UPDATE'))) return NO_PERMISSION;
-  const input = parseInput(bulletinUpdateSchema, raw);
+  const input = await permittedInput('bulletin', 'UPDATE', bulletinUpdateSchema, raw);
   if (!input.ok) return input;
   const { id, updatedAt, date, pages, status } = input.data;
   const supabase = await createSupabaseServerClient();
@@ -80,36 +76,18 @@ export const updateBulletin = async (
   return status === 'DRAFT' ? { ...res, message: '임시저장했습니다.' } : res;
 };
 
-/** 휴지통 · 복구 — «삭제» 권한(guard_content 도 막는다) */
-const trashOrRestore = async (raw: unknown, trashed: boolean): Promise<ActionResult> => {
-  if (!(await actionPermission('bulletin', 'DELETE'))) return NO_PERMISSION;
-  const input = parseInput(idSchema, raw);
-  if (!input.ok) return input;
-  const supabase = await createSupabaseServerClient();
-  const res = await setTrashed(
-    supabase,
-    'bulletins',
-    input.data.id,
-    trashed,
-    {},
-    '그 날짜의 주보가 이미 있어 복구할 수 없습니다.'
-  );
-  if (res.ok) changed();
-  return res;
-};
+/** 휴지통 · 복구 — «삭제» 권한, 완전 삭제 — «완전 삭제» 권한 · 휴지통에 든 것만(guard_content · RLS 도 막는다) */
+const state = contentStateActions({
+  table: 'bulletins',
+  menuKey: 'bulletin',
+  adminPath: PATH,
+  changed,
+  duplicate: '그 날짜의 주보가 이미 있어 복구할 수 없습니다.',
+});
 
-export const trashBulletin = async (raw: unknown) => trashOrRestore(raw, true);
-export const restoreBulletin = async (raw: unknown) => trashOrRestore(raw, false);
-
-/** 완전 삭제 — «완전 삭제» 권한, 휴지통에 든 것만(RLS 도 같다) */
-export const purgeBulletin = async (raw: unknown): Promise<ActionResult> => {
-  if (!(await actionPermission('bulletin', 'PURGE'))) return NO_PERMISSION;
-  const input = parseInput(idSchema, raw);
-  if (!input.ok) return input;
-  const res = await purgeRow(await createSupabaseServerClient(), 'bulletins', input.data.id, {});
-  if (res.ok) revalidatePath(PATH, 'layout');
-  return res;
-};
+export const trashBulletin = async (raw: unknown) => state.trash(raw);
+export const restoreBulletin = async (raw: unknown) => state.restore(raw);
+export const purgeBulletin = async (raw: unknown) => state.purge(raw);
 
 /** 빈 날짜를 찾을 때 몇 주까지 넘겨 보는가 */
 const MAX_WEEKS = 52;
@@ -119,8 +97,7 @@ const MAX_WEEKS = 52;
  * 원본 다음 주일 중 늦은 날, 그 날짜에 이미 주보가 있으면 비는 주일까지 넘긴다(같은 날짜에 하나).
  */
 export const duplicateBulletin = async (raw: unknown): Promise<ActionResult<{ id: string }>> => {
-  if (!(await actionPermission('bulletin', 'CREATE'))) return NO_PERMISSION;
-  const input = parseInput(idSchema, raw);
+  const input = await permittedInput('bulletin', 'CREATE', idSchema, raw);
   if (!input.ok) return input;
   const supabase = await createSupabaseServerClient();
   const { data: source } = await supabase

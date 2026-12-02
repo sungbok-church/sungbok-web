@@ -4,7 +4,6 @@ import { toIssues } from './bulletinLoad.server';
 
 const BASE = 'https://x.supabase.co';
 const file = (sort: number, kind = 'IMAGE') => ({
-  bucket: 'media',
   path: `bulletin/l/${sort}.webp`,
   kind,
   width: kind === 'IMAGE' ? 1200 : null,

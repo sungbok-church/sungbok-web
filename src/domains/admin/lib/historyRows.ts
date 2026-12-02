@@ -8,6 +8,7 @@ import {
   subjectOf,
   tableLabel,
 } from './auditFormat';
+import { seoulDate } from '@/shared/lib/seoulDate';
 
 type Item = {
   id: number;
@@ -43,14 +44,6 @@ export type HistoryFilter = {
   from: string;
   to: string;
 };
-
-const SEOUL_DATE = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Asia/Seoul',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
-const seoulDate = (iso: string) => SEOUL_DATE.format(new Date(iso));
 
 /**
  * ownTable: 한 건의 이력이면 그 글의 표(그 글 자신의 등록 · 삭제는 항목 없이 한 줄), 표 전체의 이력이면 null.
@@ -133,7 +126,7 @@ export const historyOptions = (rows: readonly HistoryRow[]) => ({
 
 export const filterHistoryRows = (rows: readonly HistoryRow[], f: HistoryFilter): HistoryRow[] =>
   rows.filter(r => {
-    const day = seoulDate(r.at);
+    const day = seoulDate(r.at) ?? '';
     return (
       (!f.actor || r.actor === f.actor) &&
       (!f.field || r.field === f.field) &&

@@ -1,7 +1,7 @@
 import { actionPermission } from '@/domains/admin/api/server/adminContext.server';
 import { NEWCOMER_LIST_SPEC, newcomerQuery } from '@/domains/admin/api/server/newcomer.server';
 import { buildNewcomerWorkbook } from '@/domains/admin/api/server/newcomerExport.server';
-import { seoulToday } from '@/domains/admin/lib/content';
+import { seoulToday } from '@/shared/lib/seoulDate';
 import { parseListQuery } from '@/domains/admin/lib/listQuery';
 import { toSheetRows } from '@/domains/admin/lib/newcomer';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';

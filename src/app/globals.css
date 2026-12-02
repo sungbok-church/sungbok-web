@@ -335,16 +335,17 @@
   animation: b1-hero-scroll-drop 1.8s ease-in-out infinite;
 }
 
-/* 첫 화면 덩어리의 등장 — <Reveal> 의 떠오르기(16px · 700ms)를 JS 없이. 투명도는 건드리지 않는다:
+/* 첫 화면 덩어리의 등장 — <Reveal> 의 떠오르기(16px · 700ms · ease-out)를 JS 없이. 투명도는 건드리지 않는다:
    Reveal 처럼 opacity 0 에서 시작하면 하이드레이션 · 화면 감지가 끝날 때까지 가장 큰 사진이 안 보여
-   첫 화면 표시(LCP)가 JS 준비를 기다린다. 화면 아래 덩어리는 그대로 <Reveal> 을 쓴다. */
+   첫 화면 표시(LCP)가 JS 준비를 기다린다. 300ms 뒤에 출발 — 위 머리의 알약(SectionShell ss-in-pill, 300ms 뒤)과 같이
+   움직여 본문이 머리보다 먼저 자리를 잡지 않게. 화면 아래 덩어리는 그대로 <Reveal> 을 쓴다. */
 @keyframes b1-rise {
   from {
     translate: 0 16px;
   }
 }
 .b1-rise {
-  animation: b1-rise 700ms var(--ease-standard) both;
+  animation: b1-rise 700ms var(--ease-out) 300ms both;
 }
 
 /* 겹침 부품(Dialog·Sheet·DropdownMenu 등 Base UI 의 data-open · data-closed · 들고 나는 순간의 data-*-style) —

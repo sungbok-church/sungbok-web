@@ -6,14 +6,14 @@ import { loadForPage } from '@/shared/api/loadForPage.server';
 import { failureCacheLife, settle, unwrap } from '@/shared/api/settled.server';
 import { readSupabaseEnv } from '@/shared/api/supabase/env';
 import { createSupabaseReadClient } from '@/shared/api/supabase/readClient.server';
-import { toUploadedPhoto } from '@/shared/lib/uploadedPhoto';
+import { bySort } from '@/shared/lib/uploadedPhoto';
 import { cacheLife, cacheTag } from 'next/cache';
 
 import type { Album } from './news.types';
 import { ALBUMS_TAG } from './newsTags';
+import { toAlbum } from './newsModel';
 
 type FileRow = {
-  bucket: string;
   path: string;
   kind: string;
   width: number | null;
@@ -31,24 +31,12 @@ type Row = {
 /** DB 의 행 → 공개 화면의 앨범(주소 id 는 번호, 그림은 순서대로). 그림이 없는 앨범은 싣지 않는다 */
 export const toAlbums = (rows: readonly Row[], baseUrl: string): Album[] =>
   rows.flatMap(r => {
-    const images = [...(r.file_lists?.files ?? [])]
-      .filter(f => f.kind === 'IMAGE')
-      .sort((a, b) => a.sort - b.sort)
-      // 원본 + 폭별 파일(크기를 모르는 그림은 뺀다)
-      .flatMap(f => toUploadedPhoto(baseUrl, f) ?? [])
-      // 폭별 파일은 표지(첫 장)만 쓴다(목록 표지 · 큰 표지) — 크게 보기는 원본이라 나머지는 비워 넘기는 값을 줄인다
-      .map((img, i) => (i === 0 ? img : { ...img, variants: [] }));
-    return images.length > 0
-      ? [
-          {
-            id: r.slug,
-            status: 'published' as const,
-            title: r.title,
-            category: r.categories?.label ?? '',
-            images,
-          },
-        ]
-      : [];
+    const album = toAlbum(
+      { id: r.slug, title: r.title, category: r.categories?.label ?? '' },
+      bySort(r.file_lists?.files ?? []),
+      baseUrl
+    );
+    return album.images.length > 0 ? [album] : [];
   });
 
 const readAlbums = async (): Promise<Album[]> => {
@@ -58,14 +46,14 @@ const readAlbums = async (): Promise<Album[]> => {
   const { data, error } = await client
     .from('albums')
     .select(
-      'slug, title, categories(label), file_lists(files(bucket, path, kind, width, height, sort, variants))'
+      'slug, title, categories(label), file_lists(files(path, kind, width, height, sort, variants))'
     )
     .eq('status', 'PUBLISHED')
     .is('deleted_at', null)
     .order('created_at', { ascending: false })
     .order('id', { ascending: false });
   if (error) throw new Error(`교회앨범을 읽지 못했습니다: ${error.message}`);
-  return toAlbums((data ?? []) as Row[], env.url);
+  return toAlbums(data ?? [], env.url);
 };
 
 // stale 300 — 30 이면 빠른 이동용 틀(App Shell)에서 빠진다(주보와 같다)

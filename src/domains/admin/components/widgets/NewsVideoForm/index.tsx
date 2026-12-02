@@ -24,7 +24,7 @@ import type { ActionResult } from '@/domains/admin/lib/actionResult';
 import { newsVideoFormSchema } from '@/domains/admin/lib/input/newsVideoInput';
 import { NEWS_FEEDS, type NewsFeedKey, youtubeImages } from '@/domains/admin/lib/newsFeed';
 import { notifyResult } from '@/domains/admin/lib/notify';
-import { parseYoutubeVideoId } from '@/domains/resources/api/resourceInput';
+import { parseYoutubeVideoId } from '@/shared/lib/youtube';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import { FieldGroup } from '@/shared/components/ui/field';
 import { useForm, useStore } from '@tanstack/react-form';

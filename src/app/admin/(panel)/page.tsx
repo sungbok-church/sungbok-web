@@ -1,7 +1,7 @@
 import { loadAdminContext } from '@/domains/admin/api/server/adminContext.server';
 import { can } from '@/domains/admin/lib/adminNav';
 import { SCREEN_DESCRIPTIONS } from '@/domains/admin/lib/screenDescriptions';
-import { seoulToday, upcomingSunday } from '@/domains/admin/lib/content';
+import { seoulToday, upcomingSunday } from '@/shared/lib/seoulDate';
 import { issueLongDate } from '@/domains/news/api/bulletinList';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
 import { MENU_ICONS } from '@/domains/admin/components/features/MenuIcon';

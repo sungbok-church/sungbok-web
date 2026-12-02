@@ -7,6 +7,7 @@ import { readSupabaseEnv } from '@/shared/api/supabase/env';
 import { createSupabaseReadClient } from '@/shared/api/supabase/readClient.server';
 
 import type { NewsVideo } from './news.types';
+import { youtubeThumbUrl } from '@/shared/lib/youtube';
 
 type Row = {
   id: string;
@@ -21,7 +22,7 @@ type Row = {
   categories: { label: string } | null;
 };
 
-const thumb = (videoId: string) => `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+const thumb = (videoId: string) => youtubeThumbUrl(videoId, 'hqdefault');
 
 /** DB 의 행 → 공개 화면의 글(영상이 없는 글은 싣지 않는다) */
 export const toNewsVideos = (rows: readonly Row[]): NewsVideo[] =>
@@ -61,5 +62,5 @@ export const loadNewsVideos = async (): Promise<NewsVideo[]> => {
     // 같은 날짜끼리는 나중에 등록한 것이 위 — 고칠 때마다 순서(이전 · 다음 편)가 바뀌지 않게
     .order('id', { ascending: false });
   if (error) throw new Error(`교회소식 영상을 읽지 못했습니다: ${error.message}`);
-  return toNewsVideos((data ?? []) as Row[]);
+  return toNewsVideos(data ?? []);
 };

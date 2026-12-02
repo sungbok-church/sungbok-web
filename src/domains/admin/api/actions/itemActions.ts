@@ -8,9 +8,9 @@ import { DEPARTMENTS_TAG } from '@/domains/next-generation/api/departmentTags';
 import { RESOURCES_TAG } from '@/domains/resources/api/resourceTags';
 import { revalidatePath, updateTag } from 'next/cache';
 
-import { type ActionResult, parseInput } from '../../lib/actionResult';
+import { type ActionResult } from '../../lib/actionResult';
 import { NEWS_FEEDS } from '../../lib/newsFeed';
-import { actionPermission, NO_PERMISSION } from '../server/adminContext.server';
+import { permittedInput } from '../server/permittedInput.server';
 import {
   categoryCreateSchema,
   codeCreateSchema,
@@ -55,8 +55,7 @@ const codes = {
 
 /** 분류 더하기 — 묶음의 맨 뒤 순서로. */
 export const createCategory = async (raw: unknown): Promise<ActionResult> => {
-  if (!(await actionPermission(categories.menuKey, 'CREATE'))) return NO_PERMISSION;
-  const input = parseInput(categoryCreateSchema, raw);
+  const input = await permittedInput(categories.menuKey, 'CREATE', categoryCreateSchema, raw);
   if (!input.ok) return input;
   const { groupKey, label } = input.data;
   const supabase = await createSupabaseServerClient();
@@ -85,8 +84,7 @@ export const createCategory = async (raw: unknown): Promise<ActionResult> => {
  * (DB 의 guard_codes 도 막는다).
  */
 export const createCode = async (raw: unknown): Promise<ActionResult> => {
-  if (!(await actionPermission(codes.menuKey, 'CREATE'))) return NO_PERMISSION;
-  const input = parseInput(codeCreateSchema, raw);
+  const input = await permittedInput(codes.menuKey, 'CREATE', codeCreateSchema, raw);
   if (!input.ok) return input;
   const { groupKey, label } = input.data;
   // 비우면 저절로(직분처럼 프로그램이 이름으로 가리키지 않는 값 — 사람이 영문을 짓지 않게). 같은 묶음에서 겹치면 DB 가 막는다

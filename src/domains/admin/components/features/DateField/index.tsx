@@ -24,9 +24,9 @@ import { type ComponentProps, type ReactNode, useState } from 'react';
 const loadCalendar = () => import('./KoCalendar');
 const KoCalendar = dynamic(loadCalendar, {
   ssr: false,
-  // 달력과 비슷한 크기의 자리 — 받는 사이 팝오버가 작게 떴다 커지지 않게
+  // 달력과 같은 크기의 자리(칸 28px × 7 + 여백 16 = 212px, 6주 달 높이) — 받는 사이 팝오버 크기가 바뀌지 않게
   loading: () => (
-    <div className="flex h-[300px] w-[250px] items-center justify-center">
+    <div className="flex h-[300px] w-[212px] items-center justify-center">
       <Spinner />
     </div>
   ),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseYoutubeVideoId } from './resourceInput';
+import { parseYoutubeVideoId, youtubeThumbUrl } from './youtube';
 
 describe('parseYoutubeVideoId', () => {
   it('영상 id 그대로', () => {
@@ -27,5 +27,16 @@ describe('parseYoutubeVideoId', () => {
     expect(parseYoutubeVideoId('https://example.com/watch?v=YYW0D6JNrGQ')).toBeUndefined();
     expect(parseYoutubeVideoId('사도행전 강해 66')).toBeUndefined();
     expect(parseYoutubeVideoId('')).toBeUndefined();
+  });
+});
+
+describe('youtubeThumbUrl', () => {
+  it('영상 id → 유튜브가 만들어 두는 썸네일 주소(크기 이름별)', () => {
+    expect(youtubeThumbUrl('YYW0D6JNrGQ', 'hqdefault')).toBe(
+      'https://i.ytimg.com/vi/YYW0D6JNrGQ/hqdefault.jpg'
+    );
+    expect(youtubeThumbUrl('YYW0D6JNrGQ', 'maxresdefault')).toBe(
+      'https://i.ytimg.com/vi/YYW0D6JNrGQ/maxresdefault.jpg'
+    );
   });
 });

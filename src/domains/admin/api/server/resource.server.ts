@@ -5,9 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { FileItem } from '../../lib/input/fileInput';
 import type { ResourceSectionKey } from '../../lib/resourceSection';
-import { toFileItems } from './bulletin.server';
-
-type FileRows = { files: Parameters<typeof toFileItems>[0] } | null;
+import { toFileItems } from '../../lib/fileItems';
 
 export type AdminResource = {
   id: string;
@@ -50,27 +48,7 @@ export const loadResource = async (
     .eq('id', id)
     .maybeSingle();
   if (!data) return null;
-  const row = data as unknown as {
-    id: string;
-    slug: string;
-    section: ResourceSectionKey;
-    series_id: string;
-    categories: { label: string } | null;
-    episode: number | null;
-    title: string;
-    date: string | null;
-    year: number | null;
-    passage: string | null;
-    status: 'DRAFT' | 'PUBLISHED';
-    deleted_at: string | null;
-    created_at: string;
-    created_by: string | null;
-    updated_at: string;
-    updated_by: string | null;
-    file: FileRows;
-    pages: FileRows;
-    resource_videos: { video_id: string }[];
-  };
+  const row = data;
   return {
     id: row.id,
     slug: row.slug,

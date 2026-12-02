@@ -22,7 +22,7 @@ import { HomeHero } from '@/domains/home/components/widgets/HomeHero';
 import { TurntableStage } from '@/domains/home/components/widgets/RecentSermons/TurntableStage';
 import { formatKoTime, WORSHIP_DAY_LABEL } from '@/domains/home/api/worshipSchedule';
 import { toDepartmentPage } from '@/domains/next-generation/api/departmentPage';
-import { parseYoutubeVideoId } from '@/domains/resources/api/resourceInput';
+import { parseYoutubeVideoId } from '@/shared/lib/youtube';
 import { toUploadedPhoto } from '@/shared/lib/uploadedPhoto';
 import { DepartmentPage } from '@/domains/next-generation/components/widgets/DepartmentPage';
 import { ResourceViewPage } from '@/domains/resources/components/features/ResourceViewPage';
@@ -31,6 +31,7 @@ import { BulletinPage } from '@/domains/news/components/widgets/BulletinPage';
 import { SermonWatchPage } from '@/domains/worship-video/components/features/SermonWatchPage';
 import { readSupabaseEnv } from '@/shared/api/supabase/env';
 import { useEffect, useState } from 'react';
+import { HOME_LP_STAGE } from '@/domains/home/components/widgets/RecentSermons/data';
 
 /** 저장 전 값을 공개 화면 부품 그대로 — 주보는 주보 화면, 교회앨범은 앨범 화면, 주일광고 · 성복의 뜰은 «영상 한 편» 화면 */
 const Preview = ({
@@ -66,10 +67,7 @@ const Preview = ({
             key={hero.youthVideoId}
             videoId={hero.youthVideoId}
             labels={hero.youthLabels}
-            endW={80}
-            endH={45}
-            endRadiusPx={16}
-            darkHex="#0b0b0d" /* design-lint-ignore: 홈 LP 무대와 같은 어둠(홈 page.tsx 와 같은 값) */
+            {...HOME_LP_STAGE}
           />
         </div>
       </div>

@@ -21,6 +21,7 @@ import { storagePublicUrl } from '@/shared/lib/storageUrl';
 import { ExternalLinkIcon, PencilIcon } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
+import { actorLabel } from '@/domains/admin/lib/actorLabel';
 
 // 머리(제목 · 상태 · 단추)부터 항목마다 달라 화면 전체를 서버에서 오는 대로 그린다 — 오기 전에는 상세 뼈대(Deferred — ADR 0027)
 export const instant = true;
@@ -63,11 +64,7 @@ const resourceDetail = async (params: Params) => {
               id={r.id}
               subject={r.title}
               trashed={r.trashed}
-              canCreate={can(ctx.permissions, 'resources', 'CREATE')}
-              canUpdate={can(ctx.permissions, 'resources', 'UPDATE')}
-              canTrash={can(ctx.permissions, 'resources', 'DELETE')}
-              canPurge={can(ctx.permissions, 'resources', 'PURGE')}
-              canHistory={can(ctx.permissions, 'resources', 'HISTORY')}
+              permissions={ctx.permissions}
             >
               {live && (
                 <Button
@@ -166,9 +163,9 @@ const resourceDetail = async (params: Params) => {
         meta={
           <RecordMeta
             createdAt={r.createdAt}
-            createdBy={r.createdBy ? names[r.createdBy] : '시스템'}
+            createdBy={actorLabel(names, r.createdBy)}
             updatedAt={r.updatedAt}
-            updatedBy={r.updatedBy ? names[r.updatedBy] : '시스템'}
+            updatedBy={actorLabel(names, r.updatedBy)}
           />
         }
       />

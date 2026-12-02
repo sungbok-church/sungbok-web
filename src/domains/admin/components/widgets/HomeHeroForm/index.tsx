@@ -26,7 +26,7 @@ import { homeHeroSaveSchema } from '@/domains/admin/lib/input/homeHeroInput';
 import { notifyResult } from '@/domains/admin/lib/notify';
 import type { PreviewPayload } from '@/domains/admin/lib/preview';
 import { youtubeImages } from '@/domains/admin/lib/newsFeed';
-import { parseYoutubeVideoId } from '@/domains/resources/api/resourceInput';
+import { parseYoutubeVideoId } from '@/shared/lib/youtube';
 import { IntentLink as Link } from '@/domains/admin/components/features/IntentLink';
 import { Alert, AlertDescription } from '@/shared/components/ui/alert';
 import { Card, CardContent, CardHeader } from '@/shared/components/ui/card';

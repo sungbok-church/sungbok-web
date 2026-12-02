@@ -10,7 +10,7 @@ import {
   storagePath,
   uploadMimeOf,
   uploadTypeOf,
-  uuidV7,
+  newId,
 } from '../../lib/fileUpload';
 import { CONTENT_MENUS, type ContentMenu, uploadRequestSchema } from '../../lib/input/fileInput';
 import { actionPermission, NO_PERMISSION } from '../server/adminContext.server';
@@ -51,7 +51,7 @@ export const signUpload = async (raw: unknown): Promise<ActionResult<SignedUploa
   if (!(await canUpload(menuKey))) return NO_PERMISSION;
   const upload = uploadTypeOf(type, name);
   if (!upload) return fail('NOT_ALLOWED', { detail: '올릴 수 없는 파일입니다.' });
-  const fileId = uuidV7(Date.now(), crypto.getRandomValues(new Uint8Array(16)));
+  const fileId = newId();
   const path = storagePath(menuKey, listId, fileId, upload.ext);
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.storage.from(MEDIA_BUCKET).createSignedUploadUrl(path);

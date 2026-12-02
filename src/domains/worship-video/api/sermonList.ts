@@ -4,6 +4,7 @@ import { includesAtBoundary, tightColon, verseForm } from '@/shared/lib/verseSea
 
 import { SINGLES } from './sermonParse';
 import type { Sermon, SermonSeries } from './worshipVideo.types';
+import { dotDate } from '@/shared/lib/seoulDate';
 
 /** 전체 목록을 한 번에 더 보여 주는 편수(처음에도 이만큼). */
 export const PAGE_STEP = 12;
@@ -44,7 +45,7 @@ const searchText = (s: Sermon, withDate?: boolean) =>
     s.series,
     s.occasion,
     s.no !== undefined && `${s.no}편`,
-    withDate && s.date.replaceAll('-', '.'),
+    withDate && dotDate(s.date),
   ]
     .filter(Boolean)
     .join(' ');
@@ -176,7 +177,7 @@ export const weekdayLabel = (date: string): string => {
 
 /** 화면 날짜 — 설교일은 «2026.10.25», 업로드 날짜는 «업로드 2026.10.25»(설교일이 아닐 수 있다). */
 export const dateLabel = (s: Sermon): string =>
-  `${s.dateFrom === 'upload' ? '업로드 ' : ''}${s.date.replaceAll('-', '.')}`;
+  `${s.dateFrom === 'upload' ? '업로드 ' : ''}${dotDate(s.date)}`;
 
 /** 분류 표시 — 시리즈는 «이름 N편», 단편은 절기·주제 이름(없으면 «단편 설교»). */
 export const sermonTag = (s: Sermon): string =>

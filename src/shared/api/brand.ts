@@ -1,12 +1,11 @@
 // 로고 · 파비콘(2026-12-01 사용자) — 설정 한 줄(site_brand)을 화면이 쓰는 모양으로. 로고는 홈페이지 머리 · 관리자 왼쪽 위 ·
 // 관리자 로그인, 파비콘은 브라우저 탭 · 휴대폰 바로가기 아이콘. 로고를 올리면 로고가 «성복교회» 글자를 대신한다(2026-12-01
 // 사용자 — «교회 이름 보이기» 설정은 없앴다). 비어 있으면 지금 모습(파란 점 · 교회 아이콘 · 레포의 자주색 파비콘). 순수 함수.
-import { storagePublicUrl } from '@/shared/lib/storageUrl';
+import { MEDIA_BUCKET, storagePublicUrl } from '@/shared/lib/storageUrl';
+import { bySort } from '@/shared/lib/uploadedPhoto';
 
 /** 저장하면 지우는 서버 캐시 태그 */
 export const BRAND_TAG = 'brand';
-
-const BUCKET = 'media';
 
 export type Brand = {
   /** 로고 원본의 공개 주소 — 없으면 null(파란 점 · 교회 아이콘) */
@@ -36,10 +35,10 @@ export const BRAND_DEFAULT: Brand = {
   version: '0',
 };
 
-const firstFile = (list: ListRow) => [...(list?.files ?? [])].sort((a, b) => a.sort - b.sort)[0];
+const firstFile = (list: ListRow) => bySort(list?.files ?? [])[0];
 const firstUrl = (baseUrl: string, list: ListRow) => {
   const file = firstFile(list);
-  return file ? storagePublicUrl(baseUrl, BUCKET, file.path) : null;
+  return file ? storagePublicUrl(baseUrl, MEDIA_BUCKET, file.path) : null;
 };
 
 export const rowToBrand = (baseUrl: string, row: BrandRow): Brand => {

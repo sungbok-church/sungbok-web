@@ -21,6 +21,7 @@ import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.s
 import { Button } from '@/shared/components/ui/button';
 import { ExternalLinkIcon, PencilIcon } from 'lucide-react';
 import { notFound } from 'next/navigation';
+import { actorLabel } from '@/domains/admin/lib/actorLabel';
 
 // 머리 · 미리보기 · 기록이 주소의 부서와 그 줄을 알아야 해 화면 전체가 서버에서 오는 대로(Deferred — ADR 0027)
 export const instant = true;
@@ -141,9 +142,9 @@ const departmentView = async (params: Params) => {
         meta={
           <RecordMeta
             createdAt={dept.createdAt}
-            createdBy={dept.createdBy ? names[dept.createdBy] : '시스템'}
+            createdBy={actorLabel(names, dept.createdBy)}
             updatedAt={dept.updatedAt}
-            updatedBy={dept.updatedBy ? names[dept.updatedBy] : '시스템'}
+            updatedBy={actorLabel(names, dept.updatedBy)}
           />
         }
       />

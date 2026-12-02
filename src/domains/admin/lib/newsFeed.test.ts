@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { videoPageTag } from '@/domains/worship-video/api/videoTags';
+
 import { defaultNewsDate, NEWS_FEEDS, youtubeImages } from './newsFeed';
 
 describe('NEWS_FEEDS', () => {
@@ -17,6 +19,10 @@ describe('NEWS_FEEDS', () => {
       categoryGroup: 'GARDEN_CATEGORY',
       cacheTag: 'video-page-garden',
     });
+  });
+  it('공개 영상 화면의 캐시 태그와 같은 이름 — 저장하면 그 화면이 바로 다시 읽는다', () => {
+    expect(NEWS_FEEDS.announcements.cacheTag).toBe(videoPageTag('announcements'));
+    expect(NEWS_FEEDS.garden.cacheTag).toBe(videoPageTag('garden'));
   });
 });
 

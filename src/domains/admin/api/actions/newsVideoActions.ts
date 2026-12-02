@@ -6,8 +6,8 @@ import { revalidatePath, updateTag } from 'next/cache';
 import { z } from 'zod';
 
 import { type ActionResult, parseInput, toActionError } from '../../lib/actionResult';
-import { addDays, seoulToday, upcomingSunday } from '../../lib/content';
-import { uuidV7 } from '../../lib/fileUpload';
+import { addDays, seoulToday, upcomingSunday } from '@/shared/lib/seoulDate';
+import { newId } from '../../lib/fileUpload';
 import { newsVideoCreateSchema, newsVideoUpdateSchema } from '../../lib/input/newsVideoInput';
 import {
   defaultNewsDate,
@@ -17,6 +17,7 @@ import {
   youtubeImages,
 } from '../../lib/newsFeed';
 import { actionPermission, NO_PERMISSION } from '../server/adminContext.server';
+import { permittedInput } from '../server/permittedInput.server';
 import { purgeRow, setTrashed } from '../server/contentState.server';
 import { updateVersioned } from '../server/versionedUpdate.server';
 import { hasMaxresThumbnail } from '../server/youtubeThumb.server';
@@ -33,8 +34,6 @@ const changed = (key: NewsFeedKey) => {
   revalidatePath(NEWS_FEEDS[key].adminPath, 'layout');
   updateTag(NEWS_FEEDS[key].cacheTag);
 };
-
-const newId = () => uuidV7(Date.now(), crypto.getRandomValues(new Uint8Array(16)));
 
 /** 입력의 메뉴 — 모르는 값이면 null */
 const feedOf = (raw: unknown): NewsFeedKey | null => {
@@ -56,8 +55,7 @@ const saveError = (error: { code?: string; message?: string } | null) =>
 export const createNewsVideo = async (raw: unknown): Promise<ActionResult<{ id: string }>> => {
   const key = feedOf(raw);
   if (!key) return fail('INVALID_INPUT');
-  if (!(await actionPermission(NEWS_FEEDS[key].menuKey, 'CREATE'))) return NO_PERMISSION;
-  const input = parseInput(newsVideoCreateSchema, raw);
+  const input = await permittedInput(NEWS_FEEDS[key].menuKey, 'CREATE', newsVideoCreateSchema, raw);
   if (!input.ok) return input;
   const { title, categoryId, date, videoId, description, status } = input.data;
   const id = newId();
@@ -87,8 +85,7 @@ export const updateNewsVideo = async (
 ): Promise<ActionResult<{ updatedAt: string }>> => {
   const key = feedOf(raw);
   if (!key) return fail('INVALID_INPUT');
-  if (!(await actionPermission(NEWS_FEEDS[key].menuKey, 'UPDATE'))) return NO_PERMISSION;
-  const input = parseInput(newsVideoUpdateSchema, raw);
+  const input = await permittedInput(NEWS_FEEDS[key].menuKey, 'UPDATE', newsVideoUpdateSchema, raw);
   if (!input.ok) return input;
   const { id, updatedAt, title, categoryId, date, videoId, description, status } = input.data;
   const supabase = await createSupabaseServerClient();

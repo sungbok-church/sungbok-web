@@ -26,7 +26,7 @@
 | 관리자 주보 수정 / 부서 수정 | 1358 / 1396KB | 436 / 448KB | |
 | CSS (모든 페이지 공통) | 228KB + 폰트 105KB | 64KB | 본문 CSS 에 관리자 전용 규칙 섞임 |
 
-검사: 테스트 1873개 통과(45초 — 68% 가 jsdom 준비), typecheck 0, lint 0.
+검사: 테스트 1873개 통과(45초 — 68% 가 jsdom 준비. 두 번째 실행부터는 약 25초), typecheck 0, lint 0.
 
 ## Global Constraints
 
@@ -36,7 +36,7 @@
 - **DB 변경 없음.** 필요해지면 그 항목을 멈추고 DB 절차(deploy-and-env.md 6절)로 따로 묻는다.
 - **단계마다 검증:** `pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm design:lint --diff` · `pnpm build` + `pnpm measure:bundle`(R0). 포맷은 바꾼 파일만 `prettier --write`.
 - **git:** 단계가 끝나면 바뀐 것만 보고한다. 스테이징 · 커밋은 사용자가 말할 때만.
-- **리뷰는 최대 2번** — R1 · R2 끝에 한 번, R4 끝에 한 번.
+- **리뷰는 커밋 한 번(단계 하나)마다 최대 2번** — UI 가 바뀌었으면 코드 리뷰 1 + 디자인 QA 1. 고친 뒤 같은 리뷰를 되풀이하지 않는다.
 
 ## 정할 것(진행 전 확인)
 
@@ -66,21 +66,21 @@
 
 ### R2 공통화 — 같은 일을 한 벌로
 
-- [ ] **R2-1 `shared/lib/seoulDate.ts`** — 서울 «YYYY-MM-DD» 포맷터 6벌(`homeHero.ts:90` · `homeVideoFeed.ts:102` · `historyRows.ts:47` · `content.ts:7` · `adminTime.ts:3` · `videoRows.ts:31`), `seoulToday` 2벌(인자가 Date / 숫자로 다름), 달력 날짜 검사 4벌(`content.ts:15` · `resourceInput.ts:35` · `homeHeroInput.ts:73` · `calendarDate.ts:14`), `.replaceAll('-', '.')` 표기 6곳.
-- [ ] **R2-2 `shared/lib/youtube.ts`** — 영상 ID 파싱(지금 `resources/api/resourceInput.ts` 에 있고 관리자 파일 7개가 가져다 씀) + 썸네일 주소(`i.ytimg.com` 직접 조립 7곳)를 한곳으로.
-- [ ] **R2-3 `shared/config/cacheTags.ts`** — 태그 정의가 7개 파일에 흩어져 있다. `videoPageTag(page)`(`worshipVideo.server.ts:74` 와 `newsFeed.ts:13,22` 의 글자 그대로 쓴 값), `'home-video'`, 관리자 경로(`'/admin/worship'` · `'/admin/departments'`)를 상수로. 버킷 이름 `'media'` 4곳 · `VARIANT_WIDTHS` 2곳도 함께.
-- [ ] **R2-4 `shared/api/files.ts` — 파일 행 한 벌** — 손으로 쓴 파일 행 타입 6개(`bulletinLoad.server.ts:18` · `albumLoad.server.ts:15` · `resourcesLoad.server.ts:16` · `homeHero.ts:36` · `departmentPage.ts:60` · `admin/api/server/bulletin.server.ts:8`), 변환 두 벌(`toUploadedPhoto` · `toFileItems` — 후자가 `bulletin.server.ts` 안에 있어 관리자 6개 파일이 주보 파일을 가져다 씀), `as unknown as` 8곳 · `as { files … }` 10곳을 select 칼럼 상수 + `Tables<'files'>` 기반 타입으로. `homeHero.server.ts:39` 의 `Record<string, unknown>` → 손 타입 17칸도 DB 타입으로.
-- [ ] **R2-5 미리보기 변환을 공개 변환과 하나로** — `preview.ts:142-210` 의 `toPreviewIssue` · `toPreviewAlbum` · `toPreviewResource` 가 공개 쪽 `toIssues` · `toAlbums` · `toResources` 의 복제다. 다음세대(`toDepartmentPage`)처럼 공개 변환을 «정리된 입력 → 화면 모델» 순수 함수로 나눠 로더와 미리보기가 같은 함수를 부르게 한다. 홈 LP 의 `TurntableStage` 값 · `darkHex` 복사(`page.tsx:79` = `PreviewFrame:67`)도 공유 상수로.
-- [ ] **R2-6 서버 액션 공통 헬퍼**
+- [x] **R2-1 `shared/lib/seoulDate.ts`** — 서울 «YYYY-MM-DD» 포맷터 6벌(`homeHero.ts:90` · `homeVideoFeed.ts:102` · `historyRows.ts:47` · `content.ts:7` · `adminTime.ts:3` · `videoRows.ts:31`), `seoulToday` 2벌(인자가 Date / 숫자로 다름), 달력 날짜 검사 4벌(`content.ts:15` · `resourceInput.ts:35` · `homeHeroInput.ts:73` · `calendarDate.ts:14`), `.replaceAll('-', '.')` 표기 6곳.
+- [x] **R2-2 `shared/lib/youtube.ts`** — 영상 ID 파싱(지금 `resources/api/resourceInput.ts` 에 있고 관리자 파일 7개가 가져다 씀) + 썸네일 주소(`i.ytimg.com` 직접 조립 7곳)를 한곳으로.
+- [x] **R2-3 `shared/config/cacheTags.ts`** — 태그 정의가 7개 파일에 흩어져 있다. `videoPageTag(page)`(`worshipVideo.server.ts:74` 와 `newsFeed.ts:13,22` 의 글자 그대로 쓴 값), `'home-video'`, 관리자 경로(`'/admin/worship'` · `'/admin/departments'`)를 상수로. 버킷 이름 `'media'` 4곳 · `VARIANT_WIDTHS` 2곳도 함께.
+- [x] **R2-4 `shared/api/files.ts` — 파일 행 한 벌** — 손으로 쓴 파일 행 타입 6개(`bulletinLoad.server.ts:18` · `albumLoad.server.ts:15` · `resourcesLoad.server.ts:16` · `homeHero.ts:36` · `departmentPage.ts:60` · `admin/api/server/bulletin.server.ts:8`), 변환 두 벌(`toUploadedPhoto` · `toFileItems` — 후자가 `bulletin.server.ts` 안에 있어 관리자 6개 파일이 주보 파일을 가져다 씀), `as unknown as` 8곳 · `as { files … }` 10곳을 select 칼럼 상수 + `Tables<'files'>` 기반 타입으로. `homeHero.server.ts:39` 의 `Record<string, unknown>` → 손 타입 17칸도 DB 타입으로.
+- [x] **R2-5 미리보기 변환을 공개 변환과 하나로** — `preview.ts:142-210` 의 `toPreviewIssue` · `toPreviewAlbum` · `toPreviewResource` 가 공개 쪽 `toIssues` · `toAlbums` · `toResources` 의 복제다. 다음세대(`toDepartmentPage`)처럼 공개 변환을 «정리된 입력 → 화면 모델» 순수 함수로 나눠 로더와 미리보기가 같은 함수를 부르게 한다. 홈 LP 의 `TurntableStage` 값 · `darkHex` 복사(`page.tsx:79` = `PreviewFrame:67`)도 공유 상수로.
+- [x] **R2-6 서버 액션 공통 헬퍼**
   - `withPermission(menuKey, action, schema, handler)` — 권한 확인 → 거절(43번) + 입력 검사 → 실패 반환(39번) 앞머리. 뉴스 영상처럼 검사가 먼저인 경우(어느 메뉴인지가 입력에 있음)도 받는다.
   - `contentStateActions({ table, menuKey, revalidate })` — 휴지통 · 복구 · 완전 삭제가 주보 · 앨범 · 뉴스 영상 · 자료 4개 파일에서 거의 같다(`bulletinActions.ts:84-112` · `resourceActions.ts:172-195`).
   - `newId()`(uuidV7 조립 8곳), 목록 실패 변환(12곳), 중복 오류 `'23505'` → DUPLICATE(3곳).
-- [ ] **R2-7 관리자 상세 · 목록 반복**
+- [x] **R2-7 관리자 상세 · 목록 반복**
   - `ContentDetailActions` 가 `permissions + menuKey` 를 받게 한다(지금은 `can(…)` 5개씩 넘기는 곳이 4곳).
   - `RecordMeta` 가 `names` 를 받게 한다(`createdBy ? names[…] : '시스템'` 6곳).
   - 목록의 휴지통 · 상태 조건은 `applyContentFilters(req, query)` 로 뺀다(4곳).
   - 탭 폼 3개(Department · Resource · HomeHero)의 «오류가 있는 탭 열기»는 `AdminForm` 의 `tabbedValidator` · `openErrorTab` 으로 모은다.
-- [ ] **R2-8 테스트 환경 나누기** — 순수 로직 테스트(`.ts`)는 node 환경, 화면 테스트(`.tsx` · 훅)만 jsdom. vitest `projects` 로 나눈다. 목표: 45초 → 절반 이하.
+- [x] **R2-8 테스트 환경 나누기** — 순수 로직 테스트(`.ts`)는 node 환경, 화면 테스트(`.tsx` · 훅)만 jsdom. vitest `projects` 로 나눈다. 목표: 45초 → 절반 이하.
 
 ### R3 홈페이지 체감 성능
 
@@ -96,6 +96,7 @@
 
 ### R4 관리자 폼 저장 흐름 통합 (정할 것 2)
 
+- [ ] **R4-0 탭 폼의 «오류가 있는 탭 열기»**(R2-7 에서 옮김) — DepartmentForm · ResourceForm · HomeHeroForm 의 화면 검사 · 서버 결과 두 곳을 `AdminForm` 의 `tabbedValidator` · `openErrorTab` 으로. 폼을 손보는 R4 에서 같이 해야 회귀 위험이 적다.
 - [ ] **R4-1 회귀 테스트 먼저** — c6278ef 에서 고친 시나리오를 훅 테스트로 고정한다.
   - 저장 · 단축키 연타
   - 확인 창이 떠 있을 때 뒤의 저장
@@ -116,7 +117,7 @@
 
 ## 순서와 완료 기준
 
-R0 → R1 → (리뷰 1) → R2 → R3 → R4 → (리뷰 2). 각 단계 끝에 `pnpm measure:bundle` 결과를 이 문서의 «결과» 절에 덧붙이고, 과제 체크를 갱신한다.
+R0 → R1 → R2 → R3 → R4, 단계마다 리뷰 · 커밋. 각 단계 끝에 `pnpm measure:bundle` 결과를 이 문서의 «결과» 절에 덧붙이고, 과제 체크를 갱신한다.
 
 ## 결과
 
@@ -134,10 +135,26 @@ R0 → R1 → (리뷰 1) → R2 → R3 → R4 → (리뷰 2). 각 단계 끝에 
 | 관리자 주보 수정 / 부서 수정 | 436 / 448KB | 414 / 426KB | −22KB |
 
 - **R1-1** 크기 파일 134개를 `src/assets/sized` → `public/sized` 로 옮기고 목록 파일은 주소 글자만(import 0개). 키는 원본 «이름.확장자»(`staticPhotoKey` — 빌드 주소에서 해시를 뗀다), 이름이 겹치면 생성기가 실패한다. `/sized/*` 는 `next.config` 의 `headers()` 로 1년 캐시(immutable) — standalone 서버로 응답 헤더 확인. 빌드 HTML 의 srcset 은 같은 사다리(주소만 `/sized/…`), 폰 · PC 에서 깨진 사진 0. ADR 0013 의 «결과는 `src/assets/sized`» 는 이 계획으로 위치만 바뀌었다(방식은 같다 — 미리 만든 크기 파일, 변환 없음).
-- **R1-2** 담임 · 원로목사 편지지와 섬기는 이들의 담임목사 칸은 `b1-rise`(globals.css — 떠오르기 16px · 700ms, 투명도는 1 그대로, reduced-motion 이면 없음). 서버 HTML 에 opacity-0 없음 확인.
+- **R1-2** 담임 · 원로목사 편지지와 섬기는 이들의 담임목사 칸은 `b1-rise`(globals.css — 떠오르기 16px · 700ms, 투명도는 1 그대로, reduced-motion 이면 없음). 서버 HTML 에 opacity-0 없음 확인. R2 디자인 QA 뒤: 300ms 뒤 출발(머리 알약과 같이 — 본문이 머리보다 먼저 멈추지 않게) · 이징은 Reveal 과 같은 `--ease-out`(EXPO 는 큰 편지지가 튀어 보일 수 있다).
 - **R1-3** 히어로 대체 글자 기본값 `HOME_HERO_DEFAULT_ALT` 를 공개 · 미리보기가 같이 쓴다. 영상 미리보기는 `dateFromUpload`(유튜브에서 옮겨 온 글 + 날짜를 안 고침 — 서버의 `date_from` 규칙과 같다).
 - **R1-4** `DateField/KoCalendar`(next/dynamic, 단추에 마우스 · 포커스가 가면 미리 받음). 늦게 불러와도 열리고 고르는지 테스트 추가.
 - **R1-5** `loadAdminAccess`(프로필 · 권한) / `loadAdminNav`(메뉴 · 새가족 숫자) / `loadAdminContext`(둘 다 — 레이아웃 · 대시보드). `requirePermission` · `actionPermission` 은 access 만 — 저장 · 이동마다 쿼리 4 → 2. 메뉴 이름을 제목에 쓰는 로고 · 예배 시간표 화면 4개만 `loadAdminNav()` 를 함께 부른다. 비밀번호 화면도 access 만.
 - **R1-6** 안 쓰는 파일 15개 + 고아 그림 2개(`arrow-up-right.svg` · `bgSide02.png`), `RecentSermons/data.ts` 는 턴테이블이 쓰는 두 값만 남김, 테스트에서만 쓰던 `diffPermissions` · `sectionOf` · `resourceInputSchema`(테스트와 함께), 자기 파일에서도 안 쓰는 타입 14개. `readDraft` 는 남김(실제로 쓰는 `readDraftEntry` 의 얇은 감싸개 — 보관 기한 테스트가 이걸로 본다). `scripts/backfill-variants.mjs` · `dev-admin-user.mjs` 는 손으로 돌리는 도구라 knip 의 오탐.
 - 리뷰(1회차)에서 더한 것: 크기 파일 이름의 해시에 인코더(effort · libvips 버전)도 넣음 — 1년 캐시라 같은 주소로 내용만 바뀌면 다시 온 방문자가 옛 파일을 본다(134개 새 이름으로 다시 만듦). 이름 겹침 검사는 크기 파일이 없는 작은 사진까지. `ItemEditDialog`(분류 · 묶음 · 직분 편집 창)도 `loadAdminAccess` — 수정 화면에서 메뉴 쿼리가 남던 곳. `loadAdminNav` 의 중복 로그인 확인(getClaims 두 번) 제거. 지운 파일을 가리키던 살아 있는 문서(prototype-preview · design-preview 스킬 · color-palette · home.md) 정리.
 - 검사: typecheck 0 · lint 오류 0 · 경고 0 · design:lint 통과 · 테스트 1875개 통과.
+
+### R2 (2026-12-02)
+
+크기는 R1 과 같다(±1KB — 공용 모듈로 옮긴 몫). 이 단계는 같은 일을 한 벌로 모으는 것이 목적이다. 테스트 1895개 · 25.5초 → 14.9초.
+
+- **R2-1** `src/shared/lib/seoulDate.ts` — `seoulToday`(밀리초 · Date 둘 다) · `seoulDate`(DB 시각 → 서울 날짜, 못 읽으면 undefined — 전에는 던지는 곳 · undefined 인 곳이 섞여 있었다) · `isCalendarDate` · `addDays` · `upcomingSunday` · `dotDate`. `admin/lib/content.ts` 는 통째로 옮겨 지웠고, `homeHero` · `historyRows` · `videoRows` · `homeVideoFeed` 의 지역 포맷터, 홈 히어로 입력의 날짜 검사, `.replaceAll('-', '.')` 6곳을 바꿨다. 자료 날짜 표기는 공개 · 관리자 목록이 `whenLabel` 하나. 시각까지 보이는 `adminTime` 은 그대로(용도가 다르다).
+- **R2-2** `src/shared/lib/youtube.ts` — 영상 id 파싱(자료실 도메인에서 옮김) + `youtubeThumbUrl(id, 크기)`. 썸네일 주소를 직접 만들던 5곳을 바꿨다(목업 데이터 · CSP 는 그대로). 크기별 srcset 은 기존 `youtubeThumb`.
+- **R2-3** 태그는 이미 도메인마다 상수 파일이라 한 파일로 다시 모으지 않았다. 글자 그대로였던 `video-page-*` 는 `videoPageTag()`(worship-video/api/videoTags) — 공개 읽기와 관리자 저장(NEWS_FEEDS)이 같은 함수를 쓰고 `newsFeed.test` 가 대조한다. `'home-video'` 는 `HOME_VIDEO_TAG`. 버킷 이름 `'media'` 4곳 → `MEDIA_BUCKET`(shared/lib/storageUrl). 관리자 경로 글자 · `VARIANT_WIDTHS`(.mjs 스크립트와 공유 불가)는 그대로.
+- **R2-4** 읽은 결과를 손 타입으로 덮어쓰던 곳 18곳 + `as Files` 2곳 + 홈 히어로의 `Record<string, unknown>` 을 모두 없앴다 — supabase-js 가 select 글에서 타입을 추론하므로 이제 칸이 바뀌면 타입 검사가 잡는다. 손 타입은 «이 칸들이 필요하다» 는 선언으로 남겼다. `toFileItems` 는 주보 파일에서 `admin/lib/fileItems.ts` 로(관리자 6개 파일이 주보 파일을 가져다 쓰던 것). 파일 줄 정렬은 `bySort`(shared/lib/uploadedPhoto) 하나로 6곳.
+- **R2-5** `news/api/newsModel.ts`(`toIssue` · `toAlbum`) · `resources/api/resourceModel.ts`(`toResource`) — 공개 로더(서버 전용)와 관리자 미리보기(브라우저)가 같은 순수 함수를 부른다. 미리보기 앨범도 이제 공개처럼 표지에만 폭별 파일을 싣는다. 홈 LP 무대 값은 `HOME_LP_STAGE`(RecentSermons/data.ts — 클라이언트 파일에서 상수를 가져오면 서버 페이지에는 참조만 온다).
+- **R2-6** `permittedInput`(권한 → 입력 검사 앞머리, 25곳) · `newId()`(8곳) · `contentStateActions`(주보 · 앨범 · 시트지의 휴지통 · 복구 · 완전 삭제 — 25줄 → 12줄씩). 둘 다 따로 파일(`permittedInput.server` · `contentStateActions.server`) — 액션 테스트가 `adminContext.server` · `contentState.server` 를 가짜로 바꾸는데, 같은 파일 안의 호출은 가짜로 바뀌지 않기 때문. 액션 테스트는 고치지 않고 그대로 통과. 주일광고 · 성복의 뜰은 입력의 메뉴로 권한을 봐서 그대로. 목록 실패 변환(12곳) · 23505 변환(3곳)은 두세 줄이라 두었다.
+- **R2-7** `actorLabel(names, id)` — 상세 아래 기록 줄의 «시스템» 처리 20곳(이름을 못 찾으면 빈칸인 지금 동작 그대로). `ContentDetailActions` 는 `permissions` 하나를 받아 메뉴 권한을 스스로 본다(종류마다 `menuKey`) — 상세 4곳의 `can(…)` 5개씩이 한 줄. 목록의 휴지통 · 상태 조건은 화면마다 두 줄이고 쿼리 빌더 타입을 일반화하는 비용이 더 커서 두었다. 탭 폼의 오류 탭 열기는 R4-0 으로.
+- **R2-8** vitest `projects` — `.ts` 는 node, `.tsx` 는 jsdom. `.ts` 인데 DOM 이 필요한 15개(훅 · 주소 동기화 · 오디오 · 플레이어)는 파일 맨 위 `// @vitest-environment jsdom`. 25.5초 → 14.9초(CPU 225초 → 132초).
+- 디자인 lint 기준선에서 지운 파일 8개의 줄(18줄) 정리.
+- 리뷰(코드 1 · 디자인 QA 1)에서 더한 것: 남아 있던 결과 덮어쓰기 4곳(`as Row[]` — 주보 · 앨범 · 교회소식 영상 로더, 부서 목록의 담당자 수)도 없앰, 아무도 읽지 않던 `bucket` 칸을 공개 로더 select 에서 뺌. 관리자 달력 로딩 자리 폭 250 → 212px(칸 28px × 7 + 여백 — 받은 뒤 팝오버 폭이 줄지 않게).
+- 검사: typecheck 0 · lint 0 · design:lint 통과 · 테스트 1895개 통과 · 빌드 성공.

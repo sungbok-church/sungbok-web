@@ -3,15 +3,13 @@
 import type { WorshipDayCode } from '@/domains/home/api/worshipSchedule';
 import type { Album, BulletinIssue } from '@/domains/news/api/news.types';
 import type { DepartmentSlug } from '@/domains/next-generation/config/departmentSlug';
-import type { Resource } from '@/domains/resources/api/resource.types';
 import type { Sermon } from '@/domains/worship-video/api/worshipVideo.types';
-import { storagePublicUrl } from '@/shared/lib/storageUrl';
-import { toUploadedPhoto } from '@/shared/lib/uploadedPhoto';
 
-import { MEDIA_BUCKET } from './fileUpload';
 import type { FileItem } from './input/fileInput';
 import { youtubeImages } from './newsFeed';
 import { type ResourceSectionKey, SECTION_CONFIG } from './resourceSection';
+import { toAlbum, toIssue } from '@/domains/news/api/newsModel';
+import { toResource } from '@/domains/resources/api/resourceModel';
 
 /** 미리보기 틀의 주소(뒤에 메뉴 key) — 이 주소만 관리자 화면이 iframe 으로 연다(CSP frame-ancestors 'self') */
 export const ADMIN_PREVIEW_PATH = '/admin/preview/';
@@ -143,16 +141,9 @@ export const readPreviewMessage = (
   return null;
 };
 
-/** 주보 폼의 지금 값 → 공개 화면(BulletinPage)이 그리는 호 하나 */
-export const toPreviewIssue = (values: BulletinPreviewValues, baseUrl: string): BulletinIssue => ({
-  id: values.date,
-  status: 'published',
-  date: values.date,
-  pages: values.pages
-    .filter(p => p.kind === 'IMAGE')
-    // 원본 + 폭별 파일(크기를 모르는 그림은 뺀다)
-    .flatMap(p => toUploadedPhoto(baseUrl, p) ?? []),
-});
+/** 주보 폼의 지금 값 → 공개 화면(BulletinPage)이 그리는 호 하나 — 공개 로더와 같은 변환(toIssue) */
+export const toPreviewIssue = (values: BulletinPreviewValues, baseUrl: string): BulletinIssue =>
+  toIssue(values.date, values.pages, baseUrl);
 
 /** 주일광고 · 성복의 뜰 폼의 지금 값 → 공개 «영상 한 편» 화면(SermonWatchPage)의 영상. 영상이 없으면 null */
 export const toPreviewSermon = (values: NewsPreviewValues): Sermon | null =>
@@ -167,46 +158,34 @@ export const toPreviewSermon = (values: NewsPreviewValues): Sermon | null =>
       }
     : null;
 
-/** 교회앨범 폼의 지금 값 → 공개 앨범 화면(AlbumPage)의 한 건 */
-export const toPreviewAlbum = (values: AlbumPreviewValues, baseUrl: string): Album => ({
-  id: 'preview',
-  status: 'published',
-  title: values.title,
-  category: values.categoryLabel,
-  images: values.images
-    .filter(p => p.kind === 'IMAGE')
-    // 원본 + 폭별 파일(크기를 모르는 그림은 뺀다)
-    .flatMap(p => toUploadedPhoto(baseUrl, p) ?? []),
-});
+/** 교회앨범 폼의 지금 값 → 공개 앨범 화면(AlbumPage)의 한 건 — 공개 로더와 같은 변환(toAlbum) */
+export const toPreviewAlbum = (values: AlbumPreviewValues, baseUrl: string): Album =>
+  toAlbum(
+    { id: 'preview', title: values.title, category: values.categoryLabel },
+    values.images,
+    baseUrl
+  );
 
-/** 설교 시트지 폼의 지금 값 → 공개 «문서 열람»(ResourceViewPage)의 한 건과 영상 링크(미리보기는 유튜브로) */
+/** 설교 시트지 폼의 지금 값 → 공개 «문서 열람»(ResourceViewPage)의 한 건과 영상 링크(미리보기는 유튜브로) — 공개 로더와 같은 변환(toResource) */
 export const toPreviewResource = (values: ResourcePreviewValues, baseUrl: string) => {
-  const url = (path: string) => storagePublicUrl(baseUrl, MEDIA_BUCKET, path);
   const original = values.file[0];
-  const episode = Number(values.episode);
-  const resource: Resource = {
-    id: 'preview',
-    status: 'published',
-    section: SECTION_CONFIG[values.section].publicSection,
-    group: values.seriesLabel,
-    ...(Number.isInteger(episode) && episode > 0 ? { episode } : {}),
-    title: values.title,
-    ...(values.date ? { date: values.date } : values.year ? { year: values.year } : {}),
-    ...(values.passage ? { passage: values.passage } : {}),
-    ...(original && original.kind !== 'IMAGE'
-      ? {
-          file: {
-            url: url(original.path),
-            name: original.originalName,
-            kind: original.kind === 'PDF' ? ('pdf' as const) : ('hwp' as const),
-          },
-        }
-      : {}),
-    pages: values.pages
-      .filter(p => p.kind === 'IMAGE' && p.width && p.height)
-      .map(p => ({ src: url(p.path), width: p.width as number, height: p.height as number })),
-    videoIds: values.videoIds,
-  };
+  const resource = toResource(
+    {
+      id: 'preview',
+      section: SECTION_CONFIG[values.section].publicSection,
+      group: values.seriesLabel,
+      episode: Number(values.episode),
+      title: values.title,
+      ...(values.date ? { date: values.date } : values.year ? { year: values.year } : {}),
+      ...(values.passage ? { passage: values.passage } : {}),
+      ...(original
+        ? { original: { kind: original.kind, path: original.path, name: original.originalName } }
+        : {}),
+      pages: values.pages,
+      videoIds: values.videoIds,
+    },
+    baseUrl
+  );
   const videoLinks = values.videoIds.map(videoId => ({
     videoId,
     href: `https://www.youtube.com/watch?v=${videoId}`,

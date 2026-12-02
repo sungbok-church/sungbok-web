@@ -1,9 +1,9 @@
 // 주일광고 · 성복의 뜰 등록 · 수정의 입력(화면 · Server Action 이 같은 스키마). 칸 제한은 DB(news_videos)의 check 와 같다.
 // 영상 칸은 유튜브 주소나 id 를 받아 id 로 바꾼다. 공개하려면 영상이 있어야 한다(공개 목록은 영상이 있는 글만 — RLS 도 같다).
-import { parseYoutubeVideoId } from '@/domains/resources/api/resourceInput';
+import { parseYoutubeVideoId } from '@/shared/lib/youtube';
 import { z } from 'zod';
 
-import { isCalendarDate } from '../content';
+import { isCalendarDate } from '@/shared/lib/seoulDate';
 
 const base = z.object({
   title: z.string().trim().min(1, '제목을 넣어 주세요.').max(200, '제목은 200자까지입니다.'),

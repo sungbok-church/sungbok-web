@@ -37,7 +37,7 @@ import {
   type ResourceSectionKey,
   SECTION_CONFIG,
 } from '@/domains/admin/lib/resourceSection';
-import { parseYoutubeVideoId } from '@/domains/resources/api/resourceInput';
+import { parseYoutubeVideoId } from '@/shared/lib/youtube';
 import { Card, CardContent, CardHeader } from '@/shared/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/shared/components/ui/field';

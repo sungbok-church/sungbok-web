@@ -1,5 +1,6 @@
-// 콘텐츠 5종(주보 · 주일광고 · 성복의 뜰 · 교회앨범 · 설교 시트지)이 함께 쓰는 날짜 규칙.
-// 화면(휴대폰 Safari 포함)에서도 도므로 Temporal 을 쓰지 않는다(ADR 0012 — Safari 정식판에 아직 없다).
+// 서울 달력 날짜(«YYYY-MM-DD») — 공개 사이트 · 관리자가 함께 쓴다. DB 시각은 UTC(timestamptz)라 날짜는 서울로 바꿔 본다
+// (ADR 0012 — 시간대는 명시). 한국은 서머타임이 없다. 화면(휴대폰 Safari 포함)에서도 도므로 Temporal 을 쓰지 않는다
+// (Safari 정식판에 아직 없다). 시각까지 보이는 관리자 표시는 admin/lib/adminTime.
 
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -19,8 +20,20 @@ const toUtc = (date: string): Date | null => {
   return d.toISOString().slice(0, 10) === date ? d : null;
 };
 
-/** 지금(밀리초) 서울의 날짜 YYYY-MM-DD */
-export const seoulToday = (now: number): string => SEOUL_DATE.format(now);
+/** 지금(밀리초 또는 Date) 서울의 날짜 YYYY-MM-DD */
+export const seoulToday = (now: number | Date): string => SEOUL_DATE.format(now);
+
+/**
+ * DB 시각(ISO) → 서울 달력 날짜 YYYY-MM-DD. 서버(UTC)에서 그대로 자르면 토요일 밤(UTC)에 올린 주일 새벽(서울) 영상이
+ * 하루 어긋난다. 비었거나 읽지 못하는 값은 undefined.
+ */
+export const seoulDate = (iso: string | null | undefined): string | undefined => {
+  const t = iso ? Date.parse(iso) : NaN;
+  return Number.isNaN(t) ? undefined : SEOUL_DATE.format(t);
+};
+
+/** YYYY-MM-DD → YYYY.MM.DD(화면 표기) */
+export const dotDate = (date: string): string => date.replaceAll('-', '.');
 
 /** 그 주의 주일 — 일요일이면 그날, 아니면 다음 일요일. 새 주보의 날짜 기본값(칸에서 다른 날짜로 바꿀 수 있다 — 성탄절 등 평일 주보) */
 export const upcomingSunday = (today: string): string => {

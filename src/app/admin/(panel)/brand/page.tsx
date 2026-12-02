@@ -18,6 +18,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui
 import { storagePublicUrl } from '@/shared/lib/storageUrl';
 import { PencilIcon } from 'lucide-react';
 import { notFound } from 'next/navigation';
+import { actorLabel } from '@/domains/admin/lib/actorLabel';
 
 // 머리 · 미리보기 · 기록이 그 줄을 알아야 해 화면 전체가 서버에서 오는 대로(Deferred — ADR 0027)
 export const instant = true;
@@ -98,9 +99,9 @@ const brandView = async () => {
             />
             <RecordMeta
               createdAt={brand.createdAt}
-              createdBy={brand.createdBy ? names[brand.createdBy] : '시스템'}
+              createdBy={actorLabel(names, brand.createdBy)}
               updatedAt={brand.updatedAt}
-              updatedBy={brand.updatedBy ? names[brand.updatedBy] : '시스템'}
+              updatedBy={actorLabel(names, brand.updatedBy)}
             />
           </CardContent>
         </Card>

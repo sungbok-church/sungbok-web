@@ -16,6 +16,7 @@ import { WorshipTimes } from '@/domains/home/components/widgets/WorshipTimes';
 import type { HomeVideoFeedData } from '@/domains/home/api/homeVideoFeed';
 import { loadForPage } from '@/shared/api/loadForPage.server';
 import { Suspense } from 'react';
+import { HOME_LP_STAGE } from '@/domains/home/components/widgets/RecentSermons/data';
 
 // 홈은 미리 그려 둔다(ADR 0024) — 영상 피드는 서버 캐시(homeVideoCache.server, 60초마다 확인)에서 와 HTML 에 들어 있다.
 // 캐시가 비어 있을 때도 첫 화면은 영상 조회를 기다리지 않는다 — 영상 영역만 따로 이어 보내고,
@@ -74,10 +75,7 @@ export default async function Home() {
             key={hero.youthVideoId}
             videoId={hero.youthVideoId}
             labels={hero.youthLabels}
-            endW={80}
-            endH={45}
-            endRadiusPx={16}
-            darkHex="#0b0b0d"
+            {...HOME_LP_STAGE}
           />
           {/* 다음세대 — LP 어둠 연속 → 여명. 밤하늘 별자리 + 커서 추종 카드 */}
           <NextGeneration />

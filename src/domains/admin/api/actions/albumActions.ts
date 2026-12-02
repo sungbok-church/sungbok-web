@@ -6,11 +6,11 @@ import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.s
 import { revalidatePath, updateTag } from 'next/cache';
 import { z } from 'zod';
 
-import { type ActionResult, parseInput, toActionError } from '../../lib/actionResult';
-import { uuidV7 } from '../../lib/fileUpload';
+import { type ActionResult, toActionError } from '../../lib/actionResult';
+import { newId } from '../../lib/fileUpload';
 import { albumCreateSchema, albumUpdateSchema } from '../../lib/input/albumInput';
-import { actionPermission, NO_PERMISSION } from '../server/adminContext.server';
-import { purgeRow, setTrashed } from '../server/contentState.server';
+import { permittedInput } from '../server/permittedInput.server';
+import { contentStateActions } from '../server/contentStateActions.server';
 import { copyFileList, writeFileList } from '../server/fileList.server';
 import { updateVersioned } from '../server/versionedUpdate.server';
 
@@ -25,11 +25,8 @@ const changed = () => {
   updateTag(ALBUMS_TAG);
 };
 
-const newId = () => uuidV7(Date.now(), crypto.getRandomValues(new Uint8Array(16)));
-
 export const createAlbum = async (raw: unknown): Promise<ActionResult<{ id: string }>> => {
-  if (!(await actionPermission('album', 'CREATE'))) return NO_PERMISSION;
-  const input = parseInput(albumCreateSchema, raw);
+  const input = await permittedInput('album', 'CREATE', albumCreateSchema, raw);
   if (!input.ok) return input;
   const { title, categoryId, images, status } = input.data;
   const supabase = await createSupabaseServerClient();
@@ -53,8 +50,7 @@ export const createAlbum = async (raw: unknown): Promise<ActionResult<{ id: stri
 };
 
 export const updateAlbum = async (raw: unknown): Promise<ActionResult<{ updatedAt: string }>> => {
-  if (!(await actionPermission('album', 'UPDATE'))) return NO_PERMISSION;
-  const input = parseInput(albumUpdateSchema, raw);
+  const input = await permittedInput('album', 'UPDATE', albumUpdateSchema, raw);
   if (!input.ok) return input;
   const { id, updatedAt, title, categoryId, images, status } = input.data;
   const supabase = await createSupabaseServerClient();
@@ -71,38 +67,22 @@ export const updateAlbum = async (raw: unknown): Promise<ActionResult<{ updatedA
   return status === 'DRAFT' ? { ...res, message: '임시저장했습니다.' } : res;
 };
 
-const trashOrRestore = async (raw: unknown, trashed: boolean): Promise<ActionResult> => {
-  if (!(await actionPermission('album', 'DELETE'))) return NO_PERMISSION;
-  const input = parseInput(idSchema, raw);
-  if (!input.ok) return input;
-  const res = await setTrashed(
-    await createSupabaseServerClient(),
-    'albums',
-    input.data.id,
-    trashed,
-    {},
-    '같은 주소 번호의 앨범이 있어 복구할 수 없습니다.'
-  );
-  if (res.ok) changed();
-  return res;
-};
+/** 휴지통 · 복구 — «삭제» 권한, 완전 삭제 — «완전 삭제» 권한 · 휴지통에 든 것만(guard_content · RLS 도 막는다) */
+const state = contentStateActions({
+  table: 'albums',
+  menuKey: 'album',
+  adminPath: PATH,
+  changed,
+  duplicate: '같은 주소 번호의 앨범이 있어 복구할 수 없습니다.',
+});
 
-export const trashAlbum = async (raw: unknown) => trashOrRestore(raw, true);
-export const restoreAlbum = async (raw: unknown) => trashOrRestore(raw, false);
-
-export const purgeAlbum = async (raw: unknown): Promise<ActionResult> => {
-  if (!(await actionPermission('album', 'PURGE'))) return NO_PERMISSION;
-  const input = parseInput(idSchema, raw);
-  if (!input.ok) return input;
-  const res = await purgeRow(await createSupabaseServerClient(), 'albums', input.data.id, {});
-  if (res.ok) revalidatePath(PATH, 'layout');
-  return res;
-};
+export const trashAlbum = async (raw: unknown) => state.trash(raw);
+export const restoreAlbum = async (raw: unknown) => state.restore(raw);
+export const purgeAlbum = async (raw: unknown) => state.purge(raw);
 
 /** 복제해서 새로 쓰기 — 제목 · 분류 · 그림(같은 Storage 파일을 가리키는 새 묶음)을 복사한 임시저장 */
 export const duplicateAlbum = async (raw: unknown): Promise<ActionResult<{ id: string }>> => {
-  if (!(await actionPermission('album', 'CREATE'))) return NO_PERMISSION;
-  const input = parseInput(idSchema, raw);
+  const input = await permittedInput('album', 'CREATE', idSchema, raw);
   if (!input.ok) return input;
   const supabase = await createSupabaseServerClient();
   const { data: source } = await supabase

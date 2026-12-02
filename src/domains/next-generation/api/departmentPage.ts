@@ -1,7 +1,7 @@
 // DB 의 부서 한 곳 → 공개 부서 페이지(DepartmentPage)의 값 — 공개 저장소와 관리자 미리보기가 같이 쓴다(설계 6.13).
 // 이름은 코드(DEPARTMENT_INFO), 예배 안내는 예배 시간표(worship_services — 그 부서 줄), 소개 · 담당자 · 사진은 DB.
 // 사진은 순서대로, 첫 장이 도입부.
-import { toUploadedPhoto } from '@/shared/lib/uploadedPhoto';
+import { bySort, toUploadedPhoto } from '@/shared/lib/uploadedPhoto';
 
 import type {
   Department,
@@ -83,8 +83,7 @@ export type DepartmentRow = {
   }[];
 };
 
-const images = (files: readonly FileRow[] = []) =>
-  [...files].filter(f => f.kind === 'IMAGE').sort((a, b) => a.sort - b.sort);
+const images = (files: readonly FileRow[] = []) => bySort(files).filter(f => f.kind === 'IMAGE');
 
 /** DB 행 → 부서 값(사진 · 담당자는 순서대로, 그림이 아닌 파일은 뺀다) */
 export const rowToDepartmentData = (row: DepartmentRow): DepartmentData => ({
@@ -93,12 +92,10 @@ export const rowToDepartmentData = (row: DepartmentRow): DepartmentData => ({
   intro: row.intro,
   extra: row.extra,
   photos: images(row.photos?.files),
-  staff: [...row.department_staff]
-    .sort((a, b) => a.sort - b.sort)
-    .map(s => ({
-      name: s.name,
-      roleLabel: s.role?.label ?? '',
-      greeting: s.greeting,
-      photo: images(s.photo?.files)[0] ?? null,
-    })),
+  staff: bySort(row.department_staff).map(s => ({
+    name: s.name,
+    roleLabel: s.role?.label ?? '',
+    greeting: s.greeting,
+    photo: images(s.photo?.files)[0] ?? null,
+  })),
 });

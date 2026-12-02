@@ -15,12 +15,7 @@ import {
   CONTENT_STATUS_OPTIONS,
   ContentStatusMark,
 } from '@/domains/admin/components/features/StatusBadge';
-import {
-  coverFile,
-  LIST_COVER,
-  LIST_COVER_TABLE,
-  type ListFile,
-} from '@/domains/admin/lib/listThumb';
+import { coverFile, LIST_COVER, LIST_COVER_TABLE } from '@/domains/admin/lib/listThumb';
 import { ItemEditDialog } from '@/domains/admin/components/widgets/ItemEditDialog';
 import { ContentRowActions } from '@/domains/admin/components/widgets/ContentRowActions';
 import { can } from '@/domains/admin/lib/adminNav';
@@ -32,6 +27,7 @@ import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.s
 import { Button } from '@/shared/components/ui/button';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import { PlusIcon } from 'lucide-react';
+import { dotDate } from '@/shared/lib/seoulDate';
 
 // 머리(제목 · «앨범 올리기»)는 미리 만든 틀로 누르는 즉시, 검색 막대 · 줄은 서버에서 오는 대로(Deferred — ADR 0027)
 export const instant = true;
@@ -101,10 +97,7 @@ const albumList = async (searchParams: SearchParams) => {
   const rows: TableRowData[] = (data ?? []).map(a => {
     const href = `${PATH}/${a.id}`;
     const label = (a.categories as { label: string } | null)?.label ?? '';
-    const { cover, count: images } = coverFile(
-      a.cover as { files: ListFile[] } | null,
-      a.pages as { files: { count: number }[] } | null
-    );
+    const { cover, count: images } = coverFile(a.cover, a.pages);
     // 상태는 공개가 아닐 때만(임시저장 · 휴지통)
     const status = <ContentStatusMark status={a.status} deletedAt={a.deleted_at} compact />;
     const titleOf = (link?: string) => (
@@ -112,7 +105,7 @@ const albumList = async (searchParams: SearchParams) => {
         href={link}
         title={a.title}
         eyebrow={label}
-        meta={[formatAdminTime(a.created_at).slice(0, 10).replaceAll('-', '.')]}
+        meta={[dotDate(formatAdminTime(a.created_at).slice(0, 10))]}
         status={status}
       />
     );

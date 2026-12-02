@@ -13,14 +13,13 @@ import mainExterior from '@/assets/images/main/main01.webp';
 
 import {
   type HomeHeroData,
-  type HomeHeroRow,
   heroForToday,
   rowToHomeHero,
-  seoulToday,
   YOUTH_LABELS_DEFAULT,
   YOUTH_VIDEO_DEFAULT_ID,
 } from './homeHero';
 import { HOME_HERO_TAG } from './homeTags';
+import { seoulToday } from '@/shared/lib/seoulDate';
 
 /** 장애 대비 — DB 를 한 번도 읽지 못했을 때만 */
 export const HOME_HERO_FALLBACK: HomeHeroData = {
@@ -46,7 +45,7 @@ const readHomeHero = async (): Promise<HomeHeroData | null> => {
   if (error) throw new Error(`홈 히어로를 읽지 못했습니다: ${error.message}`);
   // 첫 화면은 오늘의 모습, LP 는 늘 «기본» 의 것
   const row = heroForToday(data ?? [], seoulToday(new Date()));
-  return row ? rowToHomeHero(env.url, row as unknown as HomeHeroRow) : null;
+  return row ? rowToHomeHero(env.url, row) : null;
 };
 
 // stale 300 — 30 이면 빠른 이동용 틀(App Shell)에서 빠진다(주보와 같다). revalidate 60 — 기간이 바뀌는 자정 뒤 1분이 지나면

@@ -15,7 +15,7 @@ import { notFound } from 'next/navigation';
 
 import type { DepartmentPageProps } from '../components/widgets/DepartmentPage/types';
 import { type DepartmentSlug, fromDbSlug } from '../config/departmentSlug';
-import { type DepartmentRow, rowToDepartmentData, toDepartmentPage } from './departmentPage';
+import { rowToDepartmentData, toDepartmentPage } from './departmentPage';
 import { DEPARTMENTS_TAG } from './departmentTags';
 
 const FILES = 'files(path, kind, width, height, alt, sort, variants)';
@@ -35,12 +35,7 @@ const readDepartments = async (): Promise<Partial<Record<DepartmentSlug, Departm
     const slug = fromDbSlug(row.slug);
     if (!slug) continue;
     // 예배 안내는 페이지를 낼 때 붙인다(예배 시간표는 따로 캐시 — 저장하면 그 태그만 지운다)
-    const page = toDepartmentPage(
-      slug,
-      env.url,
-      [],
-      rowToDepartmentData(row as unknown as DepartmentRow)
-    );
+    const page = toDepartmentPage(slug, env.url, [], rowToDepartmentData(row));
     // 사진이 하나도 없으면 도입부를 그릴 수 없다(관리자는 사진을 한 장 이상 받는다)
     if (page.photos.length > 0) out[slug] = page;
   }

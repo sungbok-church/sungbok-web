@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createPlayer, type YTPlayer } from './youtubePlayer';
@@ -23,7 +24,7 @@ class FakePlayer {
 }
 const PlayerState = { ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5, UNSTARTED: -1 };
 
-const flush = () => new Promise<void>((r) => setTimeout(r, 0));
+const flush = () => new Promise<void>(r => setTimeout(r, 0));
 
 beforeEach(() => {
   created.length = 0;

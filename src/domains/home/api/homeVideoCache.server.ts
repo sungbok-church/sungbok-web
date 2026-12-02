@@ -14,13 +14,14 @@ import { failureCacheLife, settle, type Settled, unwrap } from '@/shared/api/set
 
 import type { HomeVideoFeedData } from './homeVideoFeed';
 import { fetchHomeVideoFeed } from './homeVideoFeed.server';
+import { HOME_VIDEO_TAG } from './homeTags';
 
 const SHELL_EXPIRE = 365 * 24 * 60 * 60;
 
 // 실패는 던지지 않고 값으로 담는다(settled.server — 캐시 안에서 던지면 빌드가 멈춘다). 실패는 짧게(5초 · 1분) 붙든다.
 const cachedFeed = async (): Promise<Settled<HomeVideoFeedData>> => {
   'use cache';
-  cacheTag('home-video');
+  cacheTag(HOME_VIDEO_TAG);
   const settled = await settle(fetchHomeVideoFeed);
   // stale 30초 미만이면 미리 그리기에서 빠진다(cacheLife 문서 «Prerendering behavior») — 그러면 요청마다 그리게 된다
   cacheLife({

@@ -5,6 +5,7 @@ import { readSupabaseEnv } from '@/shared/api/supabase/env';
 import { toUploadedPhoto } from '@/shared/lib/uploadedPhoto';
 import { cn } from '@/shared/lib/utils';
 import { FileTextIcon } from 'lucide-react';
+import { youtubeThumbUrl } from '@/shared/lib/youtube';
 
 /**
  * 콘텐츠 목록의 작은 그림(2026-11-30 C안 — 공개 목록처럼) — 올린 그림의 첫 장 · 유튜브 썸네일 · 파일 표시. 옆 제목과 같은 내용이라
@@ -31,7 +32,7 @@ export const ListThumb = (
       <span aria-hidden className={cn(box, 'aspect-video w-24')}>
         {props.videoId && (
           <YoutubeThumb
-            src={`https://i.ytimg.com/vi/${props.videoId}/mqdefault.jpg`}
+            src={youtubeThumbUrl(props.videoId, 'mqdefault')}
             alt=""
             fill
             sizes="96px"

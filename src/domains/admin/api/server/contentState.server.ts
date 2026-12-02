@@ -8,9 +8,9 @@ import { type ActionResult, toActionError } from '../../lib/actionResult';
 
 // 콘텐츠 5종이 같이 쓰는 휴지통 · 복구 · 완전 삭제(설계 6.6). 로그인한 사람의 세션으로 — RLS 와 guard_content(휴지통은 «삭제»
 // 권한)가 다시 막는다. scope 는 같은 표를 나눠 쓰는 메뉴의 범위(주일광고 · 성복의 뜰의 feed) — 다른 메뉴의 글이면 0줄(NOT_FOUND).
-// 권한 확인(actionPermission)과 화면 갱신은 부르는 쪽이 한다.
+// 권한 확인과 화면 갱신은 부르는 쪽이 한다 — 둘까지 묶은 Server Action 몸통은 contentStateActions.server.
 
-type ContentTable = 'bulletins' | 'news_videos' | 'albums' | 'resources';
+export type ContentTable = 'bulletins' | 'news_videos' | 'albums' | 'resources';
 type Scope = Record<string, string>;
 
 /** 휴지통 보내기(trashed) · 복구 — 바뀐 줄이 없으면 그사이 누가 먼저 한 것. 복구 때 같은 값이 있으면(23505) duplicate 문장 */

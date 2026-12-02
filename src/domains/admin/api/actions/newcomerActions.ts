@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { type ActionResult, parseInput, toActionError } from '../../lib/actionResult';
 import { newcomerUpdateSchema } from '../../lib/input/newcomerAdminInput';
 import { actionPermission, NO_PERMISSION } from '../server/adminContext.server';
+import { permittedInput } from '../server/permittedInput.server';
 import { updateVersioned } from '../server/versionedUpdate.server';
 
 // 새가족 접수함의 Server Action(패키지 C3, 설계 6.11) — 처리 상태 · 메모만 고친다. 상태가 바뀌면 처리한 사람 · 시각을 남긴다
@@ -46,8 +47,7 @@ export const updateNewcomer = async (
 };
 
 export const purgeNewcomer = async (raw: unknown): Promise<ActionResult> => {
-  if (!(await actionPermission('newcomers', 'PURGE'))) return NO_PERMISSION;
-  const input = parseInput(z.object({ id: z.uuid() }), raw);
+  const input = await permittedInput('newcomers', 'PURGE', z.object({ id: z.uuid() }), raw);
   if (!input.ok) return input;
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase

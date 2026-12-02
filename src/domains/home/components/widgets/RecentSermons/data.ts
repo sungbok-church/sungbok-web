@@ -10,3 +10,15 @@ export const YOUTH = {
   schedule: '매주 토요일 오후 7시',
   place: '비전홀',
 };
+
+/**
+ * 홈 LP 무대(TurntableStage)의 끝 모양 · 어둠 — 홈과 관리자 미리보기(PreviewFrame)가 같은 값을 쓴다.
+ * 어둠은 다음 섹션(다음세대 밤하늘)으로 이어지는 색이라 토큰이 아닌 고유값이다.
+ */
+export const HOME_LP_STAGE = {
+  endW: 80,
+  endH: 45,
+  endRadiusPx: 16,
+  darkHex:
+    '#0b0b0d' /* design-lint-ignore: 홈 LP 무대의 어둠 — 다음세대 밤하늘로 이어지는 고유값 */,
+} as const;

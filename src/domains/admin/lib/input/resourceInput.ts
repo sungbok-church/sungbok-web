@@ -1,9 +1,9 @@
 // 설교 시트지 등록 · 수정의 입력(화면 · Server Action 이 같은 스키마). 칸 제한은 DB(resources · resource_videos)의 check 와 같다.
 // 회차 · 날짜 · 연도는 폼에서 글자로 받아 숫자 · null 로 바꾼다. 설교 영상은 유튜브 주소나 id 를 줄(또는 칸)로 나눠 받는다.
-import { parseYoutubeVideoId } from '@/domains/resources/api/resourceInput';
+import { parseYoutubeVideoId } from '@/shared/lib/youtube';
 import { z } from 'zod';
 
-import { isCalendarDate } from '../content';
+import { isCalendarDate } from '@/shared/lib/seoulDate';
 import { fileItemSchema } from './fileInput';
 
 /** 한 건의 미리보기 쪽 한도 */

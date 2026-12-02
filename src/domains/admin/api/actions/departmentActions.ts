@@ -7,10 +7,11 @@ import { fail } from '@/shared/api/result';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
 import { revalidatePath, updateTag } from 'next/cache';
 
-import { type ActionResult, parseInput, toActionError } from '../../lib/actionResult';
+import { type ActionResult, toActionError } from '../../lib/actionResult';
 import { departmentSaveSchema } from '../../lib/input/departmentInput';
 import { toWorshipRpc } from '../../lib/input/worshipInput';
-import { actionPermission, NO_PERMISSION } from '../server/adminContext.server';
+import { NO_PERMISSION } from '../server/adminContext.server';
+import { permittedInput } from '../server/permittedInput.server';
 import { keepFileList } from '../server/fileList.server';
 
 // 다음세대 부서 저장(패키지 C1, 설계 6.13) — 글이 아니라 설정이라 저장하면 바로 공개된다(휴지통 · 임시저장 없음).
@@ -21,8 +22,7 @@ import { keepFileList } from '../server/fileList.server';
 export const saveDepartment = async (
   raw: unknown
 ): Promise<ActionResult<{ updatedAt: string }>> => {
-  if (!(await actionPermission('departments', 'UPDATE'))) return NO_PERMISSION;
-  const input = parseInput(departmentSaveSchema, raw);
+  const input = await permittedInput('departments', 'UPDATE', departmentSaveSchema, raw);
   if (!input.ok) return input;
   const d = input.data;
   const supabase = await createSupabaseServerClient();
