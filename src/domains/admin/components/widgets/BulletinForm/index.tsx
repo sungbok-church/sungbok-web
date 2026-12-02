@@ -1,10 +1,8 @@
 'use client';
 
-import { changedFields } from '@/domains/admin/lib/draftChanges';
 import { createBulletin, updateBulletin } from '@/domains/admin/api/actions/bulletinActions';
 import {
   applyServerErrors,
-  clearAllSubmitErrors,
   DraftNotice,
   RequiredMark,
   serverFieldError,
@@ -16,12 +14,7 @@ import { EditWithPreview } from '@/domains/admin/components/features/EditWithPre
 import { FileListField } from '@/domains/admin/components/features/FileListField';
 import { PreviewDialog } from '@/domains/admin/components/features/PreviewDialog';
 import { UploadChecks } from '@/domains/admin/components/features/UploadChecks';
-import { useAdminNavigate } from '@/domains/admin/hooks/useAdminNavigate';
-import {
-  useFormDraft,
-  useSaveShortcut,
-  useUnsavedGuard,
-} from '@/domains/admin/hooks/useFormGuards';
+import { useContentFormLifecycle } from '@/domains/admin/hooks/useContentFormLifecycle';
 import type { ActionResult } from '@/domains/admin/lib/actionResult';
 import { bulletinCreateSchema, MAX_BULLETIN_PAGES } from '@/domains/admin/lib/input/bulletinInput';
 import type { FileItem } from '@/domains/admin/lib/input/fileInput';
@@ -29,8 +22,8 @@ import { notifyResult } from '@/domains/admin/lib/notify';
 import { bulletinChecks, previousBulletin } from '@/domains/admin/lib/uploadChecks';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/shared/components/ui/field';
-import { useForm, useStore } from '@tanstack/react-form';
-import { useEffect, useRef, useState } from 'react';
+import { useForm } from '@tanstack/react-form';
+import { useEffect, useState } from 'react';
 
 type Status = 'DRAFT' | 'PUBLISHED';
 type Values = { date: string; pages: FileItem[] };
@@ -64,7 +57,6 @@ export const BulletinForm = ({
   arrivedDate,
   others = [],
 }: Props) => {
-  const navigate = useAdminNavigate();
   const [uploading, setUploading] = useState(false);
   const current: Status = editing?.status ?? 'DRAFT';
 
@@ -79,8 +71,6 @@ export const BulletinForm = ({
     onSubmit: async ({ value, meta }) => notifyResult(await save(value, meta.status)),
   });
 
-  // 저장해 다른 화면으로 가는 중 — 화면이 바뀌기 전에 다시 눌러 같은 글이 또 생기지 않게(isSubmitting 은 그 전에 풀린다)
-  const done = useRef(false);
   const save = async (value: Values, status: Status): Promise<ActionResult<unknown>> => {
     const result = editing
       ? await updateBulletin({ ...value, status, id: editing.id, updatedAt: editing.updatedAt })
@@ -89,50 +79,30 @@ export const BulletinForm = ({
       applyServerErrors(result, serverFieldError(form));
       return result;
     }
-    draft.clear();
-    form.reset(value);
-    done.current = true;
     const id = editing?.id ?? (result.data as { id: string } | undefined)?.id;
-    navigate(id ? `${LIST}/${id}` : LIST);
+    life.finish(value, id ? `${LIST}/${id}` : LIST);
     return result;
   };
 
-  // 저장 중이면 다시 보내지 않는다(⌘S · Enter 를 빠르게 두 번 — 같은 글이 두 건 생기거나 충돌이 난다). 상태는 즉시 읽는다
-  const submitAs = (status: Status) => {
-    if (form.state.isSubmitting || done.current) return;
-    clearAllSubmitErrors(form);
-    void form.handleSubmit({ status });
-  };
-
-  const values = useStore(form.store, s => s.values);
-  const attempted = useStore(form.store, s => s.submissionAttempts > 0);
-  const dirty = useStore(form.store, s => s.isDirty);
-  const submitting = useStore(form.store, s => s.isSubmitting);
-  // 수정 화면은 «내가 바꾼 칸» 만 보관한다(draftChanges, 사용자 · 그룹 폼과 같다) — 화면 전체를 담으면 «불러오기» 가 그사이
-  // 다른 사람이 저장한 칸까지 옛 값으로 되돌린다(저장 때 보내는 판은 지금 연 화면의 것이라 «충돌» 로도 걸러지지 않는다)
-  const [seen] = useState(initial);
-  const draft = useFormDraft<Partial<Values>>({
+  // 저장 흐름(두 번 보내기 막기 · 오류 뒤 다시 내기 · 나가기 확인 · 임시 보관 · Ctrl/⌘+S) — useContentFormLifecycle.
+  // 수정 화면은 «내가 바꾼 칸» 만 보관한다(그사이 다른 사람이 저장한 칸을 «불러오기» 가 덮지 않게).
+  // 단추 밖의 저장(칸에서 Enter · Ctrl/⌘+S)도 단추와 같은 조건 — 올리는 중이 아니고, 공개된 글은 바뀐 것이 있을 때만.
+  // 폼에 제출 단추가 없어 날짜 칸의 Enter 는 브라우저가 바로 제출한다(막아 주던 꺼진 단추가 없다)
+  const life = useContentFormLifecycle<Values>({
+    form,
     userId,
     formKey: `bulletin:${editing?.id ?? 'new'}`,
-    values: editing ? changedFields(seen, values) : values,
-    dirty,
+    editing: !!editing,
     // 서버가 정한 날짜를 채운 뒤에 켠다 — 그 전에 켜면 채우는 값이 «고친 것» 이 되어 옛 보관을 덮어쓴다(useFormDraft 의 보류)
-    enabled: !pending && values.date !== '',
+    draftEnabled: !pending && form.state.values.date !== '',
+    busy: uploading,
+    requireChange: current === 'PUBLISHED',
   });
+  const { values, attempted, canSave, submitAs, saveAsIs, draft } = life;
   useEffect(() => {
     if (arrivedDate && !form.getFieldMeta('date')?.isDirty)
       form.setFieldValue('date', arrivedDate, { dontUpdateMeta: true });
   }, [arrivedDate, form]);
-  useUnsavedGuard(dirty || uploading);
-  // 단추 밖의 저장(칸에서 Enter · Ctrl/⌘+S)도 단추와 같은 조건 — 올리는 중이 아니고, 공개된 글은 바뀐 것이 있을 때만.
-  // 폼에 제출 단추가 없어 날짜 칸의 Enter 는 브라우저가 바로 제출한다(막아 주던 꺼진 단추가 없다)
-  const canSave = !uploading && (current !== 'PUBLISHED' || dirty);
-  const saveAsIs = () => {
-    if (!canSave || form.state.isSubmitting || done.current) return;
-    clearAllSubmitErrors(form);
-    void form.handleSubmit();
-  };
-  useSaveShortcut(saveAsIs);
 
   return (
     <form
@@ -147,6 +117,7 @@ export const BulletinForm = ({
         <DraftNotice
           onDiscard={draft.discard}
           onRestore={() =>
+            // 빈 날짜는 되살리지 않는다 — 날짜를 지운 채 보관된 새 주보를 다시 열면 서버가 채운 이번 주일이 남게
             draft.restore(saved => {
               if (saved.date) form.setFieldValue('date', saved.date);
               if (saved.pages) form.setFieldValue('pages', saved.pages);
@@ -191,7 +162,7 @@ export const BulletinForm = ({
                       onChange={next => field.handleChange(next)}
                       onBusyChange={setUploading}
                       max={MAX_BULLETIN_PAGES}
-                      disabled={submitting}
+                      disabled={life.submitting}
                       invalid={!field.state.meta.isValid}
                     />
                     <FieldError errors={field.state.meta.errors} />
@@ -217,26 +188,22 @@ export const BulletinForm = ({
         </Card>
       </EditWithPreview>
 
-      <form.Subscribe selector={s => s.isSubmitting}>
-        {submitting => (
-          <ContentFormActions
-            current={current}
-            submitting={submitting || done.current}
-            canSave={canSave}
-            busy={uploading}
-            cancelHref={editing ? `${LIST}/${editing.id}` : LIST}
-            preview={
-              <PreviewDialog
-                payload={{ menu: 'bulletin', values }}
-                disabled={uploading || values.pages.length === 0}
-              />
-            }
-            onSubmitAs={submitAs}
-            // 확인 창이 결과를 토스트로 알린다 — 폼의 제출(토스트)을 거치지 않고 바로 저장한다(서버가 다시 검사한다)
-            onUnpublish={() => save(form.state.values, 'DRAFT')}
+      <ContentFormActions
+        current={current}
+        submitting={life.submitting}
+        canSave={canSave}
+        busy={uploading}
+        cancelHref={editing ? `${LIST}/${editing.id}` : LIST}
+        preview={
+          <PreviewDialog
+            payload={{ menu: 'bulletin', values }}
+            disabled={uploading || values.pages.length === 0}
           />
-        )}
-      </form.Subscribe>
+        }
+        onSubmitAs={submitAs}
+        // 확인 창이 결과를 토스트로 알린다 — 폼의 제출(토스트)을 거치지 않고 바로 저장한다(서버가 다시 검사한다)
+        onUnpublish={() => save(form.state.values, 'DRAFT')}
+      />
     </form>
   );
 };

@@ -96,17 +96,17 @@
 
 ### R4 관리자 폼 저장 흐름 통합 (정할 것 2)
 
-- [ ] **R4-0 탭 폼의 «오류가 있는 탭 열기»**(R2-7 에서 옮김) — DepartmentForm · ResourceForm · HomeHeroForm 의 화면 검사 · 서버 결과 두 곳을 `AdminForm` 의 `tabbedValidator` · `openErrorTab` 으로. 폼을 손보는 R4 에서 같이 해야 회귀 위험이 적다.
-- [ ] **R4-1 회귀 테스트 먼저** — c6278ef 에서 고친 시나리오를 훅 테스트로 고정한다.
+- [x] **R4-0 탭 폼의 «오류가 있는 탭 열기»**(R2-7 에서 옮김) — DepartmentForm · ResourceForm · HomeHeroForm 의 화면 검사 · 서버 결과 두 곳을 `admin/lib/errorTab` 의 `tabForErrors` · `tabForServerError` 로. 폼을 손보는 R4 에서 같이 해야 회귀 위험이 적다.
+- [x] **R4-1 회귀 테스트 먼저** — c6278ef 에서 고친 시나리오를 훅 테스트로 고정한다.
   - 저장 · 단축키 연타
   - 확인 창이 떠 있을 때 뒤의 저장
   - 서버 칸 오류 뒤 다시 저장
   - 나가기 확인
   - 수정 화면은 바꾼 칸만 보관
   - 화면이 사라질 때 기다리던 보관을 바로 씀
-- [ ] **R4-2 `useAdminFormLifecycle({ form, userId, formKey, editing, initial, busy, canSave })`** — 두 번 저장 막기(11곳), `isDirty`(11), `useUnsavedGuard`(13), `useSaveShortcut`(13), `useFormDraft`(9), 바꾼 칸만 보관(7), 저장 뒤 `draft.clear → form.reset → navigate`(9)를 하나로. 칸마다 손으로 쓰던 임시보관 불러오기(6개 폼)는 `restoreInto(form)` 로.
-- [ ] **R4-3 폼 2개 먼저**(BulletinForm · AlbumForm) → 브라우저로 저장 · 임시저장 · 나가기 · 충돌 확인.
-- [ ] **R4-4 나머지 9개** — Resource · NewsVideo · HomeHero · Department · User · Group · UserCreate · GroupCreate · NewcomerScreens. 저장 단추 · 토스트를 직접 쓰는 곳(UserCreate · GroupCreate · NewcomerScreens · DepartmentForm · BrandForm · WorshipScheduleForm)은 의도된 것인지 확인하고 정리한다.
+- [x] **R4-2 `useContentFormLifecycle({ form, userId, formKey, editing, draftEnabled, draftExtra, busy, requireChange })`** — 두 번 저장 막기(11곳), `isDirty`(11), `useUnsavedGuard`(13), `useSaveShortcut`(13), `useFormDraft`(9), 바꾼 칸만 보관(7), 저장 뒤 `draft.clear → form.reset → navigate`(9)를 하나로. 칸마다 손으로 쓰던 임시보관 불러오기는 `draft.restore()`(기본 규칙) · `draft.restore(apply)`(폼 규칙 — 주보 · 부서 · 홈 히어로).
+- [x] **R4-3 폼 2개 먼저**(BulletinForm · AlbumForm) → 브라우저로 저장 · 임시저장 · 나가기 · 충돌 확인.
+- [x] **R4-4 나머지 — 콘텐츠 폼 4개(영상 · 시트지 · 히어로 · 부서)만 옮김, 사용자 · 그룹 · 새 사용자 · 새 그룹 · 새가족은 하지 않음(결과 > R4)**. 원래 적은 것: 나머지 9개 — Resource · NewsVideo · HomeHero · Department · User · Group · UserCreate · GroupCreate · NewcomerScreens. 저장 단추 · 토스트를 직접 쓰는 곳(UserCreate · GroupCreate · NewcomerScreens · DepartmentForm · BrandForm · WorshipScheduleForm)은 의도된 것인지 확인하고 정리한다.
 
 ## 하지 않는 것
 
@@ -181,3 +181,15 @@ R0 → R1 → R2 → R3 → R4, 단계마다 리뷰 · 커밋. 각 단계 끝에
 - **R3-5 하지 않음** — 관리자 폴더를 Tailwind 탐색에서 빼도 공개 CSS 63 → 61KB(gzip 2KB)로 기준(5KB) 미만.
 - 로컬 운영 서버(standalone)는 DB · 유튜브 키가 없어 홈 · 찾아오시는 길이 500(메뉴 읽기 실패 → 운영 규칙상 직전 페이지 유지, 직전이 없음) — 변경과 무관. 화면 확인은 개발 서버로 했다.
 - 검사: typecheck 0 · lint 0 · design:lint 통과 · 테스트 1901개 통과 · 빌드 성공.
+
+### R4 (2026-12-02)
+
+콘텐츠 폼 6개(주보 · 교회앨범 · 주일광고/성복의 뜰 · 설교 시트지 · 홈 히어로 · 다음세대 부서) 411줄 → 192줄(−219). 화면 동작은 그대로.
+
+- **R4-0** `admin/lib/errorTab.ts` — `tabForErrors`(화면 검사: 오류가 지금 탭에도 늘 보이는 칸에도 없으면 첫 오류의 탭) · `tabForServerError`(서버 칸 오류의 첫 칸). 탭 폼 3개의 두 곳씩. 홈 히어로는 이름 · 기간 서버 오류 때 «히어로» 탭을 억지로 열지 않는다(늘 보이는 칸).
+- **R4-1 · R4-2** `admin/hooks/useContentFormLifecycle.ts` — 두 번 보내기 막기(저장 중 · 저장하고 옮기는 중) · 다시 낼 때 남은 서버 칸 오류 지우기 · 저장할 수 있는 때(올리는 중 아님 · 바뀐 것이 있어야 하는 폼) · 단추(`submitAs(status)` — `{ status }` 로 실어 보낸다) · Enter/Ctrl+S(`saveAsIs`) · 나가기 확인 · 임시 보관(수정 화면은 바꾼 칸만, `draftExtra` 로 늘 담을 값) · 불러오기(기본은 폼에 있는 칸 중 보관된 칸, 폼 규칙이 있으면 `apply`) · 저장 성공 뒤(`finish` — 보관 지우기 · 폼 맞추기 · 옮기기). 테스트 10개가 오늘(c6278ef) 고친 시나리오를 고정한다 — «서버 칸 오류 뒤 그 칸을 고치지 않고 다시 내도 저장된다» 는 지우지 않으면 막히는 원래 버그까지 재현한다.
+- **R4-3 · 나머지** 주보 · 앨범 · 영상 · 시트지 · 홈 히어로 · 부서 6개 모두 옮김. 연결 테스트(주보 · 영상 — 실제로 그려 단추 · Ctrl+S 를 눌러 Server Action 에 간 상태 · 옮긴 주소 · 연타)를 더했다. 옮기는 중에 훅의 단추 함수가 상태 글자를 그대로 넘겨 [공개] 가 공개를 보내지 못하는 실수가 있었고(훅이 인자를 unknown 으로 받아 타입이 잡지 못함) — 상태 타입으로 받게 고치고 테스트가 이 실수를 잡는 것을 일부러 되돌려 확인했다. 저장 뒤 «저장 중» 표시는 state(그리는 중 ref 를 읽지 않게 — React 규칙 lint), 연타 막기는 ref.
+- 리뷰(코드 1 · 디자인 QA 1)에서 더한 것: 주보 불러오기는 예전 규칙(빈 날짜는 되살리지 않음)을 그대로 넘김. 홈 히어로는 이제 안쪽 칸 오류(`photo[0].alt` 등)도 첫 마디로 읽어 그 탭을 연다 — 예전에는 안쪽 칸 이름을 표에서 못 찾아 «보이는 칸» 으로 쳐 탭이 바뀌지 않았다(고친 쪽의 차이).
+- **R4-4 하지 않음** 사용자 · 그룹(권한 묶음을 함께 보관) · 새 사용자 · 새 그룹(단계) · 새가족 · 로고 · 예배 시간표(보관 없음)는 저장 모양이 달라 한 훅에 넣으면 옵션만 늘어난다 — 그대로 둔다.
+- 화면 확인: 로컬 podman 이 꺼져 있고(파일 저장소도 로컬에서는 빼고 띄운다) 관리자 저장을 브라우저로 끝까지 해 보지 못했다 — 위 연결 테스트로 대신했다.
+- 검사: typecheck 0 · lint 0 · design:lint 통과 · 테스트 1920개 통과 · 빌드 성공. 관리자 화면 JS 는 그대로(±2KB). 홈 히어로 · 부서는 그려서 저장해 보는 테스트가 없다(필요한 값이 많다) — 훅 테스트와 타입 검사로 본다.
