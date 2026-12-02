@@ -3,10 +3,11 @@ import { AlbumPage } from '@/domains/news/components/widgets/AlbumPage';
 import type { Metadata } from 'next';
 import { oneBuildParam } from '@/shared/lib/buildParams';
 import { notFound } from 'next/navigation';
+import { toAlbumRef } from '@/domains/news/api/newsModel';
 
 type Props = { params: Promise<{ id: string }> };
 
-// 앨범 화면에서 항목을 고르면 주소가 여기로 맞춰진다(공유·새로고침용). 빌드 때는 최신 한 건만 만들고 나머지는
+// 앨범 화면에서 항목을 고르면 여기로 옮긴다(공유 · 새로고침 주소이기도 하다). 빌드 때는 최신 한 건만 만들고 나머지는
 // 처음 열릴 때 만든다(ADR 0024 — Cache Components 는 빈 목록이 안 된다, oneBuildParam)
 export const generateStaticParams = () =>
   oneBuildParam('id', async () => (await newsRepository.albums())[0]?.id);
@@ -17,10 +18,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: album ? `${album.title} | 교회앨범 | 성복교회` : '교회앨범 | 성복교회' };
 }
 
-// 앨범 한 건 — 별도 상세 화면이 아니라 같은 화면(AlbumPage)에서 주소의 id 를 읽어 그 항목을 고른다. 없는 id 는 404.
+// 앨범 한 건 — 별도 상세 화면이 아니라 같은 화면(AlbumPage)이 이 앨범을 고른 채 그린다. 없는 id 는 404.
 export default async function Page({ params }: Props) {
   const { id } = await params;
   const albums = await newsRepository.albums();
-  if (!albums.some(a => a.id === id)) notFound();
-  return <AlbumPage albums={albums} basePath="/news/album" />;
+  const album = albums.find(a => a.id === id);
+  if (!album) notFound();
+  // 목록은 표지 · 장수만, 사진 전부는 이 앨범만 보낸다(최적화 R5 — 앨범이 쌓여도 화면이 커지지 않게)
+  return <AlbumPage albums={albums.map(toAlbumRef)} album={album} basePath="/news/album" />;
 }

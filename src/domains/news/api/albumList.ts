@@ -1,5 +1,8 @@
 // 교회앨범 목록 계산(순수) — 분류 칩·검색·표시 문구. 앨범 화면(AlbumPage)이 쓴다.
-import type { Album } from './news.types';
+import type { AlbumRef } from './news.types';
+
+/** 분류 · 검색이 보는 칸 — 목록 데이터(AlbumRef)와 앨범 한 건(Album)이 둘 다 갖는다 */
+type Searchable = { title: string; category: string };
 
 export type AlbumQuery = {
   q: string;
@@ -8,7 +11,7 @@ export type AlbumQuery = {
 };
 
 /** 분류 칩 — 자료에 있는 분류를 나온 순서대로(«전체» 는 화면이 앞에 붙인다). */
-export const albumCategories = (albums: readonly Album[]): string[] => [
+export const albumCategories = (albums: readonly Searchable[]): string[] => [
   ...new Set(albums.map(a => a.category)),
 ];
 
@@ -16,7 +19,10 @@ export const albumCategories = (albums: readonly Album[]): string[] => [
 const squash = (v: string) => v.toLowerCase().replace(/[\s·.]/g, '');
 
 /** 분류와 행사 이름으로 거른다. 순서는 받은 그대로(등록된 순서). */
-export const filterAlbums = (albums: readonly Album[], query: AlbumQuery): Album[] => {
+export const filterAlbums = <T extends Searchable>(
+  albums: readonly T[],
+  query: AlbumQuery
+): T[] => {
   const key = squash(query.q);
   return albums.filter(
     a =>
@@ -25,5 +31,5 @@ export const filterAlbums = (albums: readonly Album[], query: AlbumQuery): Album
 };
 
 /** «교회행사 · 1장의 화보» */
-export const albumMeta = (album: Album): string =>
-  `${album.category} · ${album.images.length}장의 화보`;
+export const albumMeta = (album: Pick<AlbumRef, 'category' | 'count'>): string =>
+  `${album.category} · ${album.count}장의 화보`;

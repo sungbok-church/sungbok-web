@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { toAlbum, toIssue } from './newsModel';
+import { toAlbum, toAlbumRef, toIssue, toIssueRef } from './newsModel';
 
 const BASE = 'https://x.supabase.co';
 const url = (p: string) => `${BASE}/storage/v1/object/public/media/${p}`;
@@ -51,5 +51,26 @@ describe('toAlbum — 교회앨범 한 건', () => {
       category: '다음세대',
     });
     expect(album.images.map(i => i.variants)).toEqual([[[640, url('a/1.w640.webp')]], []]);
+  });
+});
+
+describe('목록 데이터 — 상세 화면은 목록에 이것만 받고 고른 글 하나만 다 받는다', () => {
+  it('주보는 id · 날짜만(쪽 그림 주소를 싣지 않는다)', () => {
+    const issue = toIssue('2026-11-29', [img('b/1.webp'), img('b/2.webp')], BASE);
+    expect(toIssueRef(issue)).toEqual({ id: '2026-11-29', date: '2026-11-29' });
+  });
+  it('앨범은 제목 · 분류 · 표지 한 장 · 장수', () => {
+    const album = toAlbum(
+      { id: '1000', title: '여름성경학교', category: '다음세대' },
+      [img('a/1.webp', [[640, 'a/1.w640.webp']]), img('a/2.webp')],
+      BASE
+    );
+    expect(toAlbumRef(album)).toEqual({
+      id: '1000',
+      title: '여름성경학교',
+      category: '다음세대',
+      cover: album.images[0],
+      count: 2,
+    });
   });
 });

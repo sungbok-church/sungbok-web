@@ -36,6 +36,18 @@ export type BulletinIssue = {
   pages: readonly NewsImage[];
 };
 
+/** 주보 목록의 한 줄 — 상세 화면은 목록에 이것만 받는다(쪽 그림은 고른 호만) */
+export type BulletinRef = { id: string; date: string };
+
+/** 교회앨범 목록의 한 줄 — 표지 한 장 · 장수만(사진 전부는 고른 앨범만) */
+export type AlbumRef = {
+  id: string;
+  title: string;
+  category: string;
+  cover: NewsImage;
+  count: number;
+};
+
 /** 교회앨범 한 건 — 사진과 글을 편집한 세로 화보·포스터. 전체 비율 그대로 보여 준다. */
 export type Album = {
   id: string;
