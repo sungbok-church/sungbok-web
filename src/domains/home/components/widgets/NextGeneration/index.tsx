@@ -7,7 +7,16 @@ import { useInViewport } from '@/shared/lib/hooks/useInViewport';
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 
 import { EYEBROW, ORDERED, STAGE_OF, TITLE } from './data';
-import { bandField, nebula, phaseGroups, q, starField, TWINKLE_PHASES, type Star } from './sky';
+import {
+  bandField,
+  nebula,
+  phaseGroups,
+  q,
+  SKY_BG,
+  type Star,
+  starField,
+  TWINKLE_PHASES,
+} from './sky';
 import { useMagnetic } from './useMagnetic';
 
 /**
@@ -15,11 +24,6 @@ import { useMagnetic } from './useMagnetic';
  * 호버 카드에 바로가기 CTA 상시 표시, 클릭=즉시 페이지 이동. 커서↔활성 별 자기장 선.
  * 섹션을 sticky 트랙(200vh)으로 핀해 풀스크린 밤하늘에 충분히 머문다. (LP 어둠 #0b0b0d 연속)
  */
-// 단일 하늘 — 위 밤(LP 어둠 #0b0b0d 연속) → 무대 아래에서 여명으로 풀려 흰(#f6fafe)까지 한 그라데이션으로 완결.
-// E 오로라 시안의 검증된 여명 아크(보라→로즈→복숭아→흰, 청록 없음)를 채용해 이음새를 한 호흡으로.
-// 끝색 #f6fafe = globals --color-b1-bg 와 동일 → 다음 교회소식(흰)과 경계 없이 이어진다.
-const SKY_BG =
-  'linear-gradient(180deg,#0b0b0d 0%,#0c0b11 26%,#171225 46%,#33233f 62%,#6b4763 74%,#b07e84 84%,#e7c2a6 92%,#f6fafe 100%)';
 // 동틈 상단에 걸쳐 마저 지는 잔별 (무대 별이 사라진 뒤 경계 너머로 이어짐)
 const DAWN_STARS = starField(40, 91, 0.5, 1.6);
 // 여명 잔별 중 반짝이기(4개 중 3개) — [별, 원래 번호]. 나머지(i % 4 === 0)는 따로 스파클

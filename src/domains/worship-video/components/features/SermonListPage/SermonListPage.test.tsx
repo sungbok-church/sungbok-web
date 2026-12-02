@@ -46,7 +46,7 @@ const lenisBox = vi.hoisted(() => ({
   current: undefined as
     { resize: ReturnType<typeof vi.fn>; scrollTo: ReturnType<typeof vi.fn> } | undefined,
 }));
-vi.mock('lenis/react', () => ({ useLenis: () => lenisBox.current }));
+vi.mock('@/shared/lib/smoothScroll', () => ({ getSmoothScroller: () => lenisBox.current }));
 
 const sermon = (over: Partial<Sermon> & Pick<Sermon, 'id' | 'date'>): Sermon => ({
   title: `제목 ${over.id}`,

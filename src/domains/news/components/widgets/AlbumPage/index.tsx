@@ -10,7 +10,7 @@ import { useMediaQuery } from '@/shared/lib/hooks/useMediaQuery';
 import { usePrefersReducedMotion } from '@/shared/lib/hooks/usePrefersReducedMotion';
 import { cn } from '@/shared/lib/utils';
 import { ChevronRight, Maximize2, Search, X } from 'lucide-react';
-import { useLenis } from 'lenis/react';
+import { getSmoothScroller } from '@/shared/lib/smoothScroll';
 import { Photo } from '@/shared/components/features/Photo';
 import { usePathname } from 'next/navigation';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -45,7 +45,6 @@ export const AlbumPage = ({ albums, basePath }: Props) => {
   const displayRef = useRef<HTMLDivElement>(null);
   const stacked = useMediaQuery(STACKED);
   const reduced = usePrefersReducedMotion();
-  const lenis = useLenis(); // 사이트 스크롤은 Lenis 가 맡는다(_provider)
 
   const categories = useMemo(() => albumCategories(albums), [albums]);
   const rows = useMemo(() => filterAlbums(albums, { q, category }), [albums, q, category]);
@@ -76,6 +75,7 @@ export const AlbumPage = ({ albums, basePath }: Props) => {
     if (!display) return;
     const offset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
     const y = Math.max(0, display.getBoundingClientRect().top + window.scrollY - offset - 12);
+    const lenis = getSmoothScroller();
     if (lenis) lenis.scrollTo(y, { immediate: reduced });
     else window.scrollTo({ top: y, behavior: reduced ? 'instant' : 'smooth' });
     display.focus({ preventScroll: true });

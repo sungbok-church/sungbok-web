@@ -23,7 +23,7 @@ import { YoutubeIcon } from '@/shared/components/brand/YoutubeIcon';
 import { isPlainClick } from '@/shared/lib/isPlainClick';
 import { cn } from '@/shared/lib/utils';
 import { ArrowLeft, ArrowUpRight, Download, FileText, Play } from 'lucide-react';
-import { useLenis } from 'lenis/react';
+import { getSmoothScroller } from '@/shared/lib/smoothScroll';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
 
@@ -50,7 +50,6 @@ const PRIMARY_BTN =
 export const ResourceViewPage = ({ resource: r, videoLinks, backLink = true }: Props) => {
   const headId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
-  const lenis = useLenis(); // 사이트 스크롤은 Lenis 가 맡는다(_provider)
   const [page, setPage] = useState(0);
   const download = downloadTarget(r, page);
   const meta = [dateLabel(r), r.passage].filter(Boolean);
@@ -76,13 +75,14 @@ export const ResourceViewPage = ({ resource: r, videoLinks, backLink = true }: P
       const y = Math.max(0, root.getBoundingClientRect().top + window.scrollY - offset);
       // 새 페이지에 들어온 것이라 미끄러지지 않고 바로 간다. Lenis 는 페이지 크기를 나중에 다시 재므로
       // (앞 페이지의 스크롤 한도에 잘리지 않게) 지금 크기로 먼저 재게 한다.
+      const lenis = getSmoothScroller();
       if (lenis) {
         lenis.resize();
         lenis.scrollTo(y, { immediate: true });
       } else window.scrollTo({ top: y, behavior: 'instant' });
     });
     return () => cancelAnimationFrame(frame);
-  }, [opened, lenis]);
+  }, [opened]);
 
   return (
     <div ref={rootRef} className="mx-auto max-w-[1050px]">

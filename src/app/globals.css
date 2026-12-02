@@ -162,10 +162,15 @@
     cursor: pointer;
   }
 
+  /* 해시 링크로 옮겨 간 섹션(useSmoothAnchors 가 tabindex=-1 로 포커스) — 읽는 자리일 뿐 조작하는 곳이 아니라 테두리를 그리지 않는다 */
+  [tabindex='-1']:focus {
+    outline: none;
+  }
+
   html {
-    /* 스무스 스크롤은 Lenis(_provider.tsx)가 관리. CSS scroll-behavior:smooth 는 Lenis 와
-       충돌하므로 두지 않는다(Lenis 가 .lenis-smooth 로 scroll-behavior:auto 강제). */
-    /* 고정 헤더 보정의 단일 기준 — 네이티브 앵커 이동과 Lenis anchors(_provider.tsx) 가 모두 이 값을 읽는다 */
+    /* 스무스 스크롤은 Lenis(app/_smoothScroll — 마우스 기기)와 같은 페이지 해시 링크(useSmoothAnchors)가 맡는다.
+       CSS scroll-behavior:smooth 는 두지 않는다 — Lenis 와 겹치고, 페이지 이동 · 스크롤 복원까지 애니메이션이 된다. */
+    /* 고정 헤더 보정의 단일 기준 — 네이티브 앵커 이동 · scrollIntoView · Lenis scrollTo 가 모두 이 값을 읽는다 */
     scroll-padding-top: 80px;
   }
   /* 홈 라이브 알림 띠(헤더 밑 48px — LiveStage 의 LiveAlert, 1024px 미만에만 보인다)가 붙어 있는 동안은 그만큼 더 뺀다 */

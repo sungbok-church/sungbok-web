@@ -17,7 +17,7 @@ import { VIDEO_PAGE_PROFILE } from '@/domains/worship-video/config/videoPageProf
 import type { VideoPage } from '@/domains/worship-video/config/worshipPages';
 import { useIsClient } from '@/shared/lib/hooks/useIsClient';
 import { cn } from '@/shared/lib/utils';
-import { useLenis } from 'lenis/react';
+import { getSmoothScroller } from '@/shared/lib/smoothScroll';
 import { useLayoutEffect, useMemo } from 'react';
 
 interface Props {
@@ -28,7 +28,6 @@ const ListView = ({ page, sermons }: Props & { sermons: Sermon[] }) => {
   // 칩은 페이지마다 다르다 — 예배 설교는 시리즈, 주일광고는 연도(config/videoPageProfile)
   const { chips } = VIDEO_PAGE_PROFILE[page];
   const series = useMemo(() => buildChips(sermons, chips), [sermons, chips]);
-  const lenis = useLenis(); // 사이트 스크롤은 Lenis 가 맡는다(_provider)
 
   // 설교 페이지의 «목록» 으로 돌아왔으면 보던 자리로 간다(그 링크는 화면을 맨 위로 올리지 않는다 — SermonInfo).
   // 브라우저 «뒤로» 는 브라우저·Next 가 자리를 되찾아 주고, 메뉴로 새로 들어온 경우는 맨 위에서 시작한다.
@@ -36,13 +35,14 @@ const ListView = ({ page, sermons }: Props & { sermons: Sermon[] }) => {
   useLayoutEffect(() => {
     const y = takeListReturn(page);
     if (y === undefined) return;
+    const lenis = getSmoothScroller();
     if (lenis) {
       // Lenis 는 페이지 크기를 나중에(크기 변화 감지로) 다시 잰다 — 그대로 가면 방금 떠난 설교 페이지(더 짧다)의
       // 스크롤 한도에 잘려 엉뚱한 곳에 선다. 지금 크기로 먼저 다시 재게 한다.
       lenis.resize();
       lenis.scrollTo(y, { immediate: true, force: true });
     } else window.scrollTo({ top: y, behavior: 'instant' });
-  }, [page, lenis]);
+  }, [page]);
 
   return (
     <>
