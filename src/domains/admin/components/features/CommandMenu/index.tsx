@@ -1,6 +1,7 @@
 'use client';
 
 import { type AdminNavGroup } from '@/domains/admin/lib/adminNav';
+import { guardLeave } from '@/domains/admin/lib/leaveGuard';
 import { useAdminNavigate } from '@/domains/admin/hooks/useAdminNavigate';
 import { useContentSearch } from '@/domains/admin/hooks/useContentSearch';
 import { useCommandShortcut } from '@/domains/admin/hooks/useKeyShortcut';
@@ -77,7 +78,7 @@ export const CommandMenu = ({ nav }: { nav: AdminNavGroup[] }) => {
                     value={`${item.label} ${item.key}`}
                     onSelect={() => {
                       setOpen(false);
-                      navigate(item.href);
+                      guardLeave(() => navigate(item.href));
                     }}
                   >
                     {item.label}
@@ -95,7 +96,7 @@ export const CommandMenu = ({ nav }: { nav: AdminNavGroup[] }) => {
                     onSelect={() => {
                       setOpen(false);
                       setQuery('');
-                      navigate(hit.href);
+                      guardLeave(() => navigate(hit.href));
                     }}
                   >
                     <span className="min-w-0 flex-1 truncate">{hit.title}</span>

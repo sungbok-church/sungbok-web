@@ -1,6 +1,7 @@
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { loadWorshipGroups, type WorshipEditRow } from '@/domains/admin/api/server/worship.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
+import { HistorySheet } from '@/domains/admin/components/features/HistorySheet';
 import { IntentLink as Link } from '@/domains/admin/components/features/IntentLink';
 import { PageHeader } from '@/domains/admin/components/features/PageHeader';
 import { DetailScreenSkeleton } from '@/domains/admin/components/features/ScreenSkeleton';
@@ -69,6 +70,13 @@ const worshipView = async () => {
               <ExternalLinkIcon data-icon="inline-start" />
               사이트에서 보기
             </Button>
+            {/* 예배 줄 전체의 이력 — 부서 수정 화면의 «예배» 구역에서 고친 것도 여기 남는다 */}
+            {can(ctx.permissions, 'worship', 'HISTORY') && (
+              <HistorySheet
+                table="worship_services"
+                subject={screenLabel(ctx.nav, 'worship', '예배 시간표')}
+              />
+            )}
             {can(ctx.permissions, 'worship', 'UPDATE') && (
               <Button
                 variant="accent"

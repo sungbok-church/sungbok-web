@@ -1,10 +1,13 @@
-import { act, fireEvent, renderHook } from '@testing-library/react';
+import { act, cleanup, fireEvent, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { draftKey, writeDraft } from '../lib/formDraft';
+import { leaveHeld } from '../lib/leaveGuard';
 import { useFormDraft, useSaveShortcut, useUnsavedGuard } from './useFormGuards';
 
 afterEach(() => {
+  // 화면을 먼저 내린다 — 내릴 때 기다리던 보관을 쓰므로, 저장소를 비운 뒤 내리면 다음 시험으로 샌다
+  cleanup();
   window.localStorage.clear();
   vi.useRealTimers();
 });
@@ -22,6 +25,18 @@ describe('useUnsavedGuard', () => {
     window.dispatchEvent(dirty);
     expect(dirty.defaultPrevented).toBe(true);
   });
+
+  it('바뀐 내용이 있는 동안은 화면 안 이동도 묻는다(leaveGuard) — 바뀐 것이 없어지거나 화면을 떠나면 놓는다', () => {
+    const { rerender, unmount } = renderHook(({ dirty }) => useUnsavedGuard(dirty), {
+      initialProps: { dirty: true },
+    });
+    expect(leaveHeld()).toBe(true);
+    rerender({ dirty: false });
+    expect(leaveHeld()).toBe(false);
+    rerender({ dirty: true });
+    unmount();
+    expect(leaveHeld()).toBe(false);
+  });
 });
 
 describe('useSaveShortcut', () => {
@@ -32,6 +47,24 @@ describe('useSaveShortcut', () => {
     fireEvent.keyDown(window, { key: 's', metaKey: true });
     fireEvent.keyDown(window, { key: 's' });
     expect(save).toHaveBeenCalledTimes(2);
+  });
+
+  it('창(확인 창 · 편집 창) 안에서 누르면 뒤에 깔린 폼을 저장하지 않는다 — 브라우저의 «페이지 저장» 은 그대로 막는다', () => {
+    const save = vi.fn();
+    renderHook(() => useSaveShortcut(save));
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'alertdialog');
+    const input = document.createElement('input');
+    dialog.append(input);
+    document.body.append(dialog);
+    input.focus();
+    expect(fireEvent.keyDown(input, { key: 's', ctrlKey: true })).toBe(false);
+    dialog.setAttribute('role', 'dialog');
+    fireEvent.keyDown(input, { key: 's', metaKey: true });
+    expect(save).not.toHaveBeenCalled();
+    dialog.remove();
+    fireEvent.keyDown(window, { key: 's', ctrlKey: true });
+    expect(save).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -137,6 +170,32 @@ describe('useFormDraft', () => {
     act(() => vi.advanceTimersByTime(600));
     expect(window.localStorage.getItem(key)).toContain('"ab"');
     act(() => result.current.clear());
+    expect(window.localStorage.getItem(key)).toBeNull();
+  });
+
+  it('보관을 기다리는 사이 화면이 사라지면(충돌로 폼을 새로 그림 · 나가기) 그 자리에서 보관한다 — 마지막 입력을 잃지 않게', () => {
+    vi.useFakeTimers();
+    const { rerender, unmount } = renderHook(
+      ({ values }) =>
+        useFormDraft({ userId: 'u1', formKey: 'groups:new', values, dirty: true, enabled: true }),
+      { initialProps: { values: { name: 'a' } } }
+    );
+    rerender({ values: { name: '방금 친 글' } });
+    act(() => vi.advanceTimersByTime(100));
+    unmount();
+    expect(window.localStorage.getItem(key)).toContain('방금 친 글');
+  });
+
+  it('저장해(clear) 보관을 지운 뒤 화면이 사라지면 다시 쓰지 않는다', () => {
+    vi.useFakeTimers();
+    const { result, rerender, unmount } = renderHook(
+      ({ values, dirty }) =>
+        useFormDraft({ userId: 'u1', formKey: 'groups:new', values, dirty, enabled: true }),
+      { initialProps: { values: { name: 'a' }, dirty: true } }
+    );
+    rerender({ values: { name: 'ab' }, dirty: true });
+    act(() => result.current.clear());
+    unmount();
     expect(window.localStorage.getItem(key)).toBeNull();
   });
 

@@ -1,8 +1,10 @@
 'use client';
 
+import { changedFields } from '@/domains/admin/lib/draftChanges';
 import { createResource, updateResource } from '@/domains/admin/api/actions/resourceActions';
 import {
   applyServerErrors,
+  clearAllSubmitErrors,
   DraftNotice,
   RequiredMark,
   serverFieldError,
@@ -161,7 +163,9 @@ export const ResourceForm = ({
 
   // 저장 중이면 다시 보내지 않는다(⌘S · Enter 를 빠르게 두 번 — 같은 글이 두 건 생기거나 충돌이 난다). 상태는 즉시 읽는다
   const submitAs = (status: Status) => {
-    if (!form.state.isSubmitting && !done.current) void form.handleSubmit({ status });
+    if (form.state.isSubmitting || done.current) return;
+    clearAllSubmitErrors(form);
+    void form.handleSubmit({ status });
   };
 
   /** 만들던 쪽 그림을 버린다 — 원본을 빼거나 다른 파일로 바꾸면 옛 PDF 의 쪽 그림이 나중에 끼어들지 않게 */
@@ -200,10 +204,13 @@ export const ResourceForm = ({
   const submitting = useStore(form.store, s => s.isSubmitting);
   const onlySeries =
     !editing && seriesBySection.SUNDAY.length === 1 ? seriesBySection.SUNDAY[0].value : '';
-  const draft = useFormDraft<Values>({
+  // 수정 화면은 «내가 바꾼 칸» 만 보관한다(draftChanges, 사용자 · 그룹 폼과 같다) — 화면 전체를 담으면 «불러오기» 가 그사이
+  // 다른 사람이 저장한 칸까지 옛 값으로 되돌린다(저장 때 보내는 판은 지금 연 화면의 것이라 «충돌» 로도 걸러지지 않는다)
+  const [seen] = useState(initial);
+  const draft = useFormDraft<Partial<Values>>({
     userId,
     formKey: `resources:${editing?.id ?? 'new'}`,
-    values,
+    values: editing ? changedFields(seen, values) : values,
     dirty,
     // 하나뿐인 묶음을 채운 뒤에 켠다 — 그 전에 켜면 채우는 값이 «고친 것» 이 되어 옛 보관을 덮어쓴다(useFormDraft 의 보류)
     enabled: !pending && (!onlySeries || values.section !== 'SUNDAY' || values.seriesId !== ''),
@@ -211,7 +218,9 @@ export const ResourceForm = ({
   useUnsavedGuard(dirty || busy);
   const canSave = !busy && (current !== 'PUBLISHED' || dirty);
   const saveAsIs = () => {
-    if (canSave && !form.state.isSubmitting && !done.current) void form.handleSubmit();
+    if (!canSave || form.state.isSubmitting || done.current) return;
+    clearAllSubmitErrors(form);
+    void form.handleSubmit();
   };
   useSaveShortcut(saveAsIs);
 

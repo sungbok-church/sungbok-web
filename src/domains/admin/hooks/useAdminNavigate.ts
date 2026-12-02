@@ -10,9 +10,11 @@ import { signalNavigationStart } from '../lib/navigationProgress';
 export const useAdminNavigate = () => {
   const router = useRouter();
   return useCallback(
-    (href: string) => {
+    // replace — 기록을 남기지 않고 옮긴다(replace 링크를 나가기 확인 뒤에 옮길 때 · IntentLink)
+    (href: string, { replace = false }: { replace?: boolean } = {}) => {
       signalNavigationStart(href);
-      router.push(href);
+      if (replace) router.replace(href);
+      else router.push(href);
     },
     [router]
   );

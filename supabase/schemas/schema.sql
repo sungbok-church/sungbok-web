@@ -1141,12 +1141,16 @@ $$;
 
 -- 홈 히어로의 «기본» 을 바꾼다(관리자 «기본으로 정하기») — 하나뿐이라 앞 «기본» 을 먼저 내리고 올린다. «기본» 은 기간이 없다
 -- (기간을 지운다). LP 영상(youth_*)은 사이트에 하나라 «기본» 줄에 두므로, 새 «기본» 이 앞 «기본» 의 LP 를 이어받는다. 없는 모습이면 false.
+-- 이어받기와 «기본» 올리기는 한 번에 고친다 — 변경 이력에 한 건(«기본» 이 됨 + LP)으로 남아, 이력 화면이 이어받은 LP 를
+-- «LP 바뀜» 으로 보이지 않게 뺄 수 있다(historyRows). 따로 고치면 LP 만 바뀐 건이 남아 실제로 고친 것과 구별되지 않는다.
 -- security definer — 화면(로그인한 사람)은 is_default 칸을 직접 고칠 수 없고(칸 단위 GRANT) 이 함수로만 바꾼다. 권한은 함수가
 -- 직접 확인한다(has_permission 은 auth.uid() 기준). 두 사람이 동시에 바꾸면 차례로(advisory lock).
 create function public.set_home_hero_default(p_id uuid) returns boolean
 language plpgsql security definer
 set search_path = ''
 as $$
+declare
+  prev public.home_hero;
 begin
   if not private.has_permission('home-hero', 'UPDATE') then
     raise exception '권한이 없습니다' using errcode = '42501';
@@ -1155,13 +1159,16 @@ begin
   if not exists (select 1 from public.home_hero where id = p_id) then
     return false;
   end if;
-  update public.home_hero n
-     set youth_video_id = o.youth_video_id, youth_eyebrow = o.youth_eyebrow, youth_title = o.youth_title,
-         youth_channel_label = o.youth_channel_label, youth_channel_href = o.youth_channel_href
-    from public.home_hero o
-   where n.id = p_id and o.is_default and o.id <> p_id;
+  select * into prev from public.home_hero where is_default and id <> p_id;
   update public.home_hero set is_default = false where is_default and id <> p_id;
-  update public.home_hero set is_default = true, show_from = null, show_until = null where id = p_id;
+  update public.home_hero
+     set is_default = true, show_from = null, show_until = null,
+         youth_video_id      = case when prev.id is null then youth_video_id else prev.youth_video_id end,
+         youth_eyebrow       = case when prev.id is null then youth_eyebrow else prev.youth_eyebrow end,
+         youth_title         = case when prev.id is null then youth_title else prev.youth_title end,
+         youth_channel_label = case when prev.id is null then youth_channel_label else prev.youth_channel_label end,
+         youth_channel_href  = case when prev.id is null then youth_channel_href else prev.youth_channel_href end
+   where id = p_id;
   return true;
 end
 $$;

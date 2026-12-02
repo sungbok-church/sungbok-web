@@ -51,7 +51,12 @@ import {
 } from 'lucide-react';
 import { useEffect, useEffectEvent, useState, useTransition } from 'react';
 
-type Loaded = { items: HistoryItem[]; names: Record<string, string>; hasMore: boolean };
+type Loaded = {
+  items: HistoryItem[];
+  names: Record<string, string>;
+  rowNames: Record<string, string>;
+  hasMore: boolean;
+};
 
 type Props = HistoryTarget & {
   /** 창 제목에 쓰는 대상 이름(«홍길동», «콘텐츠 담당», «메뉴 관리») */
@@ -133,7 +138,7 @@ export const HistorySheet = ({ subject, open: openProp, onOpenChange, ...target 
   }, [open]);
 
   const all = loaded
-    ? toHistoryRows(loaded.items, loaded.names, target.rowId ? target.table : null)
+    ? toHistoryRows(loaded.items, loaded.names, target.rowId ? target.table : null, loaded.rowNames)
     : [];
   const options = historyOptions(all);
   const rows = filterHistoryRows(all, filter);

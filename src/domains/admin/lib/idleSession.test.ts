@@ -22,4 +22,8 @@ describe('isIdle', () => {
     expect(isIdle('abc', now)).toBe(true);
     expect(isIdle(String(now + 60_000), now)).toBe(true); // 미래 시각
   });
+
+  it('빈 값(지우는 응답과 남기는 응답이 엇갈려 남은 «admin_last_seen=»)은 값이 없는 것과 같다 — 다시 로그인하자마자 튕기지 않게', () => {
+    expect(isIdle('', Date.now())).toBe(false);
+  });
 });

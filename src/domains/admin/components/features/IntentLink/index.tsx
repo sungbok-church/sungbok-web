@@ -1,5 +1,7 @@
 'use client';
 
+import { useAdminNavigate } from '@/domains/admin/hooks/useAdminNavigate';
+import { guardLeave, leaveHeld } from '@/domains/admin/lib/leaveGuard';
 import Link from 'next/link';
 import type { ComponentProps } from 'react';
 
@@ -10,8 +12,26 @@ import type { ComponentProps } from 'react';
  * 처음 접속 · 새로고침 때 28건(전체 관리 권한 · 대시보드 기준, 화면마다 구조 · 틀 2건), 옮길 때는 새로 보이는 링크만, 저장 뒤와
  * 5분이 지난 뒤 처음 옮길 때는 보이는 링크를 모두 다시 받는다(31건 안팎). 그래서 Vercel 방화벽의 /admin 요청 제한이 한 IP 60초 3000건이어야 한다(2026-11-28 사용자 결정 · deploy-and-env 7절).
  * 관리자 코드는 next/link 를 직접 쓰지 않고 이것을 쓴다(lint) — 미리 받기 방식을 한 곳에서 정하려고. 서버에 묻지 않고 화면 안에서
- * 바로 바꾸는 링크(GroupNav, data-in-place)는 미리 받을 것이 없어 보통 링크다.
+ * 바로 바꾸는 링크(GroupNav, data-in-place)는 미리 받을 것이 없어 보통 링크다. 저장하지 않은 폼이 있으면 옮기기 전에 묻는다.
  */
-export const IntentLink = (props: Omit<ComponentProps<typeof Link>, 'prefetch'>) => (
-  <Link {...props} />
-);
+export const IntentLink = ({
+  onNavigate,
+  ...props
+}: Omit<ComponentProps<typeof Link>, 'prefetch'>) => {
+  const navigate = useAdminNavigate();
+  return (
+    <Link
+      {...props}
+      // 저장하지 않은 폼이 있으면 옮기기 전에 묻는다(lib/leaveGuard) — [나가기] 를 고르면 그때 옮긴다. 새 탭 열기(⌘ · Ctrl 누름)는
+      // Next 가 이것을 부르지 않아 그대로 열린다
+      onNavigate={e => {
+        onNavigate?.(e);
+        if (!leaveHeld() || typeof props.href !== 'string') return;
+        e.preventDefault();
+        const href = props.href;
+        // [나가기] 뒤에도 링크의 뜻대로 — replace 링크는 기록을 남기지 않는다(scroll 은 Next 기본과 같게 맨 위로)
+        guardLeave(() => navigate(href, { replace: props.replace }));
+      }}
+    />
+  );
+};

@@ -161,6 +161,20 @@ export const SortableRows = ({
       : null;
     (target ?? tableRef.current)?.focus();
   });
+  // 지우지 못한 줄(그 사이 쓰이기 시작함) — 다시 읽어 그 줄의 [삭제] 가 빠지면 포커스가 갈 곳을 잃으니 같은 줄의 첫 조작 요소로.
+  // 다시 읽은 줄 목록(rows)이 올 때까지 기다렸다가 한 번만 본다 — 망 · 권한 오류라 [삭제] 가 남으면 포커스도 그대로
+  const focusStay = useRef<{ id: string; before: SortableRow[] } | null>(null);
+  useEffect(() => {
+    const stay = focusStay.current;
+    if (!stay || stay.before === rows) return;
+    focusStay.current = null;
+    if (byId.get(stay.id)?.deletable !== false) return;
+    (
+      tableRef.current?.querySelector<HTMLElement>(
+        `[data-row-id="${stay.id}"] :is(button, input):not(:disabled)`
+      ) ?? tableRef.current
+    )?.focus();
+  });
 
   // 끌기 · 화살표가 같은 길로 저장한다 — 놓는 즉시 그 순서로 보이고, 무리 전체를 한 번에 저장한다
   const moveRow = (from: number, to: number) => {
@@ -292,8 +306,13 @@ export const SortableRows = ({
             const result = await remove({ id: target.id });
             if (result.ok)
               focusAfter.current = { gone: target.id, next: ids[at + 1] ?? ids[at - 1] ?? null };
-            // 그 사이 다른 사람이 그 줄을 쓰기 시작했으면(쓴 적 있음) 지금 값을 다시 읽어 [삭제] 를 거둔다
-            else router.refresh();
+            // 그 사이 다른 사람이 그 줄을 쓰기 시작했으면(쓴 적 있음) 지금 값을 다시 읽어 [삭제] 를 거두고 창도 닫는다
+            // (열어 두면 다시 눌러도 같은 오류만 난다 — 오류는 알림으로 보인다)
+            else {
+              focusStay.current = { id: target.id, before: rows };
+              router.refresh();
+              setDeleting(null);
+            }
             return result;
           }}
         />

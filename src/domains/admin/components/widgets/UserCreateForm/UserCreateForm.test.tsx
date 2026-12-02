@@ -60,6 +60,15 @@ describe('UserCreateForm — 단계로 나눈 새 사용자', () => {
     expect(screen.queryByText('주보 담당')).toBeNull();
   });
 
+  it('기본 정보 칸에서 Enter 는 [다음] 과 같다 — 다음 단계로 가고, 계정을 만들지 않는다', async () => {
+    const user = userEvent.setup();
+    renderForm();
+    await user.type(screen.getByLabelText(/이름/), '홍길동');
+    await user.type(screen.getByLabelText(/이메일/), 'hong@example.com{Enter}');
+    expect(await screen.findByText('주보 담당')).toBeInTheDocument();
+    expect(m.createUser).not.toHaveBeenCalled();
+  });
+
   it('그룹을 고르면 갖게 될 권한이 보이고, 끝낸 단계는 접혀 머리를 누르면 다시 열린다', async () => {
     const user = userEvent.setup();
     renderForm();

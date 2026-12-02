@@ -5,7 +5,11 @@ import {
   type PasswordInput as PasswordValues,
   passwordInputSchema,
 } from '@/domains/admin/lib/input/passwordInput';
-import { applyServerErrors, serverFieldError } from '@/domains/admin/components/features/AdminForm';
+import {
+  applyServerErrors,
+  clearAllSubmitErrors,
+  serverFieldError,
+} from '@/domains/admin/components/features/AdminForm';
 import { PasswordInput } from '@/domains/admin/components/features/PasswordInput';
 import { Alert, AlertDescription } from '@/shared/components/ui/alert';
 import { Button } from '@/shared/components/ui/button';
@@ -60,6 +64,7 @@ export const PasswordForm = ({ forced, email }: { forced: boolean; email?: strin
       noValidate
       onSubmit={e => {
         e.preventDefault();
+        clearAllSubmitErrors(form);
         void form.handleSubmit();
       }}
     >

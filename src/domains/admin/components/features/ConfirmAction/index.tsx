@@ -18,7 +18,14 @@ import { Spinner } from '@/shared/components/ui/spinner';
 import { type ReactElement, useState } from 'react';
 
 export type ConfirmKind =
-  'trash' | 'purge' | 'delete' | 'unpublish' | 'deactivate' | 'deactivateGroup' | 'reset';
+  | 'trash'
+  | 'purge'
+  | 'delete'
+  | 'unpublish'
+  | 'deactivate'
+  | 'deactivateGroup'
+  | 'reset'
+  | 'makeDefault';
 
 // 문구는 설계 6.10 «알림 · 확인» 에 고정돼 있다. 끄기는 대상마다 뜻이 달라 사용자(deactivate) · 그룹(deactivateGroup)을 나눈다.
 // 확인 단추 색(ADR 0029 — 하는 일별 색): 되돌릴 수 있는 지우기(휴지통)는 연한 빨강, 되돌릴 수 없는 지우기는 빨강 채움.
@@ -65,6 +72,14 @@ const COPY: Record<ConfirmKind, { title: string; body: string; action: string; t
     title: '그룹을 끌까요?',
     body: '끄면 구성원이 이 그룹으로 받은 권한을 쓸 수 없고, 선택 목록에서 빠집니다. 다시 켤 수 있습니다.',
     action: '끄기',
+    tone: 'default',
+  },
+  // 홈 히어로 «기본으로 정하기»(2026-12-02 사용자 결정) — 그 모습에 정해 둔 기간이 지워진다(되돌릴 수 없다). 오늘 기간이 걸린
+  // 다른 모습이 있으면 홈은 그 모습이 먼저라(pickHomeHero) «바로 보입니다» 라고 쓰지 않는다
+  makeDefault: {
+    title: '기본으로 정할까요?',
+    body: '기간을 정한 모습이 없는 날 홈에 이 모습이 보입니다. 이 모습에 정해 둔 보이기 기간은 지워집니다.',
+    action: '기본으로 정하기',
     tone: 'default',
   },
 };

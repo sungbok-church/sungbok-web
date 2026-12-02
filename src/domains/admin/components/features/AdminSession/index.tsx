@@ -59,7 +59,7 @@ export const ScreenHeader = ({
   <PageHeader title={screenLabel(useAdminSession().nav, menuKey, fallback)} actions={actions} />
 );
 
-/** 화면 머리의 «변경 이력»(표 전체 — 메뉴 · 코드 · 분류 · 새가족) — 창 제목은 메뉴 관리에서 바꾼 이름(없으면 fallback). 미리 만든 틀에 들어간다 */
+/** 화면 머리의 «변경 이력»(표 전체 — 메뉴 · 코드 · 분류 · 새가족 · 예배 시간표) — 창 제목은 메뉴 관리에서 바꾼 이름(없으면 fallback). 미리 만든 틀에 들어간다 */
 export const ScreenHistory = ({
   menuKey,
   fallback,
@@ -67,7 +67,7 @@ export const ScreenHistory = ({
 }: {
   menuKey: string;
   fallback: string;
-  table: 'categories' | 'codes' | 'menus' | 'newcomers';
+  table: 'categories' | 'codes' | 'menus' | 'newcomers' | 'worship_services';
 }) => (
   <HistorySheet table={table} subject={screenLabel(useAdminSession().nav, menuKey, fallback)} />
 );

@@ -1,8 +1,10 @@
 'use client';
 
+import { changedFields } from '@/domains/admin/lib/draftChanges';
 import { saveDepartment } from '@/domains/admin/api/actions/departmentActions';
 import {
   applyServerErrors,
+  clearAllSubmitErrors,
   DraftNotice,
   FormActions,
   RequiredMark,
@@ -183,7 +185,13 @@ export const DepartmentForm = ({
         ...value,
         slug,
         updatedAt,
-        worship: { rows: value.worship, seen: worshipSeen },
+        // 예배 줄은 고쳤을 때만 보낸다 — 늘 보내면 소개 글만 고쳐도 그사이 «예배 시간표» 화면에서 바뀐 것 때문에 «충돌» 로
+        // 막힌다(보내지 않으면 DB 가 예배를 그대로 둔다). 늘 덮어쓴다 — 위에서 펼친 화면 값의 worship 은 줄 배열이라 그대로 가면
+        // 서버 검사(rows · seen 묶음)에 걸린다
+        worship:
+          JSON.stringify(value.worship) !== JSON.stringify(initial.worship)
+            ? { rows: value.worship, seen: worshipSeen }
+            : undefined,
       });
       if (!result.ok) {
         applyServerErrors(result, serverFieldError(form));
@@ -231,17 +239,27 @@ export const DepartmentForm = ({
   const dirty = useStore(form.store, s => s.isDirty);
   const attempted = useStore(form.store, s => s.submissionAttempts > 0);
   const submitting = useStore(form.store, s => s.isSubmitting);
-  const draft = useFormDraft<FormValues>({
+  // 부서는 늘 수정 화면 — «내가 바꾼 칸» 만 보관한다(draftChanges, 사용자 · 그룹 폼과 같다) — 화면 전체를 담으면 «불러오기» 가 그사이
+  // 다른 사람이 저장한 칸까지 옛 값으로 되돌린다(저장 때 보내는 판은 지금 연 화면의 것이라 «충돌» 로도 걸러지지 않는다)
+  // 예배를 불러올지 정하는 연 때의 줄(worshipSeen · worshipBase)은 늘 함께 담는다
+  const [seen] = useState(() => form.state.values);
+  const draft = useFormDraft<Partial<FormValues>>({
     userId,
     formKey: `departments:${slug}`,
-    values,
+    values: {
+      ...changedFields(seen, values),
+      worshipSeen: values.worshipSeen,
+      worshipBase: values.worshipBase,
+    },
     dirty,
     enabled: true,
   });
   useUnsavedGuard(dirty || uploading);
   const canSave = !uploading && dirty;
   const saveAsIs = () => {
-    if (canSave && !form.state.isSubmitting && !done.current) void form.handleSubmit();
+    if (!canSave || form.state.isSubmitting || done.current) return;
+    clearAllSubmitErrors(form);
+    void form.handleSubmit();
   };
   useSaveShortcut(saveAsIs);
 

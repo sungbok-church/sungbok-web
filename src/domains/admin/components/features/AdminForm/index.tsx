@@ -223,9 +223,9 @@ const setSubmitError = (
   error: { message: string } | undefined
 ) => {
   const meta = (
-    form.getFieldMeta as (name: string) => { errorMap: { onSubmit?: unknown } } | undefined
+    form.getFieldMeta as (name: string) => { errorMap?: { onSubmit?: unknown } } | undefined
   )(name);
-  if (!meta || (!error && !meta.errorMap.onSubmit)) return;
+  if (!meta || (!error && !meta.errorMap?.onSubmit)) return;
   (form.setFieldMeta as FieldMetaSetter)(name, prev => ({
     ...prev,
     errorMap: { ...prev.errorMap, onSubmit: error },
@@ -251,6 +251,14 @@ export const checkFields = (form: StepFormApi, schema: ZodType, names: readonly 
  */
 export const clearSubmitErrors = (form: FormMetaApi, names: readonly string[]) =>
   names.forEach(name => setSubmitError(form, name, undefined));
+
+/**
+ * clearSubmitErrors 를 폼의 모든 칸에 — 한 화면짜리 폼은 handleSubmit 바로 앞에서 부른다. 서버가 «공개하려면 영상을…» ·
+ * «임시저장으로 올려 주세요» 처럼 칸 오류를 돌려준 뒤 그 칸을 고치지 않고 [임시저장] · Ctrl/⌘+S 로 다시 내면,
+ * 지우지 않은 서버 오류 때문에 아무 반응 없이 막힌다(폼 검증은 다시 채우므로 화면의 오류는 그대로 보인다).
+ */
+export const clearAllSubmitErrors = (form: FormMetaApi & { state: { fieldMeta: object } }) =>
+  clearSubmitErrors(form, Object.keys(form.state.fieldMeta));
 
 /** 서버가 준 칸 오류를 이 화면의 칸에 붙이고(routeServerErrors), 다시 열 단계를 돌려준다(없으면 null) */
 export const applyStepServerErrors = (

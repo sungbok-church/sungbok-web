@@ -19,6 +19,7 @@ import {
   useSidebar,
 } from '@/shared/components/ui/sidebar';
 import { ChevronsUpDownIcon, KeyRoundIcon, LogOutIcon } from 'lucide-react';
+import { guardLeave } from '@/domains/admin/lib/leaveGuard';
 import { IntentLink as Link } from '@/domains/admin/components/features/IntentLink';
 
 /** 왼쪽 메뉴 맨 아래의 로그인한 계정 — 누르면 «로그아웃» 이 나온다(스타터의 nav-user 와 같은 구조). */
@@ -69,7 +70,8 @@ export const UserMenu = ({ user, name }: { user: AdminUser; name: string }) => {
             <DropdownMenuGroup>
               {/* 폼으로 감싸지 않고 누른 순간 액션을 부른다 — 메뉴는 고르면 닫히며 DOM 에서 빠지는데,
                   폼 제출이 그 뒤에 일어나면 취소된다 */}
-              <DropdownMenuItem disabled={pending} onClick={logout}>
+              {/* 로그아웃하면 임시 보관도 지운다 — 쓰던 폼이 있으면 먼저 묻는다 */}
+              <DropdownMenuItem disabled={pending} onClick={() => guardLeave(logout)}>
                 <LogOutIcon aria-hidden />
                 로그아웃
               </DropdownMenuItem>

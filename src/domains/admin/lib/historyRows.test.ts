@@ -129,6 +129,51 @@ describe('toHistoryRows — 이력 한 건을 고정 칸 표의 줄로(바뀐 �
     ]);
   });
 
+  it('홈 히어로가 «기본» 이 될 때 앞 «기본» 에서 이어받은 LP 칸은 뺀다 — 사이트의 LP 는 그대로다(거짓 «LP 바뀜» 막기)', () => {
+    const rows = toHistoryRows(
+      [
+        item(9, '2026-12-02T01:00:00Z', '김재원', 'home_hero', 'UPDATE', {
+          is_default: [false, true],
+          show_from: ['2026-12-20', null],
+          youth_video_id: ['OLD', 'NEW'],
+          youth_title: ['옛 제목', '새 제목'],
+        }),
+        // «기본» 이 되지 않는 수정의 LP 칸은 그대로 보인다
+        item(8, '2026-12-01T01:00:00Z', '김재원', 'home_hero', 'UPDATE', {
+          youth_title: ['가', '나'],
+        }),
+      ],
+      {},
+      'home_hero'
+    );
+    expect(rows.filter(r => r.entryId === 9).map(r => r.field)).toEqual(['기본', '보이기 시작일']);
+    expect(rows.filter(r => r.entryId === 8).map(r => r.field)).toEqual(['LP 제목']);
+  });
+
+  it('표 전체의 이력에서 수정은 어느 줄인지 앞에 붙인다(rowNames — 예배 시간표 «장년 수요예배 · 시각»)', () => {
+    const rows = toHistoryRows(
+      [
+        {
+          ...item(5, '2026-12-02T01:00:00Z', '김재원', 'worship_services', 'UPDATE', {
+            starts_at: ['19:30:00', '20:00:00'],
+          }),
+          rowId: 'w1',
+        },
+        // 이름을 모르는 줄은 그대로
+        {
+          ...item(4, '2026-12-02T00:00:00Z', '김재원', 'worship_services', 'UPDATE', {
+            place: ['본당', '소예배실'],
+          }),
+          rowId: 'w2',
+        },
+      ],
+      {},
+      null,
+      { w1: '장년 수요예배' }
+    );
+    expect(rows.map(r => r.field)).toEqual(['장년 수요예배 · 시각', '장소']);
+  });
+
   it('표 전체의 이력(메뉴 · 분류)은 등록 · 삭제에도 그 줄의 이름을 적는다', () => {
     const rows = toHistoryRows(
       [item(9, '2026-11-28T01:00:00Z', '김재원', 'categories', 'INSERT', { label: '수련회' })],

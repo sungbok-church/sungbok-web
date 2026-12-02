@@ -5,7 +5,8 @@ import { NAVIGATION_START } from '../lib/navigationProgress';
 import { useAdminNavigate } from './useAdminNavigate';
 
 const push = vi.hoisted(() => vi.fn());
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+const replace = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push, replace }) }));
 
 afterEach(() => vi.clearAllMocks());
 
@@ -29,5 +30,12 @@ describe('useAdminNavigate — router.push 로 옮길 때 진행 표시줄도 �
     expect(heard).toEqual([window.location.href]);
     expect(push).toHaveBeenCalledTimes(1);
     window.removeEventListener(NAVIGATION_START, listen);
+  });
+
+  it('replace 를 주면 기록을 남기지 않고 옮긴다(replace 링크를 나가기 확인 뒤에 옮길 때)', () => {
+    const { result } = renderHook(() => useAdminNavigate());
+    result.current('/admin/groups', { replace: true });
+    expect(replace).toHaveBeenCalledWith('/admin/groups');
+    expect(push).not.toHaveBeenCalled();
   });
 });

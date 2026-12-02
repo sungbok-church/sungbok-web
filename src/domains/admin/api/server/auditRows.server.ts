@@ -1,10 +1,12 @@
 import 'server-only';
 
+import { worshipRowLabel } from '../../lib/auditFormat';
 import type { Database } from '@/shared/api/supabase/database.types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 type AuditRow = {
   id: number;
+  row_id?: string | null;
   table_name: string;
   action: string;
   at: string;
@@ -22,6 +24,7 @@ export const withActorNames = async (client: SupabaseClient<Database>, rows: Aud
   const names = new Map((data ?? []).map(n => [n.id, n.name]));
   return rows.map(r => ({
     id: r.id,
+    rowId: r.row_id ?? null,
     table_name: r.table_name,
     action: r.action,
     at: r.at,
@@ -161,4 +164,32 @@ export const actorNameMap = async (
   if (unique.length === 0) return {};
   const { data } = await client.rpc('actor_names', { p_ids: unique });
   return Object.fromEntries((data ?? []).map(n => [n.id, n.name]));
+};
+
+/**
+ * 예배 시간표 이력의 줄 이름(«장년 수요예배») — 수정 기록에는 바뀐 칸만 있어 어느 예배인지 알 수 없다. 등록 · 삭제 기록(줄 전체가
+ * 남는다)에서 먼저 찾고, 모르는 줄은 지금 줄에서 읽는다(지워진 줄은 삭제 기록에 있다).
+ */
+export const worshipRowNames = async (
+  client: SupabaseClient<Database>,
+  rows: { row_id?: string | null; action: string; changes: unknown }[]
+): Promise<Record<string, string>> => {
+  const names: Record<string, string> = {};
+  for (const r of rows) {
+    const c = r.changes as { name?: unknown; department?: unknown } | null;
+    if (!r.row_id || r.action === 'UPDATE' || typeof c?.name !== 'string') continue;
+    names[r.row_id] = worshipRowLabel({
+      department: typeof c.department === 'string' ? c.department : null,
+      name: c.name,
+    });
+  }
+  const missing = [...new Set(rows.flatMap(r => (r.row_id && !names[r.row_id] ? [r.row_id] : [])))];
+  if (missing.length > 0) {
+    const { data } = await client
+      .from('worship_services')
+      .select('id, department, name')
+      .in('id', missing);
+    for (const w of data ?? []) names[w.id] = worshipRowLabel(w);
+  }
+  return names;
 };

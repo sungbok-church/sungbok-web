@@ -11,6 +11,7 @@ import {
 } from './auditLabels';
 import { ACTION_LABELS } from './permissionMatrix';
 import { DEPARTMENTS } from './input/userInput';
+import { WORSHIP_DAY_LABEL } from '@/domains/home/api/worshipSchedule';
 
 export type ChangeLine = { field: string; before: string; after: string };
 type AuditRow = { table_name: string; action: string; changes: unknown };
@@ -41,7 +42,11 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   feed: { ANNOUNCEMENTS: '주일광고', GARDEN: '성복의 뜰' },
   date_from: { EVENT: '행사 날짜', UPLOAD: '유튜브 업로드' },
   favicon_from: { LOGO: '로고와 같게', OWN: '따로 올리기' },
+  day: WORSHIP_DAY_LABEL,
 };
+
+/** 이름이 _at 으로 끝나도 날짜 없는 시각인 칸(예배 시각 «11:00:00») — «시:분» 으로 */
+const TIME_OF_DAY_FIELDS = new Set(['starts_at']);
 
 /** 등록 때는 늘 비어 있어 보일 것이 없는 칸(휴지통) */
 const EMPTY_ON_INSERT = new Set(['deleted_at', 'deleted_by']);
@@ -56,6 +61,7 @@ const show = (value: unknown, field = '', names: NameLookup = {}): string => {
   if (typeof value === 'object') return JSON.stringify(value);
   const text = String(value);
   if (REFERENCE_FIELDS.has(field)) return names[text] ?? text;
+  if (TIME_OF_DAY_FIELDS.has(field)) return text.slice(0, 5);
   // 시각 칸(…_at)은 서울 시각으로
   if (field.endsWith('_at')) return formatAdminTime(text);
   return VALUE_LABELS[field]?.[text] ?? text;
@@ -94,6 +100,15 @@ export const formatChanges = (
       : { field: name, before: '', after: shown };
   });
 };
+
+/** 예배 줄 하나의 이름(변경 이력에서 어느 줄인지) — 부서가 비면 장년 */
+export const worshipRowLabel = ({
+  department,
+  name,
+}: {
+  department: string | null;
+  name: string;
+}) => `${department ? (DEPARTMENT_LABELS[department] ?? department) : '장년'} ${name}`;
 
 const SUBJECT_FIELDS = ['name', 'label', 'title'];
 

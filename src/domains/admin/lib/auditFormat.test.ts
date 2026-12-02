@@ -1,8 +1,27 @@
 import { describe, expect, it } from 'vitest';
 
-import { actionLabel, formatChanges, subjectOf, tableLabel } from './auditFormat';
+import { actionLabel, formatChanges, subjectOf, tableLabel, worshipRowLabel } from './auditFormat';
 
 describe('formatChanges', () => {
+  it('예배 시간표 — 요일은 한글, 시각(starts_at)은 날짜 없는 «시:분», 안내 칸 이름은 «안내»', () => {
+    expect(
+      formatChanges({
+        table_name: 'worship_services',
+        action: 'UPDATE',
+        changes: {
+          day: ['SUNDAY', 'DAWN'],
+          starts_at: ['11:00:00', '05:30:00'],
+          note: [null, '월~금'],
+        },
+      })
+    ).toEqual([
+      { field: '요일', before: '주일', after: '새벽' },
+      { field: '시각', before: '11:00', after: '05:30' },
+      { field: '안내', before: '(없음)', after: '월~금' },
+    ]);
+    expect(tableLabel('worship_services')).toBe('예배 시간표');
+  });
+
   it('수정 — 바뀐 칸만 «이전 → 이후», 칸 이름은 한글', () => {
     expect(
       formatChanges({
@@ -186,5 +205,14 @@ describe('subjectOf', () => {
     expect(
       formatChanges({ table_name: 'albums', action: 'INSERT', changes: { slug: '1000' } })[0].field
     ).toBe('주소 번호');
+  });
+});
+
+describe('worshipRowLabel', () => {
+  it('부서가 비면 «장년», 있으면 부서 이름 + 예배 이름', () => {
+    expect(worshipRowLabel({ department: null, name: '수요예배' })).toBe('장년 수요예배');
+    expect(worshipRowLabel({ department: 'YOUNG_ADULT', name: '청년예배' })).toMatch(
+      /^청년.* 청년예배$/
+    );
   });
 });

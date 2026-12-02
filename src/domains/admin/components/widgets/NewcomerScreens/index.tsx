@@ -3,6 +3,7 @@
 import { purgeNewcomer, updateNewcomer } from '@/domains/admin/api/actions/newcomerActions';
 import {
   applyServerErrors,
+  clearAllSubmitErrors,
   serverFieldError,
   TextField,
   zodFormValidator,
@@ -70,7 +71,9 @@ export const NewcomerHandleForm = ({
   const submitting = useStore(form.store, s => s.isSubmitting);
   useUnsavedGuard(dirty);
   const save = () => {
-    if (dirty && !form.state.isSubmitting && !done.current) void form.handleSubmit();
+    if (!dirty || form.state.isSubmitting || done.current) return;
+    clearAllSubmitErrors(form);
+    void form.handleSubmit();
   };
   useSaveShortcut(save);
 

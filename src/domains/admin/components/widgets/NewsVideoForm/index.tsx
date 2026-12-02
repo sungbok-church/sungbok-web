@@ -1,8 +1,10 @@
 'use client';
 
+import { changedFields } from '@/domains/admin/lib/draftChanges';
 import { createNewsVideo, updateNewsVideo } from '@/domains/admin/api/actions/newsVideoActions';
 import {
   applyServerErrors,
+  clearAllSubmitErrors,
   DraftNotice,
   serverFieldError,
   TextField,
@@ -26,7 +28,7 @@ import { parseYoutubeVideoId } from '@/domains/resources/api/resourceInput';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import { FieldGroup } from '@/shared/components/ui/field';
 import { useForm, useStore } from '@tanstack/react-form';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 type Status = 'DRAFT' | 'PUBLISHED';
 type Values = {
@@ -106,17 +108,22 @@ export const NewsVideoForm = ({
 
   // 저장 중이면 다시 보내지 않는다(⌘S · Enter 를 빠르게 두 번 — 같은 글이 두 건 생기거나 충돌이 난다). 상태는 즉시 읽는다
   const submitAs = (status: Status) => {
-    if (!form.state.isSubmitting && !done.current) void form.handleSubmit({ status });
+    if (form.state.isSubmitting || done.current) return;
+    clearAllSubmitErrors(form);
+    void form.handleSubmit({ status });
   };
 
   const values = useStore(form.store, s => s.values);
   const dirty = useStore(form.store, s => s.isDirty);
   // 분류가 하나뿐이면(주일광고) 골라 둔다(아래 효과)
   const onlyCategory = !editing && categories.length === 1 ? categories[0].value : '';
-  const draft = useFormDraft<Values>({
+  // 수정 화면은 «내가 바꾼 칸» 만 보관한다(draftChanges, 사용자 · 그룹 폼과 같다) — 화면 전체를 담으면 «불러오기» 가 그사이
+  // 다른 사람이 저장한 칸까지 옛 값으로 되돌린다(저장 때 보내는 판은 지금 연 화면의 것이라 «충돌» 로도 걸러지지 않는다)
+  const [seen] = useState(initial);
+  const draft = useFormDraft<Partial<Values>>({
     userId,
     formKey: `${feed}:${editing?.id ?? 'new'}`,
-    values,
+    values: editing ? changedFields(seen, values) : values,
     dirty,
     // 서버 값(날짜 · 하나뿐인 분류)을 채운 뒤에 켠다 — 그 전에 켜면 채우는 값이 «고친 것» 이 되어 옛 보관을 덮어쓴다
     enabled: !pending && values.date !== '' && (!onlyCategory || values.categoryId !== ''),
@@ -135,7 +142,9 @@ export const NewsVideoForm = ({
   // 단추 밖의 저장(Enter · Ctrl/⌘+S)도 단추와 같은 조건 — 공개된 글은 바뀐 것이 있을 때만
   const canSave = current !== 'PUBLISHED' || dirty;
   const saveAsIs = () => {
-    if (canSave && !form.state.isSubmitting && !done.current) void form.handleSubmit();
+    if (!canSave || form.state.isSubmitting || done.current) return;
+    clearAllSubmitErrors(form);
+    void form.handleSubmit();
   };
   useSaveShortcut(saveAsIs);
 

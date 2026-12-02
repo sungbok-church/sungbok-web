@@ -5,6 +5,7 @@ import { categoryCreateSchema, codeCreateSchema } from '@/domains/admin/lib/inpu
 import { notifyResult } from '@/domains/admin/lib/notify';
 import {
   applyServerErrors,
+  clearAllSubmitErrors,
   serverFieldError,
   TextField,
   zodFormValidator,
@@ -58,6 +59,7 @@ export const ItemCreateForm = ({
       className="flex flex-col gap-3 sm:flex-row sm:items-start"
       onSubmit={e => {
         e.preventDefault();
+        clearAllSubmitErrors(form);
         void form.handleSubmit();
       }}
     >

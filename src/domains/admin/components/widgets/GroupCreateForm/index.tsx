@@ -40,7 +40,7 @@ import { Spinner } from '@/shared/components/ui/spinner';
 import { useForm, useStore } from '@tanstack/react-form';
 import { ArrowLeftIcon, ArrowRightIcon } from 'lucide-react';
 import { IntentLink as Link } from '@/domains/admin/components/features/IntentLink';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 type Values = { name: string; description: string };
 type GroupDraft = { fields?: Partial<Values>; perms?: SetChanges };
@@ -76,6 +76,8 @@ export const GroupCreateForm = ({ userId, matrix }: Props) => {
   // «다음» 이 서버에 이름을 물어보는 중
   const [checking, setChecking] = useState(false);
 
+  // 만들어 상세로 가는 중 — 화면이 바뀌기 전에 Ctrl/⌘+S 로 다시 내지 않게(같은 이름이라 «이미 있는 그룹 이름» 이 뜬다)
+  const done = useRef(false);
   const form = useForm({
     defaultValues: EMPTY,
     validators: { onSubmit: zodFormValidator(groupCreateSchema) },
@@ -92,6 +94,7 @@ export const GroupCreateForm = ({ userId, matrix }: Props) => {
       draft.clear();
       formApi.reset(value);
       setKeys(NONE);
+      done.current = true;
       // 상세는 요청 때 그리는 화면이라 이동하면 새로 읽는다 — router.refresh 를 또 부르지 않는다.
       navigate(`${LIST}/${created.data.id}`);
     },
@@ -131,8 +134,9 @@ export const GroupCreateForm = ({ userId, matrix }: Props) => {
       void next();
       return;
     }
-    // 권한 표가 오기 전에는 만들지 않는다 — 표를 보지도 못한 채 권한 없는 그룹이 생긴다
-    if (!matrix) return;
+    // 권한 표가 오기 전에는 만들지 않는다 — 표를 보지도 못한 채 권한 없는 그룹이 생긴다.
+    // 만드는 중 · 만들어 가는 중이면 다시 보내지 않는다(단추는 꺼져도 Ctrl/⌘+S 는 막지 못한다)
+    if (!matrix || form.state.isSubmitting || done.current) return;
     clearSubmitErrors(form, BASIC_FIELDS);
     void form.handleSubmit();
   };

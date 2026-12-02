@@ -6,7 +6,7 @@ import { z } from 'zod';
 
 import { type ActionResult, parseInput, toActionError } from '../../lib/actionResult';
 import { actionPermission, NO_PERMISSION } from '../server/adminContext.server';
-import { referenceNames, withActorNames } from '../server/auditRows.server';
+import { referenceNames, withActorNames, worshipRowNames } from '../server/auditRows.server';
 
 // 한 번에 다 읽어 창이 거르고 쪽을 나눈다(글 하나의 이력은 많지 않다) — 넘으면 최근 것까지만
 const LIMIT = 500;
@@ -34,6 +34,8 @@ const TABLE_HISTORY: Record<string, readonly string[]> = {
   menus: ['menus'],
   categories: ['categories'],
   codes: ['codes'],
+  // 예배 시간표 — 장년 · 부서 무리 줄 전체(«예배 시간표» 화면과 부서 수정 화면의 «예배» 구역에서 고친 것 모두)
+  worship_services: ['worship'],
   // 새가족 목록 — 엑셀 받기 기록만(개인정보를 내려받은 기록, 한 건에 묶이지 않는다). 접수 한 건의 이력은 상세에서
   newcomers: ['newcomers'],
 };
@@ -57,7 +59,7 @@ const inputSchema = z.union([
     rowId: z.uuid(),
   }),
   z.object({
-    table: z.enum(['menus', 'categories', 'codes', 'newcomers']),
+    table: z.enum(['menus', 'categories', 'codes', 'newcomers', 'worship_services']),
     rowId: z.undefined().optional(),
   }),
 ]);
@@ -65,6 +67,7 @@ export type HistoryTarget = z.infer<typeof inputSchema>;
 
 export type HistoryItem = {
   id: number;
+  rowId: string | null;
   table_name: string;
   action: string;
   at: string;
@@ -83,7 +86,13 @@ export const loadHistory = async (
   raw: unknown,
   rawBefore?: unknown
 ): Promise<
-  ActionResult<{ items: HistoryItem[]; names: Record<string, string>; hasMore: boolean }>
+  ActionResult<{
+    items: HistoryItem[];
+    names: Record<string, string>;
+    /** 표 전체의 이력에서 줄 id → 그 줄의 이름(예배 시간표) */
+    rowNames: Record<string, string>;
+    hasMore: boolean;
+  }>
 > => {
   const input = parseInput(inputSchema, raw);
   if (!input.ok) return fail('NOT_FOUND');
@@ -95,7 +104,9 @@ export const loadHistory = async (
   if (!allowed.some(Boolean)) return NO_PERMISSION;
 
   const supabase = await createSupabaseServerClient();
-  const base = supabase.from('audit_log').select('id, table_name, action, at, changes, actor_id');
+  const base = supabase
+    .from('audit_log')
+    .select('id, row_id, table_name, action, at, changes, actor_id');
   const filtered = target.rowId
     ? // 표 이름은 정해 둔 값, rowId 는 uuid 로 확인했다 — 사용자 입력이 필터 문자열에 그대로 들어가지 않는다
       base.or(
@@ -109,9 +120,16 @@ export const loadHistory = async (
     .limit(LIMIT + 1);
   if (error) return { ok: false, error: toActionError(error) };
   const rows = (data ?? []).slice(0, LIMIT);
-  const [items, names] = await Promise.all([
+  const [items, names, rowNames] = await Promise.all([
     withActorNames(supabase, rows),
     referenceNames(supabase, rows),
+    target.table === 'worship_services' && !target.rowId
+      ? worshipRowNames(supabase, rows)
+      : Promise.resolve({}),
   ]);
-  return { ok: true, data: { items, names, hasMore: (data ?? []).length > LIMIT }, message: '' };
+  return {
+    ok: true,
+    data: { items, names, rowNames, hasMore: (data ?? []).length > LIMIT },
+    message: '',
+  };
 };

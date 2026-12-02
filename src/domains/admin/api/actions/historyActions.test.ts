@@ -19,6 +19,7 @@ vi.mock('../server/auditRows.server', () => ({
     rows.map(r => ({ ...r, actorName: '홍길동' }))
   ),
   referenceNames: vi.fn(async () => ({ g1: '콘텐츠 담당' })),
+  worshipRowNames: vi.fn(async () => ({ w1: '장년 수요예배' })),
 }));
 vi.mock('@/shared/api/supabase/serverClient.server', () => ({
   createSupabaseServerClient: vi.fn(async () => ({
@@ -123,6 +124,24 @@ describe('loadHistory', () => {
     await loadHistory({ table: 'categories' });
     expect(m.permission).toHaveBeenCalledWith('categories', 'HISTORY');
     expect(m.eqFilter).toHaveBeenCalledWith('table_name', 'categories');
+  });
+
+  it('예배 시간표는 표 전체의 이력 — «예배 시간표» 의 이력조회 권한, 어느 예배인지(rowNames)를 함께 준다', async () => {
+    m.rows = [
+      {
+        id: 3,
+        table_name: 'worship_services',
+        row_id: 'w1',
+        action: 'UPDATE',
+        at: 'x',
+        changes: {},
+        actor_id: null,
+      },
+    ];
+    const result = await loadHistory({ table: 'worship_services' });
+    expect(m.permission).toHaveBeenCalledWith('worship', 'HISTORY');
+    expect(m.eqFilter).toHaveBeenCalledWith('table_name', 'worship_services');
+    expect(result.ok && result.data?.rowNames).toEqual({ w1: '장년 수요예배' });
   });
 
   it('사용자 · 그룹은 한 건(rowId)이 있어야 한다', async () => {
