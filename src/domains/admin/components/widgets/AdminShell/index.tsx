@@ -7,6 +7,7 @@ import { TooltipProvider } from '@/shared/components/ui/tooltip';
 import { type ReactNode, Suspense } from 'react';
 
 import { CommandMenu } from '@/domains/admin/components/features/CommandMenu';
+import { LeaveGuardDialog } from '@/domains/admin/components/features/LeaveGuardDialog';
 import { NavigationProgress } from '@/domains/admin/components/features/NavigationProgress';
 import { PendingScreen } from '@/domains/admin/components/features/PendingScreen';
 import { ScreenPrefill } from '@/domains/admin/components/features/ScreenPrefill';
@@ -66,6 +67,7 @@ export const AdminShell = ({
               <HeaderBreadcrumbs nav={nav} />
             </div>
             <CommandMenu nav={nav} />
+            <LeaveGuardDialog />
           </header>
           <div className="flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-6">
             {/* 다른 화면으로 가는 동안 누르는 순간 뼈대를 그린다(서버의 loading.tsx 대신) */}

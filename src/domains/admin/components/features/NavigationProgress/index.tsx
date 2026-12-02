@@ -1,5 +1,6 @@
 'use client';
 
+import { leaveHeld } from '@/domains/admin/lib/leaveGuard';
 import {
   isInAppClick,
   leadsElsewhere,
@@ -65,6 +66,9 @@ export const NavigationProgress = () => {
         a instanceof HTMLAnchorElement &&
         // 화면 안에서 바로 바꾸는 링크(GroupNav 의 묶음 — 서버에 묻지 않는다)는 이동이 아니다
         !a.hasAttribute('data-in-place') &&
+        // 저장하지 않은 폼이 있으면 링크가 옮기기 전에 묻는다(leaveGuard) — 여기서 켜면 묻는 동안 표시줄 · 뼈대가 폼을 가린다.
+        // [나가기] 를 고르면 useAdminNavigate 가 켠다
+        !leaveHeld() &&
         isInAppClick(
           e,
           { href: a.href, target: a.target, download: a.hasAttribute('download') },

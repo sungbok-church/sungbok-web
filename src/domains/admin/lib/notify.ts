@@ -6,9 +6,19 @@ import type { ActionResult } from './actionResult';
 export type ToastButton = { label: string; onClick: () => void };
 
 export const notifyResult = (result: ActionResult<unknown>, button?: ToastButton) => {
-  toast.add({
+  // 버튼(«되돌리기» 등)을 누르면 그 알림을 닫는다 — 알림의 버튼은 눌러도 닫히지 않아, 한 번 더 누르면 같은 일을 또 해
+  // «찾는 항목이 없습니다» 가 함께 뜬다
+  const id: string = toast.add({
     type: result.ok ? 'success' : 'error',
     title: result.ok ? (result.message ?? '저장했습니다.') : result.error.message,
-    ...(button && { actionProps: { children: button.label, onClick: button.onClick } }),
+    ...(button && {
+      actionProps: {
+        children: button.label,
+        onClick: () => {
+          toast.close(id);
+          button.onClick();
+        },
+      },
+    }),
   });
 };

@@ -23,6 +23,7 @@ import {
 } from '@/domains/admin/hooks/useFormGuards';
 import {
   applyServerErrors,
+  clearAllSubmitErrors,
   DraftNotice,
   FormActions,
   serverFieldError,
@@ -33,7 +34,7 @@ import { PermissionMatrix } from '@/domains/admin/components/widgets/PermissionM
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card';
 import { FieldGroup } from '@/shared/components/ui/field';
 import { useForm, useStore } from '@tanstack/react-form';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 // 사용 여부(isActive)는 고치는 칸이 없다 — 끄고 켜기는 상세의 «더 보기» 에서만 한다(사용자와 같다).
 // 저장(save_group)이 함께 받으므로 화면을 열었을 때의 값을 그대로 보낸다 — 그 사이 누가 껐으면 updatedAt 이 달라 «충돌» 로 막힌다.
@@ -70,6 +71,7 @@ export const GroupForm = ({ userId, initial, editing, matrix }: Props) => {
   const [seenKeys] = useState(initialKeys);
   const permsDirty = matrix !== undefined && !sameSet(keys, initialKeys);
 
+  const done = useRef(false);
   const form = useForm({
     defaultValues: initial,
     validators: { onSubmit: zodFormValidator(groupCreateSchema) },
@@ -95,6 +97,8 @@ export const GroupForm = ({ userId, initial, editing, matrix }: Props) => {
     }
     draft.clear();
     form.reset(value);
+    done.current = true;
+    setSaved(true);
     // 상세는 요청 때 그리는 화면이라 이동하면 새로 읽는다 — router.refresh 를 또 부르지 않는다.
     navigate(`${LIST}/${editing.id}`);
     return { ok: true as const, message: '저장했습니다.' };
@@ -112,8 +116,17 @@ export const GroupForm = ({ userId, initial, editing, matrix }: Props) => {
     dirty: dirty || permsDirty,
     enabled: true,
   });
-  useUnsavedGuard(dirty || permsDirty);
-  useSaveShortcut(() => void form.handleSubmit());
+  // 저장했으면 묻지 않는다 — 권한 표(keys)는 저장 뒤에도 상세로 옮겨질 때까지 «바뀜» 으로 남는다
+  const [saved, setSaved] = useState(false);
+  useUnsavedGuard((dirty || permsDirty) && !saved);
+  // 저장 중이거나 저장해 상세로 가는 중이면 다시 보내지 않는다 — Ctrl/⌘+S 를 빠르게 두 번 누르면 두 번 가서 «다른 사람이 먼저
+  // 고쳤습니다» 가 뜬다(단추는 저장 중에 꺼지지만 단축키는 막지 못한다). 서버가 붙인 칸 오류는 지우고 다시 본다
+  const submit = () => {
+    if (form.state.isSubmitting || done.current) return;
+    clearAllSubmitErrors(form);
+    void form.handleSubmit();
+  };
+  useSaveShortcut(submit);
 
   return (
     <form
@@ -121,7 +134,7 @@ export const GroupForm = ({ userId, initial, editing, matrix }: Props) => {
       className="flex flex-col gap-6"
       onSubmit={e => {
         e.preventDefault();
-        void form.handleSubmit();
+        submit();
       }}
     >
       <div className={matrix ? 'grid items-start gap-6 xl:grid-cols-3' : 'max-w-xl'}>

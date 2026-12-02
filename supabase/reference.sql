@@ -109,7 +109,7 @@ with spec (key, parent_key, default_label, path, sort, is_locked, actions) as (
     ('departments',   'site-screens', '다음세대 부서', '/admin/departments',  20, false,
        '{READ,UPDATE,HISTORY}'),
     ('worship',       'site-screens', '예배 시간표',  '/admin/worship',       30, false,
-       '{READ,UPDATE}'),
+       '{READ,UPDATE,HISTORY}'),
     ('brand',         'site-screens', '로고 · 파비콘', '/admin/brand',        40, false,
        '{READ,UPDATE,HISTORY}'),
     ('newcomers',     'intake',       '새가족',       '/admin/newcomers',     10, false,

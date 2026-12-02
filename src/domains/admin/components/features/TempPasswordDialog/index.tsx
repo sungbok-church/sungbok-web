@@ -28,14 +28,17 @@ interface Props {
  * 이 창을 닫으면 다시 볼 수 없다. 받은 사람은 첫 로그인 때 새 비밀번호를 정한다.
  */
 export const TempPasswordDialog = ({ password, email, onClose, onContinue }: Props) => {
-  const [copied, setCopied] = useState(false);
+  // 복사한 비밀번호 — 다음 비밀번호(계속 등록 · 다시 초기화)가 뜨면 «복사했습니다» 가 저절로 풀린다. 참 · 거짓으로 두면
+  // [계속 등록] · [상세로] 로 닫았을 때 남아, 새 비밀번호를 복사하지 않았는데 «복사했습니다» 로 보인다(클립보드엔 앞 사람 것)
+  const [copiedFor, setCopiedFor] = useState<string | null>(null);
+  const copied = password !== null && copiedFor === password;
   const copy = async () => {
     if (!password) return;
     try {
       await navigator.clipboard.writeText(password);
-      setCopied(true);
+      setCopiedFor(password);
     } catch {
-      setCopied(false);
+      setCopiedFor(null);
     }
   };
 
@@ -43,10 +46,7 @@ export const TempPasswordDialog = ({ password, email, onClose, onContinue }: Pro
     <Dialog
       open={password !== null}
       onOpenChange={open => {
-        if (!open) {
-          setCopied(false);
-          onClose();
-        }
+        if (!open) onClose();
       }}
     >
       <DialogContent>
@@ -59,7 +59,7 @@ export const TempPasswordDialog = ({ password, email, onClose, onContinue }: Pro
         </DialogHeader>
         <div className="flex gap-2">
           <Input readOnly value={password ?? ''} aria-label="임시 비밀번호" className="font-mono" />
-          <Button variant="outline" onClick={copy} aria-label="복사">
+          <Button variant="outline" onClick={copy}>
             {copied ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
             {copied ? '복사했습니다' : '복사'}
           </Button>

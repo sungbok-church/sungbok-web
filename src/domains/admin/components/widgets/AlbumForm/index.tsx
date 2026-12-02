@@ -1,8 +1,10 @@
 'use client';
 
+import { changedFields } from '@/domains/admin/lib/draftChanges';
 import { createAlbum, updateAlbum } from '@/domains/admin/api/actions/albumActions';
 import {
   applyServerErrors,
+  clearAllSubmitErrors,
   DraftNotice,
   RequiredMark,
   serverFieldError,
@@ -94,24 +96,31 @@ export const AlbumForm = ({
 
   // 저장 중이면 다시 보내지 않는다(⌘S · Enter 를 빠르게 두 번 — 같은 글이 두 건 생기거나 충돌이 난다). 상태는 즉시 읽는다
   const submitAs = (status: Status) => {
-    if (!form.state.isSubmitting && !done.current) void form.handleSubmit({ status });
+    if (form.state.isSubmitting || done.current) return;
+    clearAllSubmitErrors(form);
+    void form.handleSubmit({ status });
   };
 
   const values = useStore(form.store, s => s.values);
   const attempted = useStore(form.store, s => s.submissionAttempts > 0);
   const dirty = useStore(form.store, s => s.isDirty);
   const submitting = useStore(form.store, s => s.isSubmitting);
-  const draft = useFormDraft<Values>({
+  // 수정 화면은 «내가 바꾼 칸» 만 보관한다(draftChanges, 사용자 · 그룹 폼과 같다) — 화면 전체를 담으면 «불러오기» 가 그사이
+  // 다른 사람이 저장한 칸까지 옛 값으로 되돌린다(저장 때 보내는 판은 지금 연 화면의 것이라 «충돌» 로도 걸러지지 않는다)
+  const [seen] = useState(initial);
+  const draft = useFormDraft<Partial<Values>>({
     userId,
     formKey: `album:${editing?.id ?? 'new'}`,
-    values,
+    values: editing ? changedFields(seen, values) : values,
     dirty,
     enabled: !pending,
   });
   useUnsavedGuard(dirty || uploading);
   const canSave = !uploading && (current !== 'PUBLISHED' || dirty);
   const saveAsIs = () => {
-    if (canSave && !form.state.isSubmitting && !done.current) void form.handleSubmit();
+    if (!canSave || form.state.isSubmitting || done.current) return;
+    clearAllSubmitErrors(form);
+    void form.handleSubmit();
   };
   useSaveShortcut(saveAsIs);
 

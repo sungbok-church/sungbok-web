@@ -55,7 +55,7 @@ import { Skeleton } from '@/shared/components/ui/skeleton';
 import { Spinner } from '@/shared/components/ui/spinner';
 import { useForm, useStore } from '@tanstack/react-form';
 import { IntentLink as Link } from '@/domains/admin/components/features/IntentLink';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { GrantSummary } from './GrantSummary';
 
 type Values = { name: string; email: string; groupIds: string[]; department: string };
@@ -99,6 +99,7 @@ export const UserCreateForm = ({
   const navigate = useAdminNavigate();
   const empty: Values = { name: '', email: '', groupIds: [], department: departmentLimit ?? '' };
   const [steps, setSteps] = useState(() => startSteps(STEPS));
+  const done = useRef(false);
   const [temp, setTemp] = useState<{ password: string; email: string; id: string } | null>(null);
 
   // 오류가 난 칸이 있는 가장 앞 단계를 연다(접힌 단계의 오류는 보이지 않는다)
@@ -170,6 +171,9 @@ export const UserCreateForm = ({
   const primary = () => {
     // 역할(그룹 · 부서)을 받기 전에는 기본 정보 다음으로 가지 않는다 — 보지도 못한 채 그룹 · 부서 없이 만들어진다
     if (pending && steps.open > 0) return;
+    // 만드는 중이거나 임시 비밀번호 창이 떠 있으면 다시 보내지 않는다(단추는 꺼져도 Ctrl/⌘+S 는 막지 못한다 — 두 번째가
+    // «이미 있는 이메일» 로 첫 단계를 다시 연다)
+    if (form.state.isSubmitting || temp !== null || done.current) return;
     if (!isLastStep(steps)) {
       leaveTo(nextStep);
       return;
@@ -206,6 +210,9 @@ export const UserCreateForm = ({
           primary();
         }}
       >
+        {/* 칸에서 Enter 가 [다음] 처럼 — 접힌 단계는 그리지 않아 첫 단계에는 제출 단추가 없고, 글 칸이 둘이면 브라우저가 Enter 로
+            보내지 않는다. 보내면 primary 가 열린 단계대로(다음 · 만들기) 한다 — 첫 단계에서 계정이 만들어지지 않는다 */}
+        <button type="submit" tabIndex={-1} aria-hidden className="sr-only" />
         <StepCard
           n={1}
           title="기본 정보"
@@ -370,6 +377,8 @@ export const UserCreateForm = ({
         onClose={() => {
           const id = temp?.id;
           setTemp(null);
+          // 상세로 가는 중 — 창이 닫히며 포커스가 폼으로 돌아와도 Ctrl/⌘+S 로 같은 이메일을 다시 내지 않게
+          if (id) done.current = true;
           if (id) navigate(`${LIST}/${id}`);
         }}
         onContinue={() => {

@@ -42,14 +42,19 @@ export const GroupDetailActions = ({ group, canToggle, canHistory, canDelete = f
   if (!canToggle && !canHistory && !canDelete) return null;
 
   const openChange = (which: typeof dialog) => (open: boolean) => setDialog(open ? which : null);
-  const toggle = (isActive: boolean) =>
-    updateGroup({
+  // 열었을 때의 판(updatedAt)으로 고친다 — 그 사이 누가 고쳐 «다른 사람이 먼저 고쳤습니다» 로 막히면 지금 값을 다시 읽는다.
+  // 다시 읽지 않으면 몇 번을 눌러도 옛 판이라 계속 막힌다(서버는 성공했을 때만 화면을 다시 그린다)
+  const toggle = async (isActive: boolean) => {
+    const result = await updateGroup({
       id: group.id,
       updatedAt: group.updatedAt,
       name: group.name,
       description: group.description,
       isActive,
     });
+    if (!result.ok) router.refresh();
+    return result;
+  };
   const turnOn = () => run(() => toggle(true));
 
   return (

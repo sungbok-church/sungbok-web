@@ -18,6 +18,7 @@ import type { GroupOption } from '@/domains/admin/lib/groupScope';
 import { userUpdateSchema } from '@/domains/admin/lib/input/userInput';
 import {
   applyServerErrors,
+  clearAllSubmitErrors,
   DraftNotice,
   FormActions,
   serverFieldError,
@@ -42,7 +43,7 @@ import {
   FieldLabel,
 } from '@/shared/components/ui/field';
 import { useForm, useStore } from '@tanstack/react-form';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { DepartmentField } from '@/domains/admin/components/features/DepartmentField';
 
 export type UserFormValues = {
@@ -65,6 +66,11 @@ interface Props {
   userId: string;
   /** 로그인한 사람의 부서 범위(my_department_limit) — 있으면 담당 부서를 그 부서로 고정해 보여 준다(설계 6.4 ③) */
   departmentLimit?: string | null;
+  /**
+   * 내 계정을 고친다 — 내 그룹은 아무도(«전체 관리» 도) 화면에서 못 바꾸고, 내 담당 부서는 «전체 관리» 만 바꾼다(DB 의
+   * guard_user_groups · guard_profiles). 열어 두면 바꾸고 저장했을 때 이름까지 저장되지 않고 알림만 뜬다 — 잠가 보여 준다
+   */
+  self?: { fullAdmin: boolean };
 }
 
 type UserDraft = { fields?: Partial<Omit<UserFormValues, 'groupIds'>>; groups?: SetChanges };
@@ -90,12 +96,17 @@ export const UserForm = ({
   editing,
   userId,
   departmentLimit,
+  self,
 }: Props) => {
+  // 내 계정 — 그룹은 모두, 담당 부서는 «전체 관리» 가 아니면 잠근다
+  const groupsLocked = self !== undefined;
+  const departmentLocked = self !== undefined && !self.fullAdmin;
   const navigate = useAdminNavigate();
   // 화면을 열었을 때의 그룹 목록 — 열 때 한 번만 기억한다. 페이지 데이터가 새로 와도(router.refresh 등) 바뀌지 않아야
   // 그 사이 다른 사람이 바꾼 그룹을 «충돌» 로 알아챈다(새 값으로 바뀌면 남의 변경을 덮어쓴다)
   const [seenGroupIds] = useState(initial.groupIds);
 
+  const done = useRef(false);
   const form = useForm({
     defaultValues: initial,
     validators: {
@@ -116,6 +127,7 @@ export const UserForm = ({
       if (result.ok) {
         draft.clear();
         formApi.reset(value);
+        done.current = true;
         // 상세는 요청 때 그리는 화면이라 이동하면 새로 읽는다 — router.refresh 를 또 부르지 않는다
         navigate(`${LIST}/${editing.id}`);
       }
@@ -138,7 +150,14 @@ export const UserForm = ({
     enabled: true,
   });
   useUnsavedGuard(dirty);
-  useSaveShortcut(() => void form.handleSubmit());
+  // 저장 중이거나 저장해 상세로 가는 중이면 다시 보내지 않는다 — Ctrl/⌘+S 를 빠르게 두 번 누르면 두 번 가서 «다른 사람이 먼저
+  // 고쳤습니다» 가 뜬다(단추는 저장 중에 꺼지지만 단축키는 막지 못한다). 서버가 붙인 칸 오류는 지우고 다시 본다
+  const submit = () => {
+    if (form.state.isSubmitting || done.current) return;
+    clearAllSubmitErrors(form);
+    void form.handleSubmit();
+  };
+  useSaveShortcut(submit);
 
   return (
     <form
@@ -146,7 +165,7 @@ export const UserForm = ({
       className="flex flex-col gap-6"
       onSubmit={e => {
         e.preventDefault();
-        void form.handleSubmit();
+        submit();
       }}
     >
       <div className="grid gap-6 xl:grid-cols-2">
@@ -161,12 +180,14 @@ export const UserForm = ({
                   onDiscard={draft.discard}
                   onRestore={() =>
                     draft.restore(saved => {
-                      const fields = saved.fields ?? {};
+                      const fields = { ...saved.fields };
+                      // 잠근 칸의 옛 변경은 버린다(저장마다 막히지 않게)
+                      if (departmentLocked) delete fields.department;
                       (Object.keys(fields) as (keyof typeof fields)[]).forEach(k =>
                         form.setFieldValue(k, fields[k] as never)
                       );
                       // 지금 고를 수 있는 그룹만 — 잠긴 «전체 관리» · 이제 고를 수 없는 그룹의 옛 변경은 버린다(저장마다 막히지 않게)
-                      if (saved.groups)
+                      if (saved.groups && !groupsLocked)
                         form.setFieldValue('groupIds', [
                           ...applySetChanges(
                             initial.groupIds,
@@ -196,6 +217,11 @@ export const UserForm = ({
                     limit={departmentLimit ?? null}
                     onChange={field.handleChange}
                     errors={field.state.meta.errors}
+                    locked={
+                      departmentLocked
+                        ? '내 담당 부서는 «전체 관리» 만 바꿀 수 있습니다.'
+                        : undefined
+                    }
                   />
                 )}
               </form.Field>
@@ -207,8 +233,12 @@ export const UserForm = ({
           <CardHeader>
             <CardTitle>그룹</CardTitle>
             {/* 왜 다른 그룹이 안 보이는지 — 고를 수 있는 범위가 좁을 때만 */}
-            {ownGroupsOnly && (
-              <CardDescription>내가 속한 그룹에만 넣고 뺄 수 있습니다.</CardDescription>
+            {groupsLocked ? (
+              <CardDescription>내 그룹은 다른 관리자가 바꿀 수 있습니다.</CardDescription>
+            ) : (
+              ownGroupsOnly && (
+                <CardDescription>내가 속한 그룹에만 넣고 뺄 수 있습니다.</CardDescription>
+              )
             )}
           </CardHeader>
           <CardContent>
@@ -229,7 +259,7 @@ export const UserForm = ({
                           <Checkbox
                             id={`group-${g.id}`}
                             checked={field.state.value.includes(g.id)}
-                            disabled={g.locked}
+                            disabled={g.locked || groupsLocked}
                             onCheckedChange={next =>
                               field.handleChange(
                                 next

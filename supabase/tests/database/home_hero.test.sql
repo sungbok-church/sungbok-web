@@ -98,6 +98,18 @@ select is(
   '지금 LP',
   '새 «기본» 이 앞 «기본» 의 LP 를 이어받는다(LP 는 사이트에 하나)'
 );
+-- 이어받기와 «기본» 올리기가 한 건 — 이력 화면이 이어받은 LP 를 «LP 바뀜» 으로 보이지 않게 뺄 수 있다(historyRows)
+select is(
+  (select count(*)::int from public.audit_log
+    where table_name = 'home_hero' and row_id = '00000000-0000-7000-8000-00000000c102' and action = 'UPDATE'),
+  1,
+  '«기본으로 정하기» 는 새 «기본» 의 이력을 한 건만 남긴다'
+);
+select ok(
+  (select changes ? 'is_default' and changes ? 'youth_title' from public.audit_log
+    where table_name = 'home_hero' and row_id = '00000000-0000-7000-8000-00000000c102' and action = 'UPDATE'),
+  '그 한 건에 «기본» 과 이어받은 LP 가 함께 있다'
+);
 
 select * from finish();
 rollback;

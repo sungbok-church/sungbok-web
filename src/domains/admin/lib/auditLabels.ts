@@ -20,11 +20,14 @@ export const TABLE_LABELS: Record<string, string> = {
   departments: '다음세대 부서',
   department_staff: '부서 담당자',
   newcomers: '새가족',
+  worship_services: '예배 시간표',
 };
 
 /** 같은 칸 이름이 표마다 뜻이 다를 때(FIELD_LABELS 보다 먼저 본다) */
 export const TABLE_FIELD_LABELS: Record<string, Record<string, string>> = {
   categories: { slug: '영문 이름' },
+  // 예배의 반복 안내(«월~금»)
+  worship_services: { note: '안내' },
 };
 
 export const FIELD_LABELS: Record<string, string> = {

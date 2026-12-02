@@ -29,22 +29,26 @@ export const DepartmentField = ({
   limit,
   onChange,
   errors,
+  locked,
 }: {
   id: string;
   value: string;
   /** my_department_limit — 있으면 그 부서로 고정 */
   limit: string | null;
+  /** 바꿀 수 없는 까닭 — 있으면 지금 값 그대로 잠그고 이 문장을 보인다(내 계정의 담당 부서 등) */
+  locked?: string;
   onChange: (value: string) => void;
   errors?: ComponentProps<typeof FieldError>['errors'];
 }) => {
   const invalid = (errors?.length ?? 0) > 0 || undefined;
+  const disabled = Boolean(limit) || Boolean(locked);
   return (
-    <Field data-invalid={invalid} data-disabled={Boolean(limit) || undefined}>
+    <Field data-invalid={invalid} data-disabled={disabled || undefined}>
       <FieldLabel htmlFor={id}>담당 부서</FieldLabel>
       <Select
         items={ITEMS}
         value={limit ?? value}
-        disabled={Boolean(limit)}
+        disabled={disabled}
         onValueChange={next => onChange(String(next ?? ALL_DEPARTMENTS))}
       >
         <SelectTrigger id={id} aria-invalid={invalid} className="w-full sm:w-56">
@@ -61,7 +65,11 @@ export const DepartmentField = ({
         </SelectContent>
       </Select>
       {/* 고정된 까닭만 적는다(실수를 막는 말) — 부서가 하는 일은 «갖게 될 권한» 요약이 보여 준다 */}
-      {limit && <FieldDescription>내 담당 부서로만 정할 수 있습니다.</FieldDescription>}
+      {locked ? (
+        <FieldDescription>{locked}</FieldDescription>
+      ) : (
+        limit && <FieldDescription>내 담당 부서로만 정할 수 있습니다.</FieldDescription>
+      )}
       <FieldError errors={errors} />
     </Field>
   );

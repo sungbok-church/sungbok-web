@@ -1,17 +1,20 @@
 'use client';
 
 // 관리자 폼의 보조 동작(설계 6.10 «편의 기능») — 각 폼은 TanStack Form 의 useForm 을 직접 쓰고 이것들을 붙인다.
-//   · useUnsavedGuard: 바뀐 내용이 있으면 창을 닫거나 새로고침할 때 브라우저가 경고한다.
+//   · useUnsavedGuard: 바뀐 내용이 있으면 창을 닫거나 새로고침할 때 브라우저가 경고하고, 화면 안에서 옮길 때도 묻는다(leaveGuard).
 //   · useSaveShortcut: Ctrl/⌘+S 로 저장(브라우저의 «페이지 저장» 대신 — 단축키는 useKeyShortcut).
 //   · useFormDraft: 쓰던 내용 임시 보관(formDraft — 사용자별 · 7일 · 로그아웃 때 지움).
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { DRAFT_TTL_MS, draftKey, readDraftEntry, removeDraft, writeDraft } from '../lib/formDraft';
+import { holdLeave } from '../lib/leaveGuard';
 import { useKeyShortcut, withModifier } from './useKeyShortcut';
 
 const SAVE_DELAY_MS = 500;
 
 export const useUnsavedGuard = (dirty: boolean) => {
+  // 화면 안에서 옮길 때(링크 · [취소] · ⌘K · 로그아웃)도 묻는다(lib/leaveGuard)
+  useEffect(() => (dirty ? holdLeave() : undefined), [dirty]);
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => {
@@ -24,9 +27,22 @@ export const useUnsavedGuard = (dirty: boolean) => {
   }, [dirty]);
 };
 
-/** 글을 쓰는 중에도 — 폼의 칸 안에서 누르는 단축키다 */
+/** 창(확인 창 · 편집 창 · 명령 팔레트 · 이력) 안에 포커스가 있다 — 창은 포커스를 가둬 열려 있으면 여기 있다 */
+const focusInDialog = () =>
+  document.activeElement?.closest('[role="dialog"], [role="alertdialog"]') != null;
+
+/**
+ * 글을 쓰는 중에도 — 폼의 칸 안에서 누르는 단축키다. 창이 떠 있으면 뒤에 깔린 폼은 저장하지 않는다(«임시저장으로 돌리기»
+ * 확인 창 · «새 분류» · «직분 편집» 창에서 누르면 묻는 것을 건너뛰고 글이 저장돼 버린다). 브라우저의 «페이지 저장» 은 그대로 막는다
+ */
 export const useSaveShortcut = (save: () => void) =>
-  useKeyShortcut(withModifier('s'), save, { whileTyping: true });
+  useKeyShortcut(
+    withModifier('s'),
+    () => {
+      if (!focusInDialog()) save();
+    },
+    { whileTyping: true }
+  );
 
 type DraftOptions<T> = {
   userId: string;
@@ -65,20 +81,34 @@ export const useFormDraft = <T>({ userId, formKey, values, dirty, enabled }: Dra
   // 버리거나 저장하면 끊는다. 알림을 두고 새로 쓰면 새 흐름이다
   const origin = useRef<number | null>(null);
 
-  // 바뀐 내용을 잠시 뒤 보관한다(입력할 때마다 쓰지 않게). 처음 보관한 지 7일이 지난 흐름은 더 보관하지 않는다
+  // 바뀐 내용을 잠시 뒤 보관한다(입력할 때마다 쓰지 않게). 처음 보관한 지 7일이 지난 흐름은 더 보관하지 않는다.
+  // 기다리는 보관(pending)은 화면이 사라질 때 바로 쓴다 — 충돌(«다른 사람이 먼저 고쳤습니다»)로 폼을 새 값으로 다시 그리거나
+  // 나가기를 고르면, 마지막 0.5초 안에 친 글이 보관되지 않고 사라졌다
+  const pending = useRef<{ key: string; serialized: string } | null>(null);
+  const flush = useCallback(() => {
+    const p = pending.current;
+    if (!p) return;
+    pending.current = null;
+    const now = Date.now();
+    origin.current ??= now;
+    // 지난 흐름 — 남은 보관도 어차피 버릴 것이라 지운다
+    if (now - origin.current > DRAFT_TTL_MS) return removeDraft(window.localStorage, p.key);
+    writeDraft(window.localStorage, p.key, JSON.parse(p.serialized), origin.current);
+  }, []);
   useEffect(() => {
-    if (readFor !== key || !dirty || holding) return;
-    const timer = window.setTimeout(() => {
-      const now = Date.now();
-      origin.current ??= now;
-      // 지난 흐름 — 남은 보관도 어차피 버릴 것이라 지운다
-      if (now - origin.current > DRAFT_TTL_MS) return removeDraft(window.localStorage, key);
-      writeDraft(window.localStorage, key, JSON.parse(serialized), origin.current);
-    }, SAVE_DELAY_MS);
+    if (readFor !== key || !dirty || holding) {
+      pending.current = null;
+      return;
+    }
+    pending.current = { key, serialized };
+    const timer = window.setTimeout(flush, SAVE_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [readFor, dirty, holding, key, serialized]);
+  }, [readFor, dirty, holding, key, serialized, flush]);
+  useEffect(() => flush, [flush]);
 
   const drop = useCallback(() => {
+    // 기다리던 보관도 버린다 — 저장(clear) 뒤 화면이 사라질 때 다시 쓰지 않게
+    pending.current = null;
     removeDraft(window.localStorage, key);
     setSaved(null);
     setHeldAt(null);

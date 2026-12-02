@@ -23,7 +23,8 @@ import { CopyIcon, EllipsisIcon, HistoryIcon, StarIcon, Trash2Icon } from 'lucid
 import { useState } from 'react';
 
 /**
- * 홈 히어로 한 모습의 «작업» 메뉴(목록 줄 끝 · 상세 머리, 2026-12-01 시안 B) — [기본으로 정하기] · [복제해서 새로
+ * 홈 히어로 한 모습의 «작업» 메뉴(목록 줄 끝 · 상세 머리, 2026-12-01 시안 B) — [기본으로 정하기](확인 창 — «기본» 이 바로 바뀌고
+ * 정해 둔 기간이 지워진다) · [복제해서 새로
  * 만들기] · [지우기](확인 창 — «기본» 은 지울 수 없다). 권한이 없는 항목은 그리지 않는다(서버도 다시 확인한다).
  * 상세 머리(`detail`)에서는 콘텐츠 상세(ContentDetailActions)처럼 «더 보기» 단추이고 «변경 이력» 도 이 메뉴에 둔다.
  */
@@ -51,6 +52,7 @@ export const HomeHeroActions = ({
   canHistory?: boolean;
 }) => {
   const [confirm, setConfirm] = useState(false);
+  const [confirmDefault, setConfirmDefault] = useState(false);
   const [history, setHistory] = useState(false);
   const showHistory = detail && canHistory;
   const { pending, run } = useAdminAction();
@@ -87,7 +89,7 @@ export const HomeHeroActions = ({
           )}
           <DropdownMenuGroup>
             {showDefault && (
-              <DropdownMenuItem onClick={() => run(() => setHomeHeroDefault(id))}>
+              <DropdownMenuItem onClick={() => setConfirmDefault(true)}>
                 <StarIcon aria-hidden />
                 기본으로 정하기
               </DropdownMenuItem>
@@ -134,6 +136,14 @@ export const HomeHeroActions = ({
           subject={name}
           open={history}
           onOpenChange={setHistory}
+        />
+      )}
+      {showDefault && (
+        <ConfirmAction
+          kind="makeDefault"
+          open={confirmDefault}
+          onOpenChange={setConfirmDefault}
+          onConfirm={() => setHomeHeroDefault(id)}
         />
       )}
       {showDelete && (

@@ -70,6 +70,8 @@ const userEdit = async (params: Params) => {
           isActive: profile.is_active,
         }}
         departmentLimit={departmentLimit ?? null}
+        // 내 계정 — 내 그룹 · («전체 관리» 가 아니면) 담당 부서는 잠근다(DB 가 막는 것과 같게)
+        self={profile.id === user.id ? { fullAdmin: mine.fullAdmin } : undefined}
         editing={{ id: profile.id, updatedAt: profile.updated_at }}
         userId={user.id}
       />
