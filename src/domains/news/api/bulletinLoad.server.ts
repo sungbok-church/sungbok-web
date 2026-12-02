@@ -9,14 +9,14 @@ import { loadForPage } from '@/shared/api/loadForPage.server';
 import { failureCacheLife, settle, unwrap } from '@/shared/api/settled.server';
 import { readSupabaseEnv } from '@/shared/api/supabase/env';
 import { createSupabaseReadClient } from '@/shared/api/supabase/readClient.server';
-import { toUploadedPhoto } from '@/shared/lib/uploadedPhoto';
+import { bySort } from '@/shared/lib/uploadedPhoto';
 import { cacheLife, cacheTag } from 'next/cache';
 
 import type { BulletinIssue } from './news.types';
 import { BULLETINS_TAG } from './newsTags';
+import { toIssue } from './newsModel';
 
 type FileRow = {
-  bucket: string;
   path: string;
   kind: string;
   width: number | null;
@@ -29,14 +29,8 @@ type Row = { date: string; file_lists: { files: FileRow[] } | null };
 /** DB 의 행 → 공개 화면의 호(주소 id 는 날짜, 쪽은 순서대로). 그림이 아닌 파일은 쪽이 아니고, 쪽이 없는 호는 싣지 않는다 */
 export const toIssues = (rows: readonly Row[], baseUrl: string): BulletinIssue[] =>
   rows.flatMap(r => {
-    const pages = [...(r.file_lists?.files ?? [])]
-      .filter(f => f.kind === 'IMAGE')
-      .sort((a, b) => a.sort - b.sort)
-      // 원본 + 폭별 파일(크기를 모르는 그림은 뺀다)
-      .flatMap(f => toUploadedPhoto(baseUrl, f) ?? []);
-    return pages.length > 0
-      ? [{ id: r.date, status: 'published' as const, date: r.date, pages }]
-      : [];
+    const issue = toIssue(r.date, bySort(r.file_lists?.files ?? []), baseUrl);
+    return issue.pages.length > 0 ? [issue] : [];
   });
 
 const readIssues = async (): Promise<BulletinIssue[]> => {
@@ -45,12 +39,12 @@ const readIssues = async (): Promise<BulletinIssue[]> => {
   if (!env || !client) return [];
   const { data, error } = await client
     .from('bulletins')
-    .select('date, file_lists(files(bucket, path, kind, width, height, sort, variants))')
+    .select('date, file_lists(files(path, kind, width, height, sort, variants))')
     .eq('status', 'PUBLISHED')
     .is('deleted_at', null)
     .order('date', { ascending: false });
   if (error) throw new Error(`주보를 읽지 못했습니다: ${error.message}`);
-  return toIssues((data ?? []) as Row[], env.url);
+  return toIssues(data ?? [], env.url);
 };
 
 const cachedIssues = async () => {

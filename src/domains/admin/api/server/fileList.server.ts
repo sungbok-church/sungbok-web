@@ -5,7 +5,7 @@ import type { Database } from '@/shared/api/supabase/database.types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { type ActionResult, toActionError } from '../../lib/actionResult';
-import { MEDIA_BUCKET, uuidV7 } from '../../lib/fileUpload';
+import { MEDIA_BUCKET, newId } from '../../lib/fileUpload';
 import type { ContentMenu, FileItem } from '../../lib/input/fileInput';
 
 // 글의 파일 묶음 쓰기(설계 6.8) — 저장할 때마다 **새 묶음**을 만들어 파일 줄을 주어진 순서로 한 번에 적는다.
@@ -30,7 +30,7 @@ export const writeFileList = async (
   if (!menu) return fail('NOT_FOUND');
   // id 를 여기서 만들고 돌려받지 않는다 — 넣는 문장 안에서는 읽기 규칙(can_read_list)이 새 묶음을 아직 못 봐서
   // «넣고 돌려받기» 가 권한 오류가 된다(로컬 Storage 로 확인, 2026-11-24)
-  const list = { id: uuidV7(Date.now(), crypto.getRandomValues(new Uint8Array(16))) };
+  const list = { id: newId() };
   const { error } = await client.from('file_lists').insert({ id: list.id, menu_id: menu.id });
   if (error) return { ok: false, error: toActionError(error) };
   if (items.length > 0) {

@@ -1,10 +1,11 @@
 // 홈 히어로 저장의 입력(화면 · Server Action 이 같은 스키마, 설계 6.12). 종류는 사진 · 유튜브, 대표 사진은 어느 종류에서나
 // 꼭 한 장(영상 전 · 좁은 화면 · 동작 줄이기 · 사진 띠에 내려앉는 카드). 유튜브는 주소나 id 를 받아 영상 id 로 바꾼다.
 // LP 영상(홈 턴테이블)은 영상 · 위 글자(윗줄 · 제목) · 채널 칩(글자 · 주소, 끌 수 있다)을 함께 고친다. 칸 제한은 DB check 와 같다.
-import { parseYoutubeVideoId } from '@/domains/resources/api/resourceInput';
+import { parseYoutubeVideoId } from '@/shared/lib/youtube';
 import { z } from 'zod';
 
 import { fileItemSchema } from './fileInput';
+import { isCalendarDate } from '@/shared/lib/seoulDate';
 
 export const homeHeroSaveSchema = z
   .object({
@@ -66,12 +67,7 @@ export const homeHeroSaveSchema = z
         message: 'https:// 로 시작하는 주소를 넣어 주세요.',
       });
     // 있는 날짜만(2월 31일 등은 DB 에서 오류가 된다)
-    const day = {
-      test: (d: string) =>
-        /^\d{4}-\d{2}-\d{2}$/.test(d) &&
-        !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) &&
-        new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d,
-    };
+    const day = { test: isCalendarDate };
     if (v.periodOn && !day.test(v.showFrom))
       ctx.addIssue({ code: 'custom', path: ['showFrom'], message: '시작일을 골라 주세요.' });
     if (v.periodOn && !day.test(v.showUntil))
@@ -97,5 +93,3 @@ export const homeHeroSaveSchema = z
         : null,
     };
   });
-
-export type HomeHeroSaveInput = z.input<typeof homeHeroSaveSchema>;

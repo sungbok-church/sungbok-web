@@ -22,7 +22,7 @@ import { isPlainClick } from '@/shared/lib/isPlainClick';
 import { storageDownloadUrl } from '@/shared/lib/storageUrl';
 import { cn } from '@/shared/lib/utils';
 import { Download, FileText, Image as ImageIcon, Search } from 'lucide-react';
-import { useLenis } from 'lenis/react';
+import { getSmoothScroller } from '@/shared/lib/smoothScroll';
 import Link from 'next/link';
 import { useId, useLayoutEffect, useMemo, useRef } from 'react';
 
@@ -106,7 +106,6 @@ export const ResourceListPage = ({ section, resources }: Props) => {
   const headId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
-  const lenis = useLenis(); // 사이트 스크롤은 Lenis 가 맡는다(_provider)
   const options = useMemo(() => filterOptions(section, resources), [section, resources]);
   const rows = useMemo(() => findResources(resources, state), [resources, state]);
 
@@ -116,6 +115,7 @@ export const ResourceListPage = ({ section, resources }: Props) => {
   useLayoutEffect(() => {
     const back = takeListReturn(section);
     if (!back) return;
+    const lenis = getSmoothScroller();
     if (lenis) {
       // Lenis 는 페이지 크기를 나중에(크기 변화 감지로) 다시 잰다 — 그대로 가면 방금 떠난 열람 페이지의
       // 스크롤 한도에 잘려 엉뚱한 곳에 선다. 지금 크기로 먼저 다시 재게 한다.
@@ -124,7 +124,7 @@ export const ResourceListPage = ({ section, resources }: Props) => {
     } else window.scrollTo({ top: back.y, behavior: 'instant' });
     const row = [...(listRef.current?.querySelectorAll<HTMLElement>('a[data-resource-id]') ?? [])];
     row.find(a => a.dataset.resourceId === back.id)?.focus({ preventScroll: true });
-  }, [section, lenis]);
+  }, [section]);
 
   if (resources.length === 0) {
     return <p className="text-b1-sub py-10">아직 등록된 자료가 없습니다.</p>;

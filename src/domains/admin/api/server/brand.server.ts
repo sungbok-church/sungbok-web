@@ -4,7 +4,7 @@ import type { Database } from '@/shared/api/supabase/database.types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { FileItem } from '../../lib/input/fileInput';
-import { toFileItems } from './bulletin.server';
+import { toFileItems } from '../../lib/fileItems';
 
 // 로고 · 파비콘 읽기(관리자, 2026-12-01) — 한 줄뿐인 설정(singleton, reference.sql 이 만든다). 고치기만 한다.
 
@@ -19,7 +19,6 @@ export type AdminBrand = {
   updatedBy: string | null;
 };
 
-type Files = { files: Parameters<typeof toFileItems>[0] } | null;
 const FILES = 'files(path, kind, width, height, bytes, original_name, alt, sort, variants)';
 
 export const loadAdminBrand = async (
@@ -34,9 +33,9 @@ export const loadAdminBrand = async (
   if (!data) return null;
   return {
     id: data.id,
-    logo: toFileItems((data.logo as Files)?.files ?? []),
+    logo: toFileItems(data.logo?.files ?? []),
     faviconFrom: data.favicon_from === 'LOGO' ? 'LOGO' : 'OWN',
-    favicon: toFileItems((data.favicon as Files)?.files ?? []),
+    favicon: toFileItems(data.favicon?.files ?? []),
     createdAt: data.created_at,
     createdBy: data.created_by,
     updatedAt: data.updated_at,

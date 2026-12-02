@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Permission } from './adminNav';
 import {
   ACTION_LABELS,
   buildMatrix,
   bulkState,
   checkedKeys,
   columnKeys,
-  diffPermissions,
   keysToPermissions,
   type MatrixMenu,
   NO_ACTION,
@@ -65,23 +63,6 @@ describe('buildMatrix', () => {
       HISTORY: '변경 이력 보기',
     });
     expect(NO_ACTION).toBe('이 메뉴에는 없는 기능입니다');
-  });
-});
-
-describe('diffPermissions', () => {
-  it('넣을 것 · 뺄 것만', () => {
-    const before: Permission[] = [
-      { menuKey: 'bulletin', action: 'READ' },
-      { menuKey: 'users', action: 'READ' },
-    ];
-    const after: Permission[] = [
-      { menuKey: 'bulletin', action: 'READ' },
-      { menuKey: 'bulletin', action: 'UPDATE' },
-    ];
-    expect(diffPermissions(before, after)).toEqual({
-      add: [{ menuKey: 'bulletin', action: 'UPDATE' }],
-      remove: [{ menuKey: 'users', action: 'READ' }],
-    });
   });
 });
 

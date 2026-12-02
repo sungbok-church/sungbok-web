@@ -1,4 +1,4 @@
-import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
+import { loadAdminNav, requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { loadAdminBrand } from '@/domains/admin/api/server/brand.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
@@ -18,6 +18,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui
 import { storagePublicUrl } from '@/shared/lib/storageUrl';
 import { PencilIcon } from 'lucide-react';
 import { notFound } from 'next/navigation';
+import { actorLabel } from '@/domains/admin/lib/actorLabel';
 
 // 머리 · 미리보기 · 기록이 그 줄을 알아야 해 화면 전체가 서버에서 오는 대로(Deferred — ADR 0027)
 export const instant = true;
@@ -29,13 +30,14 @@ export default function AdminBrandPage() {
 
 const brandView = async () => {
   const supabase = await createSupabaseServerClient();
-  const [ctx, brand] = await Promise.all([
+  const [ctx, nav, brand] = await Promise.all([
     requirePermission('brand', 'READ'),
+    loadAdminNav(),
     loadAdminBrand(supabase),
   ]);
   if (!brand) notFound();
   const names = await actorNameMap(supabase, [brand.createdBy, brand.updatedBy]);
-  const title = screenLabel(ctx.nav, 'brand', '로고 · 파비콘');
+  const title = screenLabel(nav, 'brand', '로고 · 파비콘');
   const baseUrl = readSupabaseEnv()?.url ?? '';
   const urlOf = (items: typeof brand.logo) =>
     items[0] ? storagePublicUrl(baseUrl, MEDIA_BUCKET, items[0].path) : null;
@@ -97,9 +99,9 @@ const brandView = async () => {
             />
             <RecordMeta
               createdAt={brand.createdAt}
-              createdBy={brand.createdBy ? names[brand.createdBy] : '시스템'}
+              createdBy={actorLabel(names, brand.createdBy)}
               updatedAt={brand.updatedAt}
-              updatedBy={brand.updatedBy ? names[brand.updatedBy] : '시스템'}
+              updatedBy={actorLabel(names, brand.updatedBy)}
             />
           </CardContent>
         </Card>

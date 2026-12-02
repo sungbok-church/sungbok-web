@@ -70,6 +70,8 @@ pnpm exec next dev -H 0.0.0.0 --turbopack -p <n>
 
 ### 비인터랙티브 자동재생 영상 (`AmbientVideo`)
 
+> 예전 구현 파일(`RecentSermons/AmbientVideo.tsx`)은 쓰는 곳이 없어 2026-12-02 에 지웠다. 시안에서 다시 필요하면 아래 코드로 `_variants/` 안에 만든다.
+
 "보기만 되고 클릭·컨트롤은 안 되는" 영상은 **`<video>` + `pointer-events-none`** 로 구현한다.
 
 ```tsx

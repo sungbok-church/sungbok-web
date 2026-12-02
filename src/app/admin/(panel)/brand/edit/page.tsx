@@ -1,4 +1,4 @@
-import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
+import { loadAdminNav, requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { loadAdminBrand } from '@/domains/admin/api/server/brand.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
 import { PageHeader } from '@/domains/admin/components/features/PageHeader';
@@ -18,15 +18,16 @@ export default function AdminBrandEditPage() {
 
 const brandScreen = async () => {
   const supabase = await createSupabaseServerClient();
-  const [ctx, brand] = await Promise.all([
+  const [ctx, nav, brand] = await Promise.all([
     requirePermission('brand', 'READ'),
+    loadAdminNav(),
     loadAdminBrand(supabase),
   ]);
   if (!can(ctx.permissions, 'brand', 'UPDATE')) redirect('/admin/brand');
   if (!brand) notFound();
   return (
     <>
-      <PageHeader title={screenLabel(ctx.nav, 'brand', '로고 · 파비콘')} />
+      <PageHeader title={screenLabel(nav, 'brand', '로고 · 파비콘')} />
       <BrandForm key={brand.updatedAt} brand={brand} cancelHref="/admin/brand" />
     </>
   );

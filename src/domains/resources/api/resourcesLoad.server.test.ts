@@ -15,7 +15,6 @@ const row = (over: object = {}) => ({
   file: {
     files: [
       {
-        bucket: 'media',
         path: 'resources/l/a.pdf',
         kind: 'PDF',
         original_name: '시트지.pdf',
@@ -26,7 +25,6 @@ const row = (over: object = {}) => ({
   pages: {
     files: [
       {
-        bucket: 'media',
         path: 'resources/p/2.webp',
         kind: 'IMAGE',
         width: 1200,
@@ -34,7 +32,6 @@ const row = (over: object = {}) => ({
         sort: 2,
       },
       {
-        bucket: 'media',
         path: 'resources/p/1.webp',
         kind: 'IMAGE',
         width: 1200,
@@ -104,7 +101,6 @@ describe('toResources', () => {
           file: {
             files: [
               {
-                bucket: 'media',
                 path: 'resources/l/a.hwp',
                 kind: 'HWP',
                 original_name: '명절.hwp',

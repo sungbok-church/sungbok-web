@@ -12,6 +12,8 @@ interface Props {
   /** 가장 최근 호 — «최신» 표시 */
   latestId?: string;
   onSelect: (id: string) => void;
+  /** 줄에 마우스 · 포커스가 갔다 — 그 호를 미리 받는다(useDetailSelect) */
+  onIntent?: (id: string) => void;
   /** 바텀시트 안에서는 줄을 조금 크게 */
   roomy?: boolean;
 }
@@ -19,7 +21,7 @@ interface Props {
 /**
  * 한 해의 주보 목록 — 월별 묶음과 호. PC 의 연도 접이식 목록과 휴대폰 바텀시트가 같이 쓴다.
  */
-export const IssueList = ({ months, selectedId, latestId, onSelect, roomy }: Props) => (
+export const IssueList = ({ months, selectedId, latestId, onSelect, onIntent, roomy }: Props) => (
   <>
     {months.map(({ month, issues }) => (
       <div key={month} className="pb-2">
@@ -39,7 +41,11 @@ export const IssueList = ({ months, selectedId, latestId, onSelect, roomy }: Pro
                 <button
                   type="button"
                   aria-pressed={on}
+                  // 옮긴 화면이 이 줄에 포커스를 돌려줄 때 찾는 표지(BulletinPage)
+                  data-issue-id={issue.id}
                   onClick={() => onSelect(issue.id)}
+                  onPointerEnter={() => onIntent?.(issue.id)}
+                  onFocus={() => onIntent?.(issue.id)}
                   className={cn(
                     'duration-fast flex w-full items-center gap-1.5 rounded-lg px-2.5 text-left whitespace-nowrap transition-colors',
                     roomy ? 'text-body-sm min-h-[52px]' : 'text-label min-h-11',

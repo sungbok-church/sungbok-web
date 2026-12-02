@@ -1,9 +1,15 @@
 'use client';
 
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ReactLenis } from 'lenis/react';
+import { useMediaQuery } from '@/shared/lib/hooks/useMediaQuery';
+import { usePrefersReducedMotion } from '@/shared/lib/hooks/usePrefersReducedMotion';
+import { useSmoothAnchors } from '@/shared/lib/hooks/useSmoothAnchors';
 import { scrollbarWidth } from '@/shared/lib/scrollbarWidth';
+import dynamic from 'next/dynamic';
 import { useEffect, useState, type PropsWithChildren } from 'react';
+
+// 부드러운 스크롤(Lenis) — 마우스 기기에서만 쓰므로 그때만 받는다(폰 · 태블릿은 받지 않는다, 2026-12-02 최적화 R3).
+const SmoothScroll = dynamic(() => import('./_smoothScroll'), { ssr: false });
 
 export const AppProvider = ({ children }: PropsWithChildren) => {
   // QueryClient 는 컴포넌트 안에서 만든다 — 서버는 그릴 때마다 새로, 브라우저는 탭당 하나.
@@ -18,17 +24,14 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
         }),
       })
   );
-  // 데스크톱 휠을 매 프레임 lerp 로 보간해 관성 스크롤(스무딩)을 준다. 휠 한 틱마다
-  // ~100px 점프하는 "뚝뚝" 끊김을 없앤다. 모바일 터치는 OS 네이티브 관성을 그대로 두어
-  // 지연감을 막는다(syncTouch:false). 인페이지 해시 앵커(#worship)는 스무스 이동 —
-  // 고정 헤더 보정은 전역 scroll-padding-top(globals.css) 한 곳만 쓴다. Lenis 가 scroll-padding-top 과
-  // 대상의 scroll-margin-top 을 직접 읽으므로 여기서 offset 을 또 주면 두 번 빠진다(아이폰에서 80px 더 아래에 멈춤).
-  // 스크롤 위치 복원은 Lenis 가 마운트 시 현재(복원된) 위치에서 시작하므로 즉시 유지된다.
-  // prefers-reduced-motion 이면 스무딩을 끄고 네이티브 스크롤로 동작(트리는 유지해 리마운트 방지).
-  const [reduced] = useState(
-    () =>
-      typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
+  // 부드러운 스크롤은 마우스 · 트랙패드 기기에서만(터치는 OS 관성 그대로 — 예전에도 syncTouch:false 라 하는 일이 없었다),
+  // «동작 줄이기» 면 붙이지 않는다(네이티브 스크롤 — 예전에도 smoothWheel · anchors 를 껐다). 페이지를 감싸지 않는 형제라
+  // 붙고 떨어져도 화면 트리는 다시 그려지지 않는다. 첫 렌더(서버 · 하이드레이션)는 둘 다 false — 붙은 뒤 판단한다.
+  const finePointer = useMediaQuery('(pointer: fine)');
+  const reduced = usePrefersReducedMotion();
+  // 같은 페이지 해시 링크(#worship · 라이브 알림 띠)는 모든 기기에서 이 훅이 옮긴다 — Lenis 가 있으면 Lenis 로, 터치는
+  // 부드럽게, 동작 줄이기면 바로. 브라우저가 직접 옮기면 «뒤로» 가 화면을 되돌리지 못하는 기록이 생긴다(useSmoothAnchors)
+  useSmoothAnchors(reduced);
 
   // 화면 끝까지 꽉 채우는 연출(calc(100vw - var(--sbw)))이 스크롤바 폭만큼 넘치지 않게 --sbw 를 둔다.
   // 스크롤바는 페이지 길이에 따라 생기고 없어지므로 크기 변화마다 다시 잰다.
@@ -47,16 +50,9 @@ export const AppProvider = ({ children }: PropsWithChildren) => {
   }, []);
 
   return (
-    <ReactLenis
-      root
-      options={{
-        lerp: 0.1,
-        smoothWheel: !reduced,
-        syncTouch: false,
-        anchors: !reduced,
-      }}
-    >
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-    </ReactLenis>
+    <QueryClientProvider client={queryClient}>
+      {children}
+      {finePointer && !reduced && <SmoothScroll />}
+    </QueryClientProvider>
   );
 };

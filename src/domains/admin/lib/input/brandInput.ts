@@ -19,5 +19,3 @@ export const brandSaveSchema = z
     updatedAt: z.string().min(1),
   })
   .transform(v => (v.faviconFrom === 'LOGO' ? { ...v, favicon: [] } : v));
-
-export type BrandSaveInput = z.input<typeof brandSaveSchema>;

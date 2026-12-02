@@ -8,12 +8,13 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { revalidatePath, updateTag } from 'next/cache';
 import { z } from 'zod';
 
-import { type ActionResult, parseInput, toActionError } from '../../lib/actionResult';
-import { uuidV7 } from '../../lib/fileUpload';
+import { type ActionResult, toActionError } from '../../lib/actionResult';
+import { newId } from '../../lib/fileUpload';
 import type { FileItem } from '../../lib/input/fileInput';
 import { resourceCreateSchema, resourceUpdateSchema } from '../../lib/input/resourceInput';
-import { actionPermission, NO_PERMISSION } from '../server/adminContext.server';
-import { purgeRow, setTrashed } from '../server/contentState.server';
+import { actionPermission } from '../server/adminContext.server';
+import { permittedInput } from '../server/permittedInput.server';
+import { contentStateActions } from '../server/contentStateActions.server';
 import { writeFileList } from '../server/fileList.server';
 import { updateVersioned } from '../server/versionedUpdate.server';
 
@@ -31,8 +32,6 @@ const changed = () => {
   revalidatePath(PATH, 'layout');
   updateTag(RESOURCES_TAG);
 };
-
-const newId = () => uuidV7(Date.now(), crypto.getRandomValues(new Uint8Array(16)));
 
 /** 원본(없으면 묶음 없음) · 쪽 그림(늘 — 비어도) 묶음 */
 const writeLists = async (
@@ -84,8 +83,7 @@ const syncVideos = async (
 };
 
 export const createResource = async (raw: unknown): Promise<ActionResult<{ id: string }>> => {
-  if (!(await actionPermission('resources', 'CREATE'))) return NO_PERMISSION;
-  const input = parseInput(resourceCreateSchema, raw);
+  const input = await permittedInput('resources', 'CREATE', resourceCreateSchema, raw);
   if (!input.ok) return input;
   const { section, seriesId, episode, title, date, year, passage, file, pages, videoIds, status } =
     input.data;
@@ -137,8 +135,7 @@ export const createResource = async (raw: unknown): Promise<ActionResult<{ id: s
 export const updateResource = async (
   raw: unknown
 ): Promise<ActionResult<{ updatedAt: string }>> => {
-  if (!(await actionPermission('resources', 'UPDATE'))) return NO_PERMISSION;
-  const input = parseInput(resourceUpdateSchema, raw);
+  const input = await permittedInput('resources', 'UPDATE', resourceUpdateSchema, raw);
   if (!input.ok) return input;
   const { id, updatedAt, section, seriesId, episode, title, date, year, passage, file, pages } =
     input.data;
@@ -169,41 +166,25 @@ export const updateResource = async (
   return status === 'DRAFT' ? { ...res, message: '임시저장했습니다.' } : res;
 };
 
-const trashOrRestore = async (raw: unknown, trashed: boolean): Promise<ActionResult> => {
-  if (!(await actionPermission('resources', 'DELETE'))) return NO_PERMISSION;
-  const input = parseInput(idSchema, raw);
-  if (!input.ok) return input;
-  const res = await setTrashed(
-    await createSupabaseServerClient(),
-    'resources',
-    input.data.id,
-    trashed,
-    {},
-    '같은 주소 번호의 자료가 있어 복구할 수 없습니다.'
-  );
-  if (res.ok) changed();
-  return res;
-};
+/** 휴지통 · 복구 — «삭제» 권한, 완전 삭제 — «완전 삭제» 권한 · 휴지통에 든 것만(guard_content · RLS 도 막는다) */
+const state = contentStateActions({
+  table: 'resources',
+  menuKey: 'resources',
+  adminPath: PATH,
+  changed,
+  duplicate: '같은 주소 번호의 자료가 있어 복구할 수 없습니다.',
+});
 
-export const trashResource = async (raw: unknown) => trashOrRestore(raw, true);
-export const restoreResource = async (raw: unknown) => trashOrRestore(raw, false);
-
-export const purgeResource = async (raw: unknown): Promise<ActionResult> => {
-  if (!(await actionPermission('resources', 'PURGE'))) return NO_PERMISSION;
-  const input = parseInput(idSchema, raw);
-  if (!input.ok) return input;
-  const res = await purgeRow(await createSupabaseServerClient(), 'resources', input.data.id, {});
-  if (res.ok) revalidatePath(PATH, 'layout');
-  return res;
-};
+export const trashResource = async (raw: unknown) => state.trash(raw);
+export const restoreResource = async (raw: unknown) => state.restore(raw);
+export const purgeResource = async (raw: unknown) => state.purge(raw);
 
 /**
  * 복제해서 새로 쓰기 — 분류 · 묶음 · 제목 · 본문을 복사하고 회차는 다음 회. 날짜 · 파일 · 영상은 비운 임시저장
  * (시트지는 회차마다 내용 · 파일이 다르다).
  */
 export const duplicateResource = async (raw: unknown): Promise<ActionResult<{ id: string }>> => {
-  if (!(await actionPermission('resources', 'CREATE'))) return NO_PERMISSION;
-  const input = parseInput(idSchema, raw);
+  const input = await permittedInput('resources', 'CREATE', idSchema, raw);
   if (!input.ok) return input;
   const supabase = await createSupabaseServerClient();
   const { data: source } = await supabase

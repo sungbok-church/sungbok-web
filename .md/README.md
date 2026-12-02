@@ -40,7 +40,8 @@
 │   ├── 2026-11-24-admin-pb-content-plan.md
 │   ├── 2026-11-25-admin-pc-site-plan.md
 │   ├── 2026-11-25-admin-pd-sitemenu-plan.md
-│   └── 2026-11-25-videos-from-youtube-plan.md
+│   ├── 2026-11-25-videos-from-youtube-plan.md
+│   └── 2026-12-02-optimize-refactor-plan.md
 └── decisions/                      # 의사결정 기록 (ADR — 불변)
     ├── 0001-sky-palette.md
     ├── 0002-home-ia-and-tone.md
@@ -134,6 +135,7 @@
 - [2026-11-10-github-org-env-sync-design.md](specs/2026-11-10-github-org-env-sync-design.md) — 레포를 GitHub Organization 으로 이전하고 환경변수 정본을 GitHub Secrets 로 둔다. Actions 는 Secrets→Vercel 동기화만(수동), 배포는 Vercel Git 자동 유지. 협업자가 본인 없이 운영 변수 추가·변경 가능. **승인·구현 완료(2026-11-10), 셋업 검증 대기**. 계획: [-plan.md](specs/2026-11-10-github-org-env-sync-plan.md)
 - [2026-11-12-worship-sermon-g-plan.md](specs/2026-11-12-worship-sermon-g-plan.md) — 주일예배 설교 영상 G안 구현 계획: 페이지 안 플레이어·유튜브식 설명란·「설교 목록」(제목의 시리즈로 자동 분류)·검색. 페이지↔재생목록은 코드 설정, 유튜브에 올리기만 하면 반영. 화면 배치는 2026-11-13 에 목록·설교 한 편 두 페이지로 바뀜(worship-video.md)
 - [2026-11-17-admin-design.md](specs/2026-11-17-admin-design.md) — 관리자(`/admin`) 설계: 그룹 + 메뉴·기능 권한(RLS 로 차단), 메뉴는 데이터(관리자·홈페이지 메뉴의 사용 여부·이름·순서, 추가만 배포), enum 과 공통코드 구분, 휴지통/비활성/완전 삭제 규칙, 칸 단위 변경 이력(DB 트리거), 브라우저 직접 올리기, 파일은 공통 표 둘(묶음 `file_lists` · 파일 `files`), 공개 화면은 저장소 `load` 만 교체, 새가족 자체 폼. 1차 = 주보·주일광고·성복의 뜰·교회앨범·설교 시트지·홈 히어로(사진·유튜브)·다음세대 부서(소개 글·담당자·사진 — 지금 값을 DB 로)·새가족. 작업 패키지는 2026-11-19 에 4개(A 기반 · B 콘텐츠 5종 · C 사이트 화면 + 새가족 · D 홈페이지 메뉴 + 정리)로 묶었다. **승인(2026-11-17), 패키지 A 구현(운영 적용 전)**. 패키지 1 계획: [-p1-setup-plan.md](specs/2026-11-17-admin-p1-setup-plan.md) (8 태스크 — `(site)` 묶음 분리 → Supabase 연결 → DB 변경 파일 체계 → 로그인 판정 → proxy·세션 → 로그인 화면·관리자 틀 → lint 경계 → 전체 검증. 개발은 로컬 Supabase(podman)). 패키지 A 계획: [-pa-foundation-plan.md](specs/2026-11-19-admin-pa-foundation-plan.md) (13 태스크 — 권한 맥락 · DB 메뉴 → 저장 결과 · 동시 수정 → 알림 · 확인 창 → 목록 틀 → 폼 틀 → CSP · 8시간 로그아웃 → 비밀번호 변경 → 사용자 → 그룹 · 권한 → 메뉴 · 코드 → 변경 이력 → 첫 화면 · ⌘K → 검증)
+- [2026-12-02-optimize-refactor-plan.md](specs/2026-12-02-optimize-refactor-plan.md) — 기능 개발 뒤 최적화 · 공통화 리팩토링 계획(동작은 그대로). 운영 빌드 기준선(공개 페이지 JS · 관리자 화면 JS · CSS) + R0 측정 도구 → R1 빠른 묶음(사진 크기표의 흐린 미리보기 · 첫 화면 사진 · 미리보기 어긋남 · 관리자 달력 늦게 · 권한/메뉴 쿼리 분리 · 죽은 코드) → R2 공통화(서울 날짜 · 유튜브 · 캐시 태그 · 파일 행 · 미리보기 변환 · 서버 액션 헬퍼 · 테스트 환경) → R3 홈페이지 성능 → R4 관리자 폼 저장 흐름 통합
 
 ### Decisions
 

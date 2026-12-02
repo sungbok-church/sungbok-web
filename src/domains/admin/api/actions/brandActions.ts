@@ -5,10 +5,10 @@ import { fail } from '@/shared/api/result';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
 import { revalidatePath, updateTag } from 'next/cache';
 
-import { type ActionResult, parseInput } from '../../lib/actionResult';
+import { type ActionResult } from '../../lib/actionResult';
 import type { FileItem } from '../../lib/input/fileInput';
 import { brandSaveSchema } from '../../lib/input/brandInput';
-import { actionPermission, NO_PERMISSION } from '../server/adminContext.server';
+import { permittedInput } from '../server/permittedInput.server';
 import { keepFileList } from '../server/fileList.server';
 import { updateVersioned } from '../server/versionedUpdate.server';
 
@@ -16,8 +16,7 @@ import { updateVersioned } from '../server/versionedUpdate.server';
 // 바뀌었을 때만 새 묶음에 적고(keepFileList), 비운 칸은 묶음 없이 비운다(지금 모습). 화면을 연 뒤 바뀌었으면 «충돌».
 
 export const saveBrand = async (raw: unknown): Promise<ActionResult<{ updatedAt: string }>> => {
-  if (!(await actionPermission('brand', 'UPDATE'))) return NO_PERMISSION;
-  const input = parseInput(brandSaveSchema, raw);
+  const input = await permittedInput('brand', 'UPDATE', brandSaveSchema, raw);
   if (!input.ok) return input;
   const { logo, faviconFrom, favicon, updatedAt } = input.data;
   const supabase = await createSupabaseServerClient();

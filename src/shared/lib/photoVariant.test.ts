@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pickVariant, type VariantLadder } from './photoVariant';
+import { pickVariant, staticPhotoKey, type VariantLadder } from './photoVariant';
 
 const ORIGINAL = '/media/main01.webp';
 const LADDER: VariantLadder = [
@@ -26,5 +26,24 @@ describe('pickVariant', () => {
   it('미리 만든 크기가 없으면 원본을 준다', () => {
     expect(pickVariant([], ORIGINAL, 640)).toBe(ORIGINAL);
     expect(pickVariant(undefined, ORIGINAL, 640)).toBe(ORIGINAL);
+  });
+});
+
+describe('staticPhotoKey', () => {
+  it('빌드가 붙인 해시를 떼고 «파일 이름.확장자» 를 준다(운영 · 개발 같은 형식)', () => {
+    expect(staticPhotoKey('/_next/static/media/dep01.0ueh2qkzefgp6.webp')).toBe('dep01.webp');
+    expect(staticPhotoKey('/_next/static/media/allLive-team-logo.0w5wirmh_qosf.png')).toBe(
+      'allLive-team-logo.png'
+    );
+  });
+
+  it('이름에 점이 있거나 해시에 - · _ 가 있어도 마지막 두 조각만 뗀다', () => {
+    expect(staticPhotoKey('/_next/static/media/pastor.v2.2-evpbmurutap.webp')).toBe(
+      'pastor.v2.webp'
+    );
+  });
+
+  it('해시가 없는 주소(예상 밖 형식)는 그대로 준다 — 크기표에서 못 찾으면 원본을 쓴다', () => {
+    expect(staticPhotoKey('/img/main01.webp')).toBe('/img/main01.webp');
   });
 });

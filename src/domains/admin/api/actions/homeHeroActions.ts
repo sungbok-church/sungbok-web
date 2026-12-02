@@ -7,9 +7,10 @@ import { revalidatePath, updateTag } from 'next/cache';
 import { z } from 'zod';
 
 import { type ActionResult, parseInput, toActionError } from '../../lib/actionResult';
-import { uuidV7 } from '../../lib/fileUpload';
+import { newId } from '../../lib/fileUpload';
 import { homeHeroSaveSchema } from '../../lib/input/homeHeroInput';
 import { actionPermission, NO_PERMISSION } from '../server/adminContext.server';
+import { permittedInput } from '../server/permittedInput.server';
 import { copyFileList, keepFileList, writeFileList } from '../server/fileList.server';
 import { updateVersioned } from '../server/versionedUpdate.server';
 
@@ -80,14 +81,13 @@ export const saveHomeHero = async (
 
 /** 새 모습 — «기본» 이 아닌 채로(홈에 보이려면 기간을 정하거나 «기본으로 정하기») */
 export const createHomeHero = async (raw: unknown): Promise<ActionResult<{ id: string }>> => {
-  if (!(await actionPermission('home-hero', 'CREATE'))) return NO_PERMISSION;
-  const input = parseInput(homeHeroSaveSchema, raw);
+  const input = await permittedInput('home-hero', 'CREATE', homeHeroSaveSchema, raw);
   if (!input.ok) return input;
   const supabase = await createSupabaseServerClient();
   const list = await writeFileList(supabase, 'home-hero', input.data.photo);
   if (!list.ok || !list.data) return list.ok ? fail('INTERNAL') : list;
   // id 를 여기서 만든다 — 넣는 문장 안에서 돌려받으면 읽기 규칙이 새 줄을 못 본다(주보와 같다)
-  const id = uuidV7(Date.now(), crypto.getRandomValues(new Uint8Array(16)));
+  const id = newId();
   const { error } = await supabase
     .from('home_hero')
     .insert({ id, ...toColumns(input.data), photo_list_id: list.data.listId });
@@ -149,10 +149,10 @@ export const duplicateHomeHero = async (rawId: unknown): Promise<ActionResult<{ 
   if (!source) return fail('NOT_FOUND');
   const list = await copyFileList(supabase, source.photo_list_id);
   if (!list.ok || !list.data) return list.ok ? fail('INTERNAL') : list;
-  const newId = uuidV7(Date.now(), crypto.getRandomValues(new Uint8Array(16)));
+  const copyId = newId();
   const { error } = await supabase.from('home_hero').insert({
     ...source,
-    id: newId,
+    id: copyId,
     name: `${source.name} (복사)`.slice(0, 40),
     photo_list_id: list.data.listId,
     show_from: null,
@@ -160,5 +160,5 @@ export const duplicateHomeHero = async (rawId: unknown): Promise<ActionResult<{ 
   });
   if (error) return { ok: false, error: toActionError(error) };
   changed();
-  return { ok: true, data: { id: newId }, message: '복제했습니다.' };
+  return { ok: true, data: { id: copyId }, message: '복제했습니다.' };
 };

@@ -1,4 +1,5 @@
 // 청년 예배 영상(홈 LP 턴테이블)의 임베드 · 포스터 주소 — 영상은 관리자 «홈 히어로» 화면에서 고른다(home_hero.youth_video_id).
+import { youtubeThumbUrl } from '@/shared/lib/youtube';
 
 const BASE_PARAMS = {
   modestbranding: '1',
@@ -26,4 +27,4 @@ export const youthEmbed = (id: string) => ({
 });
 
 /** 영상이 뜨기 전 잠깐 보이는 포스터 — 어느 영상에나 있는 크기(maxres 는 없는 영상이 있다). 16:9 틀이라 4:3 의 위아래 띠는 잘린다 */
-export const youthPoster = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+export const youthPoster = (id: string) => youtubeThumbUrl(id, 'hqdefault');

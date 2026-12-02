@@ -7,7 +7,7 @@ import {
   type BulletinNewData,
   BulletinNewForm,
 } from '@/domains/admin/components/widgets/BulletinForm/BulletinNewForm';
-import { isCalendarDate, seoulToday, upcomingSunday } from '@/domains/admin/lib/content';
+import { isCalendarDate, seoulToday, upcomingSunday } from '@/shared/lib/seoulDate';
 import { Suspense } from 'react';
 
 // 미리 만든 틀로 누르는 즉시 보이고 바로 쓴다(ADR 0027) — 제목 · 폼은 틀에, 날짜 · 사용자는 약속으로 넘겨 오는 대로 채우고,

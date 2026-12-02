@@ -19,6 +19,7 @@ import { PencilIcon } from 'lucide-react';
 import { IntentLink as Link } from '@/domains/admin/components/features/IntentLink';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
+import { actorLabel } from '@/domains/admin/lib/actorLabel';
 
 // 머리(제목 · 상태 · 단추)부터 항목마다 달라 화면 전체를 서버에서 오는 대로 그린다 — 오기 전에는 상세 뼈대(Deferred — ADR 0027)
 export const instant = true;
@@ -109,7 +110,11 @@ const userDetail = async (params: Params) => {
           <>
             <ListNav listPath={PATH} id={profile.id} />
             {canEdit && (
-              <Button variant="accent" nativeButton={false} render={<Link href={`${PATH}/${profile.id}/edit`} />}>
+              <Button
+                variant="accent"
+                nativeButton={false}
+                render={<Link href={`${PATH}/${profile.id}/edit`} />}
+              >
                 <PencilIcon data-icon="inline-start" />
                 수정
               </Button>
@@ -136,9 +141,9 @@ const userDetail = async (params: Params) => {
 
       <RecordMeta
         createdAt={profile.created_at}
-        createdBy={profile.created_by ? names[profile.created_by] : '시스템'}
+        createdBy={actorLabel(names, profile.created_by)}
         updatedAt={profile.updated_at}
-        updatedBy={profile.updated_by ? names[profile.updated_by] : '시스템'}
+        updatedBy={actorLabel(names, profile.updated_by)}
       />
     </>
   );

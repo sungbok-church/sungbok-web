@@ -13,12 +13,16 @@ import {
   toPreviewResource,
   toPreviewSermon,
 } from '@/domains/admin/lib/preview';
-import { type HomeHeroData, YOUTH_VIDEO_DEFAULT_ID } from '@/domains/home/api/homeHero';
+import {
+  HOME_HERO_DEFAULT_ALT,
+  type HomeHeroData,
+  YOUTH_VIDEO_DEFAULT_ID,
+} from '@/domains/home/api/homeHero';
 import { HomeHero } from '@/domains/home/components/widgets/HomeHero';
 import { TurntableStage } from '@/domains/home/components/widgets/RecentSermons/TurntableStage';
 import { formatKoTime, WORSHIP_DAY_LABEL } from '@/domains/home/api/worshipSchedule';
 import { toDepartmentPage } from '@/domains/next-generation/api/departmentPage';
-import { parseYoutubeVideoId } from '@/domains/resources/api/resourceInput';
+import { parseYoutubeVideoId } from '@/shared/lib/youtube';
 import { toUploadedPhoto } from '@/shared/lib/uploadedPhoto';
 import { DepartmentPage } from '@/domains/next-generation/components/widgets/DepartmentPage';
 import { ResourceViewPage } from '@/domains/resources/components/features/ResourceViewPage';
@@ -27,6 +31,8 @@ import { BulletinPage } from '@/domains/news/components/widgets/BulletinPage';
 import { SermonWatchPage } from '@/domains/worship-video/components/features/SermonWatchPage';
 import { readSupabaseEnv } from '@/shared/api/supabase/env';
 import { useEffect, useState } from 'react';
+import { HOME_LP_STAGE } from '@/domains/home/components/widgets/RecentSermons/data';
+import { toAlbumRef, toIssueRef } from '@/domains/news/api/newsModel';
 
 /** 저장 전 값을 공개 화면 부품 그대로 — 주보는 주보 화면, 교회앨범은 앨범 화면, 주일광고 · 성복의 뜰은 «영상 한 편» 화면 */
 const Preview = ({
@@ -45,7 +51,7 @@ const Preview = ({
     const hero: HomeHeroData = {
       kind: videoId ? 'youtube' : 'photo',
       photo,
-      alt: v.photo?.alt || '성복교회',
+      alt: v.photo?.alt || HOME_HERO_DEFAULT_ALT,
       videoId,
       youthVideoId: parseYoutubeVideoId(v.youthVideo) ?? YOUTH_VIDEO_DEFAULT_ID,
       youthLabels: { eyebrow: v.youthEyebrow, title: v.youthTitle, channel: v.youthChannel },
@@ -62,10 +68,7 @@ const Preview = ({
             key={hero.youthVideoId}
             videoId={hero.youthVideoId}
             labels={hero.youthLabels}
-            endW={80}
-            endH={45}
-            endRadiusPx={16}
-            darkHex="#0b0b0d" /* design-lint-ignore: 홈 LP 무대와 같은 어둠(홈 page.tsx 와 같은 값) */
+            {...HOME_LP_STAGE}
           />
         </div>
       </div>
@@ -97,7 +100,7 @@ const Preview = ({
   if (payload.menu === 'bulletin') {
     const issue = toPreviewIssue(payload.values, readSupabaseEnv()?.url ?? '');
     return issue.pages.length > 0 ? (
-      <BulletinPage issues={[issue]} basePath="/news/bulletin" />
+      <BulletinPage issues={[toIssueRef(issue)]} issue={issue} basePath="/news/bulletin" />
     ) : null;
   }
   if (payload.menu === 'resources') {
@@ -109,7 +112,9 @@ const Preview = ({
   }
   if (payload.menu === 'album') {
     const album = toPreviewAlbum(payload.values, readSupabaseEnv()?.url ?? '');
-    return album.images.length > 0 ? <AlbumPage albums={[album]} basePath="/news/album" /> : null;
+    return album.images.length > 0 ? (
+      <AlbumPage albums={[toAlbumRef(album)]} album={album} basePath="/news/album" />
+    ) : null;
   }
   const sermon = toPreviewSermon(payload.values);
   return sermon ? (

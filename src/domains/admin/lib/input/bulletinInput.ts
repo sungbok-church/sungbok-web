@@ -2,7 +2,7 @@
 // «같은 날짜에 하나» 는 DB 가 막는다(휴지통에 든 것은 빼고 — bulletins_date_key).
 import { z } from 'zod';
 
-import { isCalendarDate } from '../content';
+import { isCalendarDate } from '@/shared/lib/seoulDate';
 import { fileItemSchema } from './fileInput';
 
 /** 한 호의 쪽(펼친 두 면 그림) 한도 — 기존 주보는 4장 */
@@ -25,5 +25,3 @@ export const bulletinUpdateSchema = bulletinCreateSchema.extend({
   /** 화면이 열었을 때의 수정 시각(동시 수정 막기) */
   updatedAt: z.string().min(1),
 });
-
-export type BulletinCreateInput = z.input<typeof bulletinCreateSchema>;

@@ -20,7 +20,7 @@ import type { VideoPage } from '@/domains/worship-video/config/worshipPages';
 import type { SheetLink } from '@/domains/resources/api/sheetLinks';
 import { useIsClient } from '@/shared/lib/hooks/useIsClient';
 import { cn } from '@/shared/lib/utils';
-import { useLenis } from 'lenis/react';
+import { getSmoothScroller } from '@/shared/lib/smoothScroll';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 interface Props {
@@ -45,7 +45,6 @@ const WatchView = ({
   const frameRef = useRef<HTMLIFrameElement>(null);
   const playerRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
-  const lenis = useLenis(); // 사이트 스크롤은 Lenis 가 맡는다(_provider) — 같은 경로로 움직여 서로 끊기지 않게
 
   // 눌러서 넘어온 설교인지 — 들어올 때 한 번 정한다. 이 화면은 설교마다 새로 만들어진다(Next 가 주소의 영상 id 로
   // 화면을 가른다) — 그래서 요청은 여기서 읽고 지운다: 지우지 않으면 뒤로·앞으로 가기로 다시 들어왔을 때도
@@ -79,13 +78,14 @@ const WatchView = ({
       const y = Math.max(0, top + window.scrollY - offset);
       // 새 페이지에 들어온 것이라 미끄러지지 않고 바로 간다. Lenis 는 페이지 크기를 나중에 다시 재므로
       // (앞 페이지의 스크롤 한도에 잘리지 않게) 지금 크기로 먼저 재게 한다.
+      const lenis = getSmoothScroller();
       if (lenis) {
         lenis.resize();
         lenis.scrollTo(y, { immediate: true });
       } else window.scrollTo({ top: y, behavior: 'instant' });
     });
     return () => cancelAnimationFrame(frame);
-  }, [current.id, arrivedToPlay, lenis]);
+  }, [current.id, arrivedToPlay]);
 
   return (
     <div className="grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-7">

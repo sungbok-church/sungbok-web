@@ -9,12 +9,11 @@ import type { Database } from '@/shared/api/supabase/database.types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { FileItem } from '../../lib/input/fileInput';
-import { toFileItems } from './bulletin.server';
+import { toFileItems } from '../../lib/fileItems';
 
 // 다음세대 부서 읽기(관리자, 설계 6.13) — 로그인한 사람의 세션으로 읽는다(부서 · 담당자는 누구나 읽는 표, 고치기만 RLS).
 
 type Client = SupabaseClient<Database>;
-type FileRows = Parameters<typeof toFileItems>[0];
 
 const FILES = 'files(path, kind, width, height, bytes, original_name, alt, sort, variants)';
 
@@ -56,16 +55,7 @@ export const loadDepartment = async (
     .eq('slug', toDbSlug(slug))
     .maybeSingle();
   if (!data) return null;
-  const staff = (
-    (data.department_staff ?? []) as {
-      id: string;
-      sort: number;
-      name: string;
-      role_id: string;
-      greeting: string | null;
-      photo: { files: FileRows } | null;
-    }[]
-  ).sort((a, b) => a.sort - b.sort);
+  const staff = [...(data.department_staff ?? [])].sort((a, b) => a.sort - b.sort);
   return {
     id: data.id,
     slug,
@@ -77,7 +67,7 @@ export const loadDepartment = async (
     createdBy: data.created_by,
     updatedAt: data.updated_at,
     updatedBy: data.updated_by,
-    photos: toFileItems((data.photos as { files: FileRows } | null)?.files ?? []),
+    photos: toFileItems(data.photos?.files ?? []),
     staff: staff.map(s => ({
       id: s.id,
       name: s.name,
@@ -104,8 +94,8 @@ export const loadDepartmentList = async (client: Client) => {
         ages: r.ages,
         updatedAt: r.updated_at,
         updatedBy: r.updated_by,
-        staff: (r.department_staff as { count: number }[] | null)?.[0]?.count ?? 0,
-        photos: (r.photos as { files: { count: number }[] } | null)?.files?.[0]?.count ?? 0,
+        staff: r.department_staff?.[0]?.count ?? 0,
+        photos: r.photos?.files?.[0]?.count ?? 0,
       },
     ];
   });

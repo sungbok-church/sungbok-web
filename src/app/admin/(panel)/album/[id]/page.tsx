@@ -16,6 +16,7 @@ import { Button } from '@/shared/components/ui/button';
 import { ExternalLinkIcon, PencilIcon } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
+import { actorLabel } from '@/domains/admin/lib/actorLabel';
 
 // 머리(제목 · 상태 · 단추)부터 항목마다 달라 화면 전체를 서버에서 오는 대로 그린다 — 오기 전에는 상세 뼈대(Deferred — ADR 0027)
 export const instant = true;
@@ -55,11 +56,7 @@ const albumDetail = async (params: Params) => {
               id={album.id}
               subject={album.title}
               trashed={album.trashed}
-              canCreate={can(ctx.permissions, 'album', 'CREATE')}
-              canUpdate={can(ctx.permissions, 'album', 'UPDATE')}
-              canTrash={can(ctx.permissions, 'album', 'DELETE')}
-              canPurge={can(ctx.permissions, 'album', 'PURGE')}
-              canHistory={can(ctx.permissions, 'album', 'HISTORY')}
+              permissions={ctx.permissions}
             >
               {live && (
                 <Button
@@ -100,9 +97,9 @@ const albumDetail = async (params: Params) => {
         meta={
           <RecordMeta
             createdAt={album.createdAt}
-            createdBy={album.createdBy ? names[album.createdBy] : '시스템'}
+            createdBy={actorLabel(names, album.createdBy)}
             updatedAt={album.updatedAt}
-            updatedBy={album.updatedBy ? names[album.updatedBy] : '시스템'}
+            updatedBy={actorLabel(names, album.updatedBy)}
           />
         }
       />

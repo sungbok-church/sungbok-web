@@ -8,7 +8,7 @@ import { readSupabaseEnv } from '@/shared/api/supabase/env';
 import { createSupabaseReadClient } from '@/shared/api/supabase/readClient.server';
 import { cacheLife, cacheTag } from 'next/cache';
 
-import { type Brand, BRAND_DEFAULT, BRAND_TAG, type BrandRow, rowToBrand } from './brand';
+import { type Brand, BRAND_DEFAULT, BRAND_TAG, rowToBrand } from './brand';
 
 const readBrand = async (): Promise<Brand | null> => {
   const env = readSupabaseEnv();
@@ -21,7 +21,7 @@ const readBrand = async (): Promise<Brand | null> => {
     )
     .maybeSingle();
   if (error) throw new Error(`로고 · 파비콘을 읽지 못했습니다: ${error.message}`);
-  return data ? rowToBrand(env.url, data as unknown as BrandRow) : null;
+  return data ? rowToBrand(env.url, data) : null;
 };
 
 const cachedBrand = async () => {

@@ -4,7 +4,6 @@ import { toAlbums } from './albumLoad.server';
 
 const BASE = 'https://x.supabase.co';
 const file = (sort: number) => ({
-  bucket: 'media',
   path: `album/l/${sort}.webp`,
   kind: 'IMAGE',
   width: 700,

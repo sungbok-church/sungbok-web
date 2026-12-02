@@ -36,7 +36,7 @@ vi.mock('next/link', () => ({
     </a>
   ),
 }));
-vi.mock('lenis/react', () => ({ useLenis: () => undefined }));
+vi.mock('@/shared/lib/smoothScroll', () => ({ getSmoothScroller: () => null }));
 
 const video = (id: string, date: string, over: Partial<Sermon> = {}): Sermon => ({
   id,

@@ -48,11 +48,13 @@ import {
   TrashIcon,
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
+import { can, type Permission, type PermissionAction } from '@/domains/admin/lib/adminNav';
 
 type Id = { id: string };
 
 /** 주일광고 · 성복의 뜰 — 한 표를 나눠 쓰므로 액션에 메뉴(feed)를 붙여 부른다 */
 const newsKind = (feed: NewsFeedKey) => ({
+  menuKey: NEWS_FEEDS[feed].menuKey,
   table: 'news_videos' as const,
   list: NEWS_FEEDS[feed].adminPath,
   duplicate: (a: Id) => duplicateNewsVideo({ ...a, feed }),
@@ -64,6 +66,7 @@ const newsKind = (feed: NewsFeedKey) => ({
 /** 콘텐츠 종류마다 표 · 목록 주소 · Server Action — 화면이 생길 때 더한다 */
 export const CONTENT_KINDS = {
   bulletin: {
+    menuKey: 'bulletin',
     table: 'bulletins' as const,
     list: '/admin/bulletin',
     duplicate: duplicateBulletin,
@@ -72,6 +75,7 @@ export const CONTENT_KINDS = {
     purge: purgeBulletin,
   },
   album: {
+    menuKey: 'album',
     table: 'albums' as const,
     list: '/admin/album',
     duplicate: duplicateAlbum,
@@ -80,6 +84,7 @@ export const CONTENT_KINDS = {
     purge: purgeAlbum,
   },
   resources: {
+    menuKey: 'resources',
     table: 'resources' as const,
     list: '/admin/resources',
     duplicate: duplicateResource,
@@ -97,15 +102,11 @@ interface Props {
   /** 이력 창 제목에 쓰는 이름(«11월 29일 주보») */
   subject: string;
   trashed: boolean;
-  /** 복제(등록 권한) */
-  canCreate: boolean;
-  /** 수정 권한 — 복제한 뒤 수정 화면으로 갈지(없으면 새 글의 상세로) */
-  canUpdate: boolean;
-  /** 휴지통 · 복구(삭제 권한) */
-  canTrash: boolean;
-  /** 완전 삭제 */
-  canPurge: boolean;
-  canHistory: boolean;
+  /**
+   * 로그인한 사람의 권한(페이지가 이 요청에서 읽은 것) — 그 메뉴의 등록(복제) · 수정(복제 뒤 수정 화면으로 갈지) ·
+   * 삭제(휴지통 · 복구) · 완전 삭제 · 변경 이력을 여기서 본다
+   */
+  permissions: readonly Permission[];
   /** 복제와 «더 보기» 사이에 둘 단추(사이트에서 보기 · 수정) */
   children?: ReactNode;
 }
@@ -120,14 +121,16 @@ export const ContentDetailActions = ({
   id,
   subject,
   trashed,
-  canCreate,
-  canUpdate,
-  canTrash,
-  canPurge,
-  canHistory,
+  permissions,
   children,
 }: Props) => {
   const k = CONTENT_KINDS[kind];
+  const allowed = (action: PermissionAction) => can(permissions, k.menuKey, action);
+  const canCreate = allowed('CREATE');
+  const canUpdate = allowed('UPDATE');
+  const canTrash = allowed('DELETE');
+  const canPurge = allowed('PURGE');
+  const canHistory = allowed('HISTORY');
   const navigate = useAdminNavigate();
   const [dialog, setDialog] = useState<'trash' | 'purge' | 'history' | null>(null);
   const { pending, run } = useAdminAction();

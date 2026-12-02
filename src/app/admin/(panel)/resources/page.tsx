@@ -24,6 +24,7 @@ import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.s
 import { Button } from '@/shared/components/ui/button';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import { PlusIcon } from 'lucide-react';
+import { whenLabel } from '@/domains/resources/api/resourceList';
 
 // 머리(제목 · «시트지 올리기»)는 미리 만든 틀로 누르는 즉시, 검색 막대 · 줄은 서버에서 오는 대로(Deferred — ADR 0027)
 export const instant = true;
@@ -94,9 +95,9 @@ const resourceList = async (searchParams: SearchParams) => {
 
   const rows: TableRowData[] = (data ?? []).map(r => {
     const href = `${PATH}/${r.id}`;
-    const series = (r.categories as { label: string } | null)?.label ?? '';
+    const series = r.categories?.label ?? '';
     const group = `${series}${r.episode ? ` ${r.episode}회` : ''}`;
-    const when = r.date ? r.date.replaceAll('-', '.') : r.year ? `${r.year}년` : null;
+    const when = whenLabel(r.date, r.year) || null;
     // 상태는 공개가 아닐 때만(임시저장 · 휴지통)
     const status = <ContentStatusMark status={r.status} deletedAt={r.deleted_at} compact />;
     // 공개 시트지 목록처럼 — 묶음 · 회차, 날짜 · 분류, 제목, 본문

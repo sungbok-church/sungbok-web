@@ -15,8 +15,8 @@ import { HomeHeroActions } from '@/domains/admin/components/widgets/HomeHeroActi
 import { can } from '@/domains/admin/lib/adminNav';
 import { formatAdminTime } from '@/domains/admin/lib/adminTime';
 import { type ListSpec, orIlike, parseListQuery, rangeOf } from '@/domains/admin/lib/listQuery';
-import { type ListFile } from '@/domains/admin/lib/listThumb';
-import { pickHomeHero, seoulToday } from '@/domains/home/api/homeHero';
+import { pickHomeHero } from '@/domains/home/api/homeHero';
+import { seoulToday } from '@/shared/lib/seoulDate';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
 import { Badge } from '@/shared/components/ui/badge';
 import { Button } from '@/shared/components/ui/button';
@@ -102,7 +102,7 @@ const heroList = async (searchParams: SearchParams) => {
 
   const rows: TableRowData[] = (data ?? []).map(h => {
     const href = `${PATH}/${h.id}`;
-    const file = (h.photo as { files: ListFile[] } | null)?.files[0] ?? null;
+    const file = h.photo?.files[0] ?? null;
     const thumb =
       h.kind === 'YOUTUBE' && h.youtube_video_id ? (
         <ListThumb kind="youtube" videoId={h.youtube_video_id} />

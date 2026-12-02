@@ -7,7 +7,7 @@
 ## 첫 화면과 영상 준비 (2026-11-13)
 
 - 사진 원본은 WebP, 폰트는 같은 출처의 정적 파일(Vercel CDN) 방식을 유지한다.
-- 레포 사진은 화면 폭별 크기 파일까지 미리 만들어 둔다(`pnpm images:variants` → `src/assets/sized/` + `src/assets/photoVariants.generated.ts`). 화면에서는 `next/image` 대신 `<Photo>`(`src/shared/components/features/Photo`)를 쓰며, 접속 시점의 크기 변환(`/_next/image`)을 거치지 않는다 — 방문이 뜸해 변환 캐시가 식었을 때 사진이 늦게 뜨던 원인. 사진을 넣거나 바꾸면 `pnpm images:variants` 를 다시 실행한다 — 빠뜨리면 `pnpm build` 가 실패한다(`--check`). 배경은 [ADR 0013](../decisions/0013-photo-size-variants-prebuilt.md). 유튜브 썸네일은 `<YoutubeThumb>` 로 유튜브의 크기별 WebP 주소를 바로 받는다(변환 없음, 실패 시 JPG).
+- 레포 사진은 화면 폭별 크기 파일까지 미리 만들어 둔다(`pnpm images:variants` → `public/sized/`(1년 캐시) + `src/assets/photoVariants.generated.ts` — 크기 파일은 import 하지 않고 주소로 쓴다, 흐린 미리보기 데이터가 화면 JS 에 실리지 않게. 2026-12-02). 화면에서는 `next/image` 대신 `<Photo>`(`src/shared/components/features/Photo`)를 쓰며, 접속 시점의 크기 변환(`/_next/image`)을 거치지 않는다 — 방문이 뜸해 변환 캐시가 식었을 때 사진이 늦게 뜨던 원인. 사진을 넣거나 바꾸면 `pnpm images:variants` 를 다시 실행한다 — 빠뜨리면 `pnpm build` 가 실패한다(`--check`). 배경은 [ADR 0013](../decisions/0013-photo-size-variants-prebuilt.md). 유튜브 썸네일은 `<YoutubeThumb>` 로 유튜브의 크기별 WebP 주소를 바로 받는다(변환 없음, 실패 시 JPG).
 - 붓글씨체(`.b1-brush`)는 쓰는 글자만 담은 파일 하나(`src/assets/fonts/sungbok-brush.woff2`, ~3KB)로 받는다(`pnpm fonts:brush`). 글자를 바꾸고 다시 만들지 않아도 빠진 글자는 기존 조각 폰트에서 받으므로 화면은 깨지지 않는다.
 - 히어로 문구·버튼에는 시작 지연이나 숨김 상태를 두지 않는다. 사진은 브라우저가 준비하는 대로 표시하고, 기존 스크롤 변형·사진 띠·배경 모션은 유지한다.
 - `HomeLead` 사진 띠의 `sizes`는 행 높이(svh)와 종횡비로 계산한다. 히어로·변형 레이어·착지 사진은 같은 `HERO_IMAGE_SIZES`·화질을 써서 같은 응답을 재사용한다.
@@ -56,9 +56,9 @@
 | 1   | HomeHero v2      | [HomeHero](../../src/domains/home/components/widgets/HomeHero/index.tsx)                 | v2 적용 (Bleed + 4단 Blur + Ken Burns) |
 | 2   | PastorWelcome    | (신설 예정) `src/domains/home/components/widgets/PastorWelcome/`                         | 미구현                                 |
 | 3   | WorshipTimes     | [WorshipTimes](../../src/domains/home/components/widgets/WorshipTimes/index.tsx)         | 유지                                   |
-| 4   | RecentSermons    | [RecentSermons](../../src/domains/home/components/widgets/RecentSermons/index.tsx)       | 유지 + placeholder 카드 교체           |
+| 4   | RecentSermons    | — (섹션 컴포넌트는 2026-12-02 지움, 홈은 LP 턴테이블 `RecentSermons/TurntableStage` 만 쓴다) | 지움                                   |
 | 5   | NextGeneration   | [NextGeneration](../../src/domains/home/components/widgets/NextGeneration/index.tsx)     | 별자리 8부서, 폰에서는 숨김            |
-| 6   | VisitorAndNews   | [VisitorAndNews](../../src/domains/home/components/widgets/VisitorAndNews/index.tsx)     | 유지 + 좌:우 60:40                     |
+| 6   | VisitorAndNews   | — (홈에서 쓰지 않아 2026-12-02 지움)                                                     | 지움                                   |
 | 7   | (지도 없음)      | —                                                                                        | `/location` 에만 둔다 — [location.md](location.md), [ADR 0015](../decisions/0015-location-map-to-location-page.md) |
 
 조립 위치: [src/app/(site)/page.tsx](../../src/app/(site)/page.tsx)
@@ -90,7 +90,7 @@
 5. **CTA 연결 유지** — `이번 주 예배 시간`=`#worship`(WorshipTimes `id`, 헤더 보정은 전역 `scroll-padding-top`), `오시는 길`=`/location`(지도는 그 페이지에만 있다 — ADR 0015).
 6. **이미지 `sizes` 반응형** — `<Photo sizes="(max-width:768px) 96vw, 74vw" preload />`. 화질은 크기 파일을 만들 때 정한다(`scripts/photo-variants.mjs`, ADR 0013)(좁은 뷰포트 업스케일 흐림 방지).
 
-> 전역 스무딩은 Lenis(`_provider.tsx` `ReactLenis root`)가 관리하며 B는 Lenis 를 stop/start 하지 않는다(인트로 하이재킹 없음).
+> 전역 스무딩은 Lenis([`src/app/_smoothScroll.tsx`](../../src/app/_smoothScroll.tsx) — 마우스 기기 · 동작 줄이기가 아닐 때만 늦게 붙는다, 최적화 R3)가 맡고, 화면은 `shared/lib/smoothScroll` 의 `getSmoothScroller` 로 쓴다. 같은 페이지 해시 링크(`#worship` 등)는 모든 기기에서 `useSmoothAnchors` 가 옮긴다. B는 Lenis 를 stop/start 하지 않는다(인트로 하이재킹 없음).
 
 ### 2. PastorWelcome (신설)
 
@@ -217,8 +217,6 @@
 
 - [src/domains/home/components/widgets/HomeHero/index.tsx](../../src/domains/home/components/widgets/HomeHero/index.tsx)
 - [src/domains/home/components/widgets/WorshipTimes/index.tsx](../../src/domains/home/components/widgets/WorshipTimes/index.tsx)
-- [src/domains/home/components/widgets/RecentSermons/index.tsx](../../src/domains/home/components/widgets/RecentSermons/index.tsx)
-- [src/domains/home/components/widgets/VisitorAndNews/index.tsx](../../src/domains/home/components/widgets/VisitorAndNews/index.tsx)
 
 신설 예정:
 

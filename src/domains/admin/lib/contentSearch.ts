@@ -1,5 +1,5 @@
 // 명령 팔레트의 글 찾기(패키지 B5) — 검색어 다듬기 · 주보의 날짜 범위(순수). 서버 쪽은 api/actions/searchActions.
-import { addDays, isCalendarDate } from './content';
+import { addDays, isCalendarDate } from '@/shared/lib/seoulDate';
 
 /** 검색어 — 앞뒤 공백을 빼고 2자 미만이면 null(너무 많이 걸린다), 50자까지 */
 export const normalizeQuery = (q: string): string | null => {

@@ -15,15 +15,10 @@ import {
   CONTENT_STATUS_OPTIONS,
   ContentStatusMark,
 } from '@/domains/admin/components/features/StatusBadge';
-import {
-  coverFile,
-  LIST_COVER,
-  LIST_COVER_TABLE,
-  type ListFile,
-} from '@/domains/admin/lib/listThumb';
+import { coverFile, LIST_COVER, LIST_COVER_TABLE } from '@/domains/admin/lib/listThumb';
 import { ContentRowActions } from '@/domains/admin/components/widgets/ContentRowActions';
 import { can } from '@/domains/admin/lib/adminNav';
-import { seoulToday } from '@/domains/admin/lib/content';
+import { seoulToday } from '@/shared/lib/seoulDate';
 import { type ListSpec, parseListQuery, rangeOf } from '@/domains/admin/lib/listQuery';
 import { issueLongDate } from '@/domains/news/api/bulletinList';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
@@ -103,10 +98,7 @@ const bulletinList = async (searchParams: SearchParams) => {
 
   const rows: TableRowData[] = (data ?? []).map(b => {
     const href = `${PATH}/${b.id}`;
-    const { cover, count: pages } = coverFile(
-      b.cover as { files: ListFile[] } | null,
-      b.pages as { files: { count: number }[] } | null
-    );
+    const { cover, count: pages } = coverFile(b.cover, b.pages);
     // 상태는 공개가 아닐 때만(임시저장 · 휴지통)
     const status = <ContentStatusMark status={b.status} deletedAt={b.deleted_at} compact />;
     const titleOf = (link?: string) => (

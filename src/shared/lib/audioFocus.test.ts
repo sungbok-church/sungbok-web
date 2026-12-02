@@ -1,7 +1,14 @@
+// @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { claimAudio, getAudioOwner, releaseAudio, subscribeAudio, useAudioFocus } from './audioFocus';
+import {
+  claimAudio,
+  getAudioOwner,
+  releaseAudio,
+  subscribeAudio,
+  useAudioFocus,
+} from './audioFocus';
 
 beforeEach(() => {
   releaseAudio();

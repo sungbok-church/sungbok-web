@@ -14,6 +14,8 @@ const db = vi.hoisted(() => ({
   menus: [] as unknown[],
   failed: false,
   newcomers: 0,
+  /** 읽은 표 — 권한 확인이 메뉴 · 숫자까지 읽지 않는지 본다 */
+  reads: [] as string[],
 }));
 
 vi.mock('react', async importOriginal => ({
@@ -37,6 +39,7 @@ vi.mock('@/shared/api/supabase/serverClient.server', () => ({
       db.failed ? { data: null, error: { message: 'x' } } : { data: db.permissions, error: null }
     ),
     from: (table: string) => {
+      db.reads.push(table);
       const result =
         table === 'profiles'
           ? { data: db.profile, error: null }
@@ -60,6 +63,7 @@ afterEach(() => {
   db.menus = [];
   db.failed = false;
   db.newcomers = 0;
+  db.reads = [];
   db.profile = { name: '홍길동', must_change_password: false, is_active: true };
   vi.clearAllMocks();
 });
@@ -162,6 +166,12 @@ describe('requirePermission', () => {
     expect(notFound).toHaveBeenCalled();
   });
 
+  it('권한만 본다 — 왼쪽 메뉴(menus) · 새가족 숫자는 읽지 않는다(레이아웃이 따로 읽는다)', async () => {
+    db.permissions = [{ menu_key: 'users', action: 'READ' }];
+    await requirePermission('users', 'READ');
+    expect(db.reads).toEqual(['profiles']);
+  });
+
   it('비밀번호를 바꿔야 하는 계정은 비밀번호 변경 화면으로', async () => {
     db.permissions = [{ menu_key: 'users', action: 'READ' }];
     db.profile = { name: '홍길동', must_change_password: true, is_active: true };
@@ -176,6 +186,12 @@ describe('actionPermission', () => {
     expect(await actionPermission('users', 'READ')).toMatchObject({ user: { id: 'u1' } });
     expect(await actionPermission('users', 'UPDATE')).toBeNull();
     expect(notFound).not.toHaveBeenCalled();
+  });
+
+  it('저장할 때마다 메뉴 · 새가족 숫자까지 읽지 않는다', async () => {
+    db.permissions = [{ menu_key: 'users', action: 'UPDATE' }];
+    await actionPermission('users', 'UPDATE');
+    expect(db.reads).toEqual(['profiles']);
   });
 
   it('비밀번호를 바꿔야 하는 계정은 권한이 없는 것으로', async () => {

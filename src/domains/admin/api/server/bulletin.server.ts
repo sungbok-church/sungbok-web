@@ -3,20 +3,8 @@ import 'server-only';
 import type { Database } from '@/shared/api/supabase/database.types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { toFileItems } from '../../lib/fileItems';
 import type { FileItem } from '../../lib/input/fileInput';
-
-type FileRow = {
-  path: string;
-  kind: FileItem['kind'];
-  width: number | null;
-  height: number | null;
-  bytes: number;
-  original_name: string;
-  alt: string | null;
-  sort: number;
-  /** 폭별 파일 — 부서 · 히어로 사진만 읽는다 */
-  variants?: unknown;
-};
 
 export type AdminBulletin = {
   id: string;
@@ -33,23 +21,6 @@ export type AdminBulletin = {
   pages: FileItem[];
 };
 
-/** 묶음의 파일 줄(순서 무관) → 화면의 파일 목록(순서대로) */
-export const toFileItems = (rows: readonly FileRow[]): FileItem[] =>
-  [...rows]
-    .sort((a, b) => a.sort - b.sort)
-    .map(f => ({
-      path: f.path,
-      kind: f.kind,
-      width: f.width,
-      height: f.height,
-      bytes: f.bytes,
-      originalName: f.original_name,
-      alt: f.alt,
-      ...(Array.isArray(f.variants) && f.variants.length > 0
-        ? { variants: f.variants as [number, string][] }
-        : {}),
-    }));
-
 /** 주보 한 호(휴지통에 든 것 포함)와 쪽을 한 번에 읽는다 — 로그인한 사람의 세션(RLS: 주보 조회 권한) */
 export const loadBulletin = async (
   client: SupabaseClient<Database>,
@@ -63,7 +34,7 @@ export const loadBulletin = async (
     .eq('id', id)
     .maybeSingle();
   if (!data) return null;
-  const list = data.file_lists as { files: FileRow[] } | null;
+  const list = data.file_lists;
   return {
     id: data.id,
     date: data.date,
@@ -92,6 +63,6 @@ export const loadOtherBulletins = async (
   if (error || !data) return null;
   return data.map(b => ({
     date: b.date,
-    pages: (b.file_lists as { files: { count: number }[] } | null)?.files?.[0]?.count ?? 0,
+    pages: b.file_lists?.files?.[0]?.count ?? 0,
   }));
 };

@@ -1,4 +1,4 @@
-import { loadAdminContext } from '@/domains/admin/api/server/adminContext.server';
+import { loadAdminAccess } from '@/domains/admin/api/server/adminContext.server';
 import { can } from '@/domains/admin/lib/adminNav';
 import { readDeletable, readItems } from '@/domains/admin/components/widgets/ItemGroups';
 import type { ItemKind } from '@/domains/admin/components/widgets/ItemGroups/itemKinds';
@@ -26,7 +26,7 @@ export const ItemEditDialog = async ({
   /** «분류» · «묶음» · «직분» */
   noun: string;
 }) => {
-  const ctx = await loadAdminContext();
+  const ctx = await loadAdminAccess();
   const canCreate = can(ctx.permissions, kind, 'CREATE');
   const editable = can(ctx.permissions, kind, 'UPDATE');
   const canDelete = can(ctx.permissions, kind, 'DELETE');

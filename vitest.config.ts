@@ -14,10 +14,15 @@ export default defineConfig({
     },
   },
   test: {
-    environment: 'jsdom',
     globals: true,
     setupFiles: ['./vitest.setup.ts'],
     css: false,
+    // 화면 테스트(.tsx)만 jsdom — 로직 테스트(.ts)는 node 에서 돈다(jsdom 을 매 파일 세우는 데 시간이 가장 많이 들었다).
+    // .ts 인데 DOM 이 필요하면(훅 · localStorage 등) 파일 맨 위에 `// @vitest-environment jsdom` 을 단다.
+    projects: [
+      { extends: true, test: { name: 'logic', environment: 'node', include: ['**/*.test.ts'] } },
+      { extends: true, test: { name: 'ui', environment: 'jsdom', include: ['**/*.test.tsx'] } },
+    ],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html'],

@@ -6,7 +6,8 @@ export const MAX_IMAGE_EDGE = 2000;
 /** 줄여서 다시 만들 때의 WebP · JPEG 품질 */
 export const IMAGE_QUALITY = 0.85;
 /** Storage 버킷 — 공개 읽기 하나(reference.sql) */
-export const MEDIA_BUCKET = 'media';
+// 버킷 이름은 공개 화면과 같이 쓴다(shared/lib/storageUrl) — 관리자 파일들은 여기서 가져간다
+export { MEDIA_BUCKET } from '@/shared/lib/storageUrl';
 
 export type FileKind = 'IMAGE' | 'PDF' | 'HWP';
 
@@ -91,3 +92,6 @@ export const uuidV7 = (now: number, random: Uint8Array): string => {
   const h = hex(b);
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 };
+
+/** 새 줄의 id — 지금 시각 + 난수의 uuid v7(DB 기본값과 같은 순서 규칙). 서버 · 브라우저 어디서나 */
+export const newId = (): string => uuidV7(Date.now(), crypto.getRandomValues(new Uint8Array(16)));

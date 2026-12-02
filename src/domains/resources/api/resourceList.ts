@@ -6,6 +6,7 @@ import { includesAtBoundary, verseForm } from '@/shared/lib/verseSearch';
 
 import { RESOURCE_SECTIONS } from '../config/resourceSections';
 import type { Resource, ResourceSection } from './resource.types';
+import { dotDate } from '@/shared/lib/seoulDate';
 
 export type ResourceQuery = {
   q: string;
@@ -56,9 +57,11 @@ export const filterOptions = (
 export const groupLabel = (r: Resource): string =>
   r.section === 'sunday' && r.episode !== undefined ? `${r.group} ${r.episode}회` : r.group;
 
-/** 날짜 표시 — 사용 날짜는 «2026.10.25», 연도만 알면 «2025년», 둘 다 모르면 ''(줄에서 뺀다). */
-export const dateLabel = (r: Resource): string =>
-  r.date ? r.date.replaceAll('-', '.') : r.year ? `${r.year}년` : '';
+/** 날짜 표시 — 사용 날짜는 «2026.10.25», 연도만 알면 «2025년», 둘 다 모르면 ''(줄에서 뺀다). 관리자 목록도 같은 표기 */
+export const whenLabel = (date?: string | null, year?: string | number | null): string =>
+  date ? dotDate(date) : year ? `${year}년` : '';
+
+export const dateLabel = (r: Resource): string => whenLabel(r.date, r.year);
 
 /** 결과 수(«N개») 앞에 붙는 말 — 검색 중이면 «검색 결과», 칩만 골랐으면 그 칩 이름, 조건이 없으면 «전체». */
 export const countLabel = (query: ResourceQuery, options: readonly FilterOption[]): string => {

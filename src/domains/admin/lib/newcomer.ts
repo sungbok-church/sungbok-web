@@ -14,7 +14,6 @@ export const NEWCOMER_INTENTS = [
   { value: 'REGISTER', label: '등록' },
   { value: 'INQUIRY', label: '문의' },
 ] as const;
-export type NewcomerIntent = (typeof NEWCOMER_INTENTS)[number]['value'];
 
 export const statusLabel = (v: string) => NEWCOMER_STATUSES.find(s => s.value === v)?.label ?? v;
 export const intentLabel = (v: string) => NEWCOMER_INTENTS.find(s => s.value === v)?.label ?? v;

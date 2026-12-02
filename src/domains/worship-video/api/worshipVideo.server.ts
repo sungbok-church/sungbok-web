@@ -22,6 +22,7 @@ import { newsVideosToSermons } from './newsVideoSermon';
 import { rowsToLibrary, type VideoLibrary, type VideoRow } from './videoRows';
 import type { Sermon } from './worshipVideo.types';
 import { syncVideoPageIfDue } from './youtubeSync.server';
+import { videoPageTag } from './videoTags';
 
 const readRows = async (page: WorshipPage): Promise<VideoRow[]> => {
   const client = createSupabaseReadClient();
@@ -71,7 +72,7 @@ export const VIDEO_PAGE_CACHE = { stale: 300, revalidate: 600 } as const;
 // 실패는 던지지 않고 값으로 담는다(settled.server — 캐시 안에서 던지면 빌드가 멈춘다). 실패는 짧게(5초 · 1분) 붙든다.
 const cachedPage = async (page: VideoPage): Promise<Settled<VideoLibrary>> => {
   'use cache';
-  cacheTag(`video-page-${page}`);
+  cacheTag(videoPageTag(page));
   const settled = await settle(() => (isWorshipPage(page) ? collect(page) : collectNews(page)));
   cacheLife(settled.ok ? VIDEO_PAGE_CACHE : failureCacheLife(settled));
   return settled;

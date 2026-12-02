@@ -9,7 +9,7 @@ ADR 0010 은 사진을 WebP 로 한 번 변환해 두되, 화면 폭별 크기 �
 방문이 뜸한 사이트에서는 이 캐시가 식는다. 2026-11-14 운영(`sungbok-web.vercel.app`) 실측: 서버 첫 응답 0.05~0.15초, Lighthouse 97/96 인데, 캐시에 없는 사진은 요청 시점에 변환하느라 한 장당 0.4~1.7초(캐시에 있으면 0.05~0.1초). «한동안 아무도 안 들어온 뒤 첫 접속에서 사진이 늦게 뜬다»는 증상의 원인이었다.
 
 ## 결정
-- **레포 사진은 폭별 크기 파일을 미리 만들어 레포에 둔다** — `pnpm images:variants`(`scripts/photo-variants.mjs`). 폭 128·256·384·640·828·1080·1200(원본 폭의 85% 이하만), WebP 화질 85(교역자·부서 사진 `images/staff`·`images/main/department`·`images/next-generation` 은 90). 결과는 `src/assets/sized/<경로>.<원본 해시>.w<폭>.webp` 와 목록 `src/assets/photoVariants.generated.ts`. 그보다 큰 요청은 원본(최대 1920)을 준다. PNG 는 원본 크기 WebP 도 만든다.
+- **레포 사진은 폭별 크기 파일을 미리 만들어 레포에 둔다** — `pnpm images:variants`(`scripts/photo-variants.mjs`). 폭 128·256·384·640·828·1080·1200(원본 폭의 85% 이하만), WebP 화질 85(교역자·부서 사진 `images/staff`·`images/main/department`·`images/next-generation` 은 90). 결과는 `src/assets/sized/<경로>.<원본 해시>.w<폭>.webp` 와 목록 `src/assets/photoVariants.generated.ts`. *(2026-12-02 덧붙임 — 최적화 R1: 크기 파일은 `public/sized/` 로 옮겨 import 대신 주소로 잇는다(흐린 미리보기 데이터가 화면 JS 에 실리지 않게). 주소는 `next.config.ts` 가 1년 캐시로 주고, 파일 이름의 해시에 화질 · 인코더도 들어간다. 자세한 것은 [최적화 계획서](../specs/2026-12-02-optimize-refactor-plan.md) R1.)* 그보다 큰 요청은 원본(최대 1920)을 준다. PNG 는 원본 크기 WebP 도 만든다.
 - **화면에서는 `<Photo>`**(`src/shared/components/features/Photo`) — `next/image` 에 loader 를 주어 `srcset` 의 각 폭을 미리 만든 파일로 잇는다(`pickVariant`). `sizes`·`preload`·지연 로딩은 그대로다. 크기 파일이 없는 작은 그림은 원본을 그대로 준다. 모두 `/_next/static/media` 의 해시 주소(1년 캐시)라 변환기를 거치지 않는다.
 - **파일 이름에 원본 내용 해시** — 같은 이름으로 사진을 바꾸면 옛 크기 파일은 지워지고 새로 만들어진다(«바꿨는데 작은 화면만 옛 사진» 방지).
 - **빠뜨리면 빌드 실패** — `pnpm build` 가 `photo-variants.mjs --check` 를 먼저 돌린다.

@@ -6,8 +6,8 @@ import {
   issueStatus,
   issueYears,
 } from '@/domains/news/api/bulletinList';
-import type { BulletinIssue } from '@/domains/news/api/news.types';
-import { idFromPath, syncAddress } from '@/domains/news/api/syncAddress';
+import type { BulletinIssue, BulletinRef } from '@/domains/news/api/news.types';
+import { DIM_BASE, DIMMED, useDetailSelect } from '@/domains/news/api/useDetailSelect';
 import { ImageViewer } from '@/shared/components/features/ImageViewer';
 import {
   SpreadImage,
@@ -22,13 +22,15 @@ import { cn } from '@/shared/lib/utils';
 import { BookOpen, ChevronDown, ChevronRight, Maximize2, X } from 'lucide-react';
 import { Photo } from '@/shared/components/features/Photo';
 import { Dialog } from '@base-ui/react/dialog';
-import { usePathname } from 'next/navigation';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useKeptState } from '@/shared/lib/hooks/useKeptState';
 
 interface Props {
-  /** 공개된 주보 — 최신 주일부터(newsRepository.issues) */
-  issues: readonly BulletinIssue[];
-  /** 고른 호를 두는 주소(`${basePath}/날짜`) — 펼칠 호는 이 주소에서 읽는다(공유·새로고침·뒤로 가기) */
+  /** 공개된 주보의 목록(날짜만) — 최신 주일부터(newsRepository.issues → toIssueRef) */
+  issues: readonly BulletinRef[];
+  /** 펼친 호 — 쪽 그림은 이 호의 것만 받는다(글이 쌓여도 화면이 커지지 않게, 최적화 R5). 없으면 null */
+  issue: BulletinIssue | null;
+  /** 호의 주소(`${basePath}/날짜`) — 다른 호를 고르면 그 주소로 옮긴다(공유 · 새로고침 · 뒤로 가기) */
   basePath: string;
 }
 
@@ -39,15 +41,49 @@ const NARROW = '(max-width: 767px)';
  * 주보 — B안 «바로 읽기». 들어오면 최신 주보가 펼쳐져 있고, 다른 호는 PC 는 왼쪽 연도별 접이식 목록에서,
  * 휴대폰은 «다른 주보 보기» 바텀시트(연도 탭 + 월별 목록)에서 고른다(셀렉트박스 없음).
  * 그림 한 장이 펼친 두 면이라 «한 면 / 양면», «왼쪽 / 오른쪽» 을 고정된 선택 버튼으로 둔다. «크게 보기» 는 하나.
- * 다른 호를 골라도 페이지를 옮기지 않는다 — 주소만 바꾸고(history.replaceState) 펼칠 호를 주소에서 읽는다.
+ * 다른 호를 고르면 그 호의 주소로 옮긴다(기록을 쌓지 않고 스크롤은 그대로 — useDetailSelect). 서버는 목록(날짜)과
+ * 펼칠 호의 쪽 그림만 보낸다. 받는 동안 보던 호를 흐리게 두고 목록의 고름 표시는 바로 옮긴다.
  */
-export const BulletinPage = ({ issues, basePath }: Props) => {
+export const BulletinPage = ({ issues, issue, basePath }: Props) => {
   const latest = issues[0];
-  // 고른 호는 화면 안에 두지 않고 주소에서 읽는다(api/syncAddress 의 이유 참고)
-  const pathId = idFromPath(usePathname(), basePath);
-  const [page, setPage] = useState(0);
-  const [view, setView] = useState<SpreadView>('auto');
-  const [side, setSide] = useState<SpreadSide>('right'); // 첫 장의 오른쪽 면이 표지
+  const { selectedId, loading, select, prefetch } = useDetailSelect(basePath, issue?.id);
+  // 화면 상태는 news/bulletin 레이아웃에 둔다(useKeptState) — 다른 호로 옮기면 화면이 새로 만들어지거나(처음 연 호),
+  // Next 가 숨겨 둔 화면이 다시 보인다(최근 연 호). 한 면/양면은 호와 상관없이 남고, 장 번호 · 보는 면은 «그 호의 값» 으로
+  // 두어 호를 고르면 첫 장 · 표지 면(첫 장의 오른쪽)부터 — 다시 보인 화면도 떠날 때의 장 번호로 돌아가지 않는다(goTo)
+  const [view, setView] = useKeptState<SpreadView>('bulletin:view', 'auto');
+  const [pages, setPages] = useKeptState<Readonly<Record<string, number>>>('bulletin:pages', {});
+  const [sides, setSides] = useKeptState<Readonly<Record<string, SpreadSide>>>(
+    'bulletin:sides',
+    {}
+  );
+  const page = (issue && pages[issue.id]) ?? 0;
+  const side: SpreadSide = (issue && sides[issue.id]) ?? 'right';
+  const setPage = (p: number) => {
+    if (issue) setPages(m => ({ ...m, [issue.id]: p }));
+  };
+  const setSide = (v: SpreadSide) => {
+    if (issue) setSides(m => ({ ...m, [issue.id]: v }));
+  };
+  // PC 왼쪽 목록의 스크롤 — 고르면 화면이 새로 만들어져 0 으로 돌아가므로, 떠날 때 담아 두고 도착한 화면이 되살린다
+  const [railTop, setRailTop] = useKeptState('bulletin:railTop', 0);
+  const railRef = useRef<HTMLElement>(null);
+  /** 다른 호로 — 도착할 호의 장 번호 · 보는 면은 지운다(첫 장 · 표지 면부터). 흐린 채 남는 지금 호는 그대로 */
+  const goTo = (id: string) => {
+    if (id === selectedId) return; // 보고 있는 호를 다시 누름 — 옮기지 않으니 장 번호도 그대로
+    setRailTop(railRef.current?.scrollTop ?? 0);
+    const without = <T,>(m: Readonly<Record<string, T>>) =>
+      Object.fromEntries(Object.entries(m).filter(([k]) => k !== id));
+    setPages(without);
+    setSides(without);
+    select(id);
+  };
+  // 고른 뒤 키보드 · 낭독기 위치 — 옮긴 화면이 누른 줄(PC 목록) · «다른 주보 보기»(휴대폰 바텀시트)에 돌려준다
+  // (Next 는 옮긴 뒤 포커스를 건드리지 않아, 두지 않으면 누른 줄이 사라지며 문서 맨 위로 떨어진다)
+  const [focusTo, setFocusTo] = useKeptState<{ to: 'row' | 'picker'; id: string } | null>(
+    'bulletin:focus',
+    null
+  );
+  const rootRef = useRef<HTMLElement>(null);
   const [viewerOpen, setViewerOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const narrow = useMediaQuery(NARROW);
@@ -55,26 +91,39 @@ export const BulletinPage = ({ issues, basePath }: Props) => {
   const pickerTriggerRef = useRef<HTMLButtonElement>(null);
 
   const years = useMemo(() => issueYears(issues), [issues]);
-  const issue = issues.find(i => i.id === pathId) ?? latest;
   const year = issue?.date.slice(0, 4) ?? '';
   // PC 접이식 목록에서 펼쳐 둔 연도 — 보고 있는 호의 연도는 늘 펼친다. 바텀시트의 연도 탭
-  const [openYears, setOpenYears] = useState<ReadonlySet<string>>(new Set());
+  const [openYears, setOpenYears] = useKeptState<ReadonlySet<string>>(
+    'bulletin:openYears',
+    new Set()
+  );
   const [pickerYear, setPickerYear] = useState(year);
 
-  // 호가 바뀌면 첫 장·표지 면부터 — 렌더 중에 맞춘다(바뀐 호가 앞 호의 장 번호로 한 번 그려지지 않게)
-  const [shownId, setShownId] = useState(issue?.id);
-  if (issue && shownId !== issue.id) {
-    setShownId(issue.id);
-    setPage(0);
-    setSide('right');
-  }
+  // 목록 스크롤을 되살리고, 펼친 호의 줄이 목록 안에 보이게(목록 안에서만 — 창 스크롤은 그대로). 휴대폰은 목록이 숨어 있어 건너뛴다
+  useLayoutEffect(() => {
+    const nav = railRef.current;
+    if (!nav || !issue || nav.clientHeight === 0) return;
+    nav.scrollTop = railTop;
+    const row = nav.querySelector<HTMLElement>(`[data-issue-id="${CSS.escape(issue.id)}"]`);
+    if (!row) return;
+    const top = row.getBoundingClientRect().top - nav.getBoundingClientRect().top;
+    if (top < 0 || top + row.offsetHeight > nav.clientHeight)
+      nav.scrollTop += top - (nav.clientHeight - row.offsetHeight) / 2;
+    // 도착한 호마다 한 번 — 목록을 넘겨 보는 동안 되돌리지 않는다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [issue?.id]);
 
-  // 탭 제목도 그 주소로 바로 들어왔을 때와 같게 — 주소만 바꾼 것이라 Next 가 제목을 다시 정하지 않는다
-  const issueDate = issue?.date;
-  useEffect(() => {
-    if (!issueDate) return;
-    document.title = pathId ? `${issueLabel(issueDate)} | 주보 | 성복교회` : '주보 | 성복교회';
-  }, [pathId, issueDate]);
+  useLayoutEffect(() => {
+    if (!focusTo || focusTo.id !== issue?.id) return;
+    setFocusTo(null);
+    const el =
+      focusTo.to === 'picker'
+        ? pickerTriggerRef.current
+        : rootRef.current?.querySelector<HTMLElement>(
+            `[data-issue-id="${CSS.escape(focusTo.id)}"]`
+          );
+    el?.focus({ preventScroll: true });
+  }, [focusTo, issue?.id, setFocusTo]);
 
   if (!issue) return <p className="text-b1-sub py-10">아직 등록된 주보가 없습니다.</p>;
 
@@ -82,8 +131,6 @@ export const BulletinPage = ({ issues, basePath }: Props) => {
   const current = issue.pages[page] ?? issue.pages[0];
   const longDate = issueLongDate(issue.date);
 
-  // 페이지를 옮기지 않고 주소만 바꾼다 — 화면은 주소를 따라온다. 새로고침·공유하면 그 호가 열린다
-  const select = (id: string) => syncAddress(basePath, id);
   const toggleYear = (y: string) =>
     setOpenYears(prev => {
       const next = new Set(prev);
@@ -94,10 +141,19 @@ export const BulletinPage = ({ issues, basePath }: Props) => {
 
   return (
     <section
+      ref={rootRef}
       aria-label="주보 열람"
       className="border-b1-border bg-b1-placeholder overflow-hidden rounded-2xl border max-md:-mx-1"
     >
-      <div className="border-b1-border bg-b1-surface flex items-center justify-between gap-3 border-b px-4 py-4 md:px-6 md:py-5">
+      {/* 다른 호를 받는 동안 보던 호(머리 · 열람부)만 흐리고 낭독기에 알린다 — 누른 목록은 그대로(고름 표시는 이미 옮겨 갔다) */}
+      <div
+        aria-busy={loading || undefined}
+        className={cn(
+          'border-b1-border bg-b1-surface flex items-center justify-between gap-3 border-b px-4 py-4 md:px-6 md:py-5',
+          DIM_BASE,
+          loading && DIMMED
+        )}
+      >
         <div className="min-w-0">
           <h2 className="text-b1-text text-h3 font-bold tracking-[-0.02em] whitespace-nowrap">
             {issueLabel(issue.date)}
@@ -140,6 +196,7 @@ export const BulletinPage = ({ issues, basePath }: Props) => {
         {/* PC·태블릿: 연도별 접이식 목록. 바탕은 열람부 높이만큼 채우고 목록만 안에서 스크롤한다 — 호가 쌓여도 상자가 길어지지 않게 */}
         <div className="border-b1-border bg-b1-bg hidden border-r md:block">
           <nav
+            ref={railRef}
             aria-labelledby={railId}
             data-lenis-prevent
             className="max-h-[820px] [scrollbar-width:thin] overflow-y-auto px-3 py-5"
@@ -179,9 +236,13 @@ export const BulletinPage = ({ issues, basePath }: Props) => {
                   <div id={panelId} hidden={!open}>
                     <IssueList
                       months={y.months}
-                      selectedId={issue.id}
+                      selectedId={selectedId ?? ''}
                       latestId={latest?.id}
-                      onSelect={select}
+                      onSelect={id => {
+                        setFocusTo({ to: 'row', id });
+                        goTo(id);
+                      }}
+                      onIntent={prefetch}
                     />
                   </div>
                 </div>
@@ -190,7 +251,10 @@ export const BulletinPage = ({ issues, basePath }: Props) => {
           </nav>
         </div>
 
-        <div className="min-w-0 px-3 py-4 md:px-6 md:py-5">
+        <div
+          aria-busy={loading || undefined}
+          className={cn('min-w-0 px-3 py-4 md:px-6 md:py-5', DIM_BASE, loading && DIMMED)}
+        >
           <div className="flex items-center justify-between gap-2">
             <PageStepper
               noun="장"
@@ -346,10 +410,12 @@ export const BulletinPage = ({ issues, basePath }: Props) => {
             >
               <IssueList
                 months={years.find(y => y.year === pickerYear)?.months ?? []}
-                selectedId={issue.id}
+                selectedId={selectedId ?? ''}
+                onIntent={prefetch}
                 latestId={latest?.id}
                 onSelect={id => {
-                  select(id);
+                  setFocusTo({ to: 'picker', id });
+                  goTo(id);
                   setPickerOpen(false);
                 }}
                 roomy

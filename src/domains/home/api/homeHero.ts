@@ -1,7 +1,7 @@
 // 홈 히어로(설계 6.12)의 화면 값 — 관리자에서 고른 종류(사진 · 유튜브)와 대표 사진. 대표 사진은 어느 종류에서나 필수다
 // (영상 전 · 좁은 화면 · 동작 줄이기 · 데이터 절약 · 영상을 못 불러올 때, 그리고 사진 띠에 내려앉는 카드).
 import type { UploadedPhoto } from '@/shared/lib/photoVariant';
-import { toUploadedPhoto } from '@/shared/lib/uploadedPhoto';
+import { bySort, toUploadedPhoto } from '@/shared/lib/uploadedPhoto';
 import type { StaticImageData } from 'next/image';
 
 export type HomeHeroData = {
@@ -33,6 +33,9 @@ export const YOUTH_LABELS_DEFAULT: HomeHeroLabels = {
 /** 청년 예배 영상의 처음 값 — DB 칸의 기본값과 같다(«옳은 길 따르라 의의 길을 | 2025 드림리바이벌 LIVE», AllLive 올리브워십) */
 export const YOUTH_VIDEO_DEFAULT_ID = 'HYruCseVKZo';
 
+/** 히어로 사진에 대체 글자를 적지 않았을 때 — 관리자 미리보기도 같은 값을 쓴다 */
+export const HOME_HERO_DEFAULT_ALT = '성복교회 전경';
+
 type FileRow = {
   path: string;
   kind: string;
@@ -56,16 +59,14 @@ export type HomeHeroRow = {
 
 /** DB 행 → 화면 값. 대표 사진을 읽지 못하면 null(화면은 레포의 장애 대비 사진) */
 export const rowToHomeHero = (baseUrl: string, row: HomeHeroRow): HomeHeroData | null => {
-  const file = [...(row.photo?.files ?? [])]
-    .filter(f => f.kind === 'IMAGE')
-    .sort((a, b) => a.sort - b.sort)[0];
+  const file = bySort(row.photo?.files ?? []).filter(f => f.kind === 'IMAGE')[0];
   const photo = file ? toUploadedPhoto(baseUrl, file) : null;
   if (!file || !photo) return null;
   const youtube = row.kind === 'YOUTUBE' && row.youtube_video_id;
   return {
     kind: youtube ? 'youtube' : 'photo',
     photo,
-    alt: file.alt || '성복교회 전경',
+    alt: file.alt || HOME_HERO_DEFAULT_ALT,
     videoId: youtube ? row.youtube_video_id : null,
     youthVideoId: row.youth_video_id,
     youthLabels: {
@@ -86,15 +87,6 @@ type PickRow = {
   show_from: string | null;
   show_until: string | null;
 };
-
-const SEOUL_DATE = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Asia/Seoul',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
-/** 서울 날짜 «YYYY-MM-DD» */
-export const seoulToday = (now: Date): string => SEOUL_DATE.format(now);
 
 /**
  * 오늘 홈에 보일 모습 — 기간(서울 날짜, 첫날 · 끝날 포함)이 오늘을 품는 모습, 겹치면 늦게 시작하는 쪽(같으면 늦게 만든 쪽 —

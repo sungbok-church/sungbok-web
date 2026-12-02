@@ -5,6 +5,7 @@
 import { sortSermons } from './sermonList';
 import { dateInText, parseSermonDescription, parseSermonTitle } from './sermonParse';
 import type { Sermon } from './worshipVideo.types';
+import { seoulDate } from '@/shared/lib/seoulDate';
 
 /** DB youtube_videos 한 줄(페이지 칸 제외) — 동기화(youtubeSync.server)가 넣고 영상 페이지가 읽는다 */
 export type VideoRow = {
@@ -23,22 +24,7 @@ export type VideoRow = {
 
 export type VideoLibrary = { sermons: Sermon[]; descriptions: Map<string, string> };
 
-/**
- * UTC 시각 → 한국 달력 날짜(YYYY-MM-DD). 설교일은 «어느 주일»인지가 뜻이라 시각이 아닌 날짜로 다룬다 —
- * 서버(UTC)에서 그대로 자르면 토요일 밤(UTC)에 올린 주일 새벽(KST) 영상이 하루 어긋난다(ADR 0012: 시간대는 명시 —
- * 이 파일은 순수 모듈이라 Temporal 대신 Intl).
- */
-const SEOUL_DAY = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Asia/Seoul',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
-const seoulDate = (iso: string | null): string | undefined => {
-  if (!iso) return undefined;
-  const t = Date.parse(iso);
-  return Number.isNaN(t) ? undefined : SEOUL_DAY.format(t); // en-CA = YYYY-MM-DD
-};
+// 설교일은 «어느 주일»인지가 뜻이라 시각이 아닌 서울 달력 날짜로 다룬다(seoulDate — 토요일 밤 UTC 에 올린 주일 새벽 영상).
 
 // 띄어쓰기만 다른 시리즈 이름(«마태복음 강해»·«마태복음강해»)은 한 시리즈다 — 가장 최근 편의 표기로 맞춘다.
 // 맞추지 않으면 칩이 둘로 갈리고 편수·이전/다음 편이 반쪽씩 나뉜다. sorted 는 최신순.

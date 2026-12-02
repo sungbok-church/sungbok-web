@@ -1,10 +1,8 @@
 'use client';
 
-import { changedFields } from '@/domains/admin/lib/draftChanges';
 import { saveDepartment } from '@/domains/admin/api/actions/departmentActions';
 import {
   applyServerErrors,
-  clearAllSubmitErrors,
   DraftNotice,
   FormActions,
   RequiredMark,
@@ -24,11 +22,7 @@ import {
   type WorshipEditorRow,
   WorshipRowsEditor,
 } from '@/domains/admin/components/widgets/WorshipRowsEditor';
-import {
-  useFormDraft,
-  useSaveShortcut,
-  useUnsavedGuard,
-} from '@/domains/admin/hooks/useFormGuards';
+import { useContentFormLifecycle } from '@/domains/admin/hooks/useContentFormLifecycle';
 import {
   departmentSaveSchema,
   MAX_DEPARTMENT_PHOTOS,
@@ -59,10 +53,10 @@ import {
   SelectValue,
 } from '@/shared/components/ui/select';
 import { toast } from '@/shared/components/ui/toast';
-import { useAdminNavigate } from '@/domains/admin/hooks/useAdminNavigate';
 import { useForm, useStore } from '@tanstack/react-form';
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, XIcon } from 'lucide-react';
 import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { tabForErrors, tabForServerError } from '@/domains/admin/lib/errorTab';
 
 export type DepartmentStaffValues = {
   /** 화면에서 줄을 가르는 값(저장하지 않는다) */
@@ -112,10 +106,8 @@ const TAB_TARGET: Record<Tab, PreviewTarget> = {
   staff: 'info',
   photos: 'photos',
 };
-/** 칸 → 탭(저장을 눌렀는데 오류가 다른 탭에 있으면 그 탭을 연다) */
-const tabOfField = (field: string): Tab => {
-  // 서버 오류 이름은 «pages.0.kind» · 화면은 «staff[0].name» — 첫 마디로 본다
-  const name = field.split(/[.[]/)[0];
+/** 칸의 첫 마디 → 탭(저장을 눌렀는데 오류가 다른 탭에 있으면 그 탭을 연다 — lib/errorTab) */
+const tabOfField = (name: string): Tab => {
   return name === 'tagline'
     ? 'top'
     : name === 'ages' || name.startsWith('worship')
@@ -166,7 +158,6 @@ export const DepartmentForm = ({
   );
 
   const [tab, setTab] = useState<Tab>('top');
-  const navigate = useAdminNavigate();
   const form = useForm({
     // 연 때의 예배 목록도 임시 보관에 함께 남긴다 — 불러올 때 그사이 «예배 시간표» 화면에서 바뀌었는지 본다
     defaultValues: { ...initial, worshipSeen, worshipBase: initial.worship } as FormValues,
@@ -174,9 +165,8 @@ export const DepartmentForm = ({
       onSubmit: ({ value }) => {
         const result = zodFormValidator(formSchema, { nested: ['staff'] })({ value });
         // 오류가 지금 탭에 없으면 첫 오류가 있는 탭을 연다(보이지 않는 칸의 오류로 저장이 막힌 채 남지 않게)
-        const names = Object.keys(result?.fields ?? {});
-        if (names.length > 0 && !names.some(n => tabOfField(n) === tab))
-          setTab(tabOfField(names[0]));
+        const open = tabForErrors(Object.keys(result?.fields ?? {}), tab, tabOfField);
+        if (open) setTab(open);
         return result;
       },
     },
@@ -196,22 +186,15 @@ export const DepartmentForm = ({
       if (!result.ok) {
         applyServerErrors(result, serverFieldError(form));
         // 서버가 돌려준 칸 오류가 숨은 탭에 있으면 그 탭을 연다
-        const first = Object.keys(result.error.fields ?? {})[0];
-        if (first) setTab(tabOfField(first));
+        const open = tabForServerError(result, tabOfField);
+        if (open) setTab(open);
       } else {
-        draft.clear();
-        form.reset(value);
-        // 화면이 새 값으로 다시 그려질 때까지(수정 시각이 바뀐다) 다시 보내지 않는다
-        done.current = true;
-        setSaved(true);
         // 저장하면 보기 화면으로(2026-12-01 사용자 — 보기 → [수정] → 저장 → 보기)
-        navigate(`/admin/departments/${slug}`);
+        life.finish(value, `/admin/departments/${slug}`);
       }
       notifyResult(result);
     },
   });
-  const done = useRef(false);
-  const [saved, setSaved] = useState(false);
 
   const values = useStore(form.store, s => s.values);
   // 지금 화면에 있는 칸만 센다 — 올리는 중에 담당자를 빼거나 임시 보관을 불러와 칸이 사라져도 저장이 막힌 채 남지 않게
@@ -236,32 +219,20 @@ export const DepartmentForm = ({
       : staffButtons.current.get(key)
     )?.focus();
   }, [values.staff]);
-  const dirty = useStore(form.store, s => s.isDirty);
-  const attempted = useStore(form.store, s => s.submissionAttempts > 0);
-  const submitting = useStore(form.store, s => s.isSubmitting);
-  // 부서는 늘 수정 화면 — «내가 바꾼 칸» 만 보관한다(draftChanges, 사용자 · 그룹 폼과 같다) — 화면 전체를 담으면 «불러오기» 가 그사이
-  // 다른 사람이 저장한 칸까지 옛 값으로 되돌린다(저장 때 보내는 판은 지금 연 화면의 것이라 «충돌» 로도 걸러지지 않는다)
-  // 예배를 불러올지 정하는 연 때의 줄(worshipSeen · worshipBase)은 늘 함께 담는다
-  const [seen] = useState(() => form.state.values);
-  const draft = useFormDraft<Partial<FormValues>>({
+  // 저장 흐름(두 번 보내기 막기 · 오류 뒤 다시 내기 · 나가기 확인 · 임시 보관 · Ctrl/⌘+S) — useContentFormLifecycle.
+  // 부서는 늘 수정 화면 — «내가 바꾼 칸» 만 보관한다(그사이 다른 사람이 저장한 칸을 «불러오기» 가 덮지 않게).
+  // 예배를 불러올지 정하는 연 때의 줄(worshipSeen · worshipBase)은 늘 함께 담는다. 바뀐 것이 있을 때만 저장
+  const life = useContentFormLifecycle<FormValues>({
+    form,
     userId,
     formKey: `departments:${slug}`,
-    values: {
-      ...changedFields(seen, values),
-      worshipSeen: values.worshipSeen,
-      worshipBase: values.worshipBase,
-    },
-    dirty,
-    enabled: true,
+    editing: true,
+    draftEnabled: true,
+    draftExtra: v => ({ worshipSeen: v.worshipSeen, worshipBase: v.worshipBase }),
+    busy: uploading,
+    requireChange: true,
   });
-  useUnsavedGuard(dirty || uploading);
-  const canSave = !uploading && dirty;
-  const saveAsIs = () => {
-    if (!canSave || form.state.isSubmitting || done.current) return;
-    clearAllSubmitErrors(form);
-    void form.handleSubmit();
-  };
-  useSaveShortcut(saveAsIs);
+  const { attempted, canSave, saveAsIs, draft } = life;
 
   const roleLabel = (id: string) => roles.find(r => r.value === id)?.label ?? '';
 
@@ -377,7 +348,7 @@ export const DepartmentForm = ({
                         rows={field.state.value}
                         onChange={next => field.handleChange(next)}
                         showErrors={attempted}
-                        disabled={submitting}
+                        disabled={life.submitting}
                         newName={name}
                       />
                     )}
@@ -426,7 +397,7 @@ export const DepartmentForm = ({
                           focusNext.current = `${list.state.value[i].key}:grip`;
                           list.moveValue(i, j);
                         }}
-                        disabled={submitting}
+                        disabled={life.submitting}
                       >
                         {list.state.value.map((s, i) => (
                           <SortableItem key={s.key} id={s.key} as="div">
@@ -449,7 +420,7 @@ export const DepartmentForm = ({
                                     size="icon-sm"
                                     variant="ghost"
                                     aria-label={`${i + 1}번째 담당자 위로`}
-                                    disabled={i === 0 || submitting}
+                                    disabled={i === 0 || life.submitting}
                                     ref={staffRef(`${s.key}:up`)}
                                     onClick={() => {
                                       focusNext.current = `${s.key}:${i - 1 === 0 ? 'down' : 'up'}`;
@@ -467,7 +438,7 @@ export const DepartmentForm = ({
                                     size="icon-sm"
                                     variant="ghost"
                                     aria-label={`${i + 1}번째 담당자 아래로`}
-                                    disabled={i === list.state.value.length - 1 || submitting}
+                                    disabled={i === list.state.value.length - 1 || life.submitting}
                                     ref={staffRef(`${s.key}:down`)}
                                     onClick={() => {
                                       const last = list.state.value.length - 1;
@@ -486,7 +457,7 @@ export const DepartmentForm = ({
                                     size="icon-sm"
                                     variant="destructive"
                                     aria-label={`${i + 1}번째 담당자 빼기`}
-                                    disabled={submitting}
+                                    disabled={life.submitting}
                                     ref={staffRef(`${s.key}:remove`)}
                                     onClick={() => {
                                       const rest = list.state.value.filter((_, k) => k !== i);
@@ -585,7 +556,7 @@ export const DepartmentForm = ({
                                       value={field.state.value}
                                       onChange={next => field.handleChange(next)}
                                       onBusyChange={onBusy(s.key)}
-                                      disabled={submitting}
+                                      disabled={life.submitting}
                                       invalid={!field.state.meta.isValid}
                                     />
                                     <FieldError errors={field.state.meta.errors} />
@@ -607,7 +578,7 @@ export const DepartmentForm = ({
                             type="button"
                             variant="outline"
                             className="self-start"
-                            disabled={submitting}
+                            disabled={life.submitting}
                             onClick={() =>
                               list.pushValue({
                                 key: newKey(),
@@ -648,7 +619,7 @@ export const DepartmentForm = ({
                         value={field.state.value}
                         onChange={next => field.handleChange(next)}
                         onBusyChange={onBusy('photos')}
-                        disabled={submitting}
+                        disabled={life.submitting}
                         invalid={!field.state.meta.isValid}
                       />
                       <FieldError errors={field.state.meta.errors} />
@@ -662,7 +633,7 @@ export const DepartmentForm = ({
       </EditWithPreview>
 
       <FormActions
-        submitting={submitting || saved}
+        submitting={life.submitting}
         canSubmit={canSave}
         cancelHref={cancelHref}
         extra={payload && <PreviewDialog payload={payload} disabled={uploading} />}

@@ -4,7 +4,7 @@ import type { Database } from '@/shared/api/supabase/database.types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { FileItem } from '../../lib/input/fileInput';
-import { toFileItems } from './bulletin.server';
+import { toFileItems } from '../../lib/fileItems';
 
 export type AdminAlbum = {
   id: string;
@@ -38,13 +38,13 @@ export const loadAlbum = async (
     .eq('id', id)
     .maybeSingle();
   if (!data) return null;
-  const list = data.file_lists as { files: Parameters<typeof toFileItems>[0] } | null;
+  const list = data.file_lists;
   return {
     id: data.id,
     slug: data.slug,
     title: data.title,
     categoryId: data.category_id,
-    categoryLabel: (data.categories as { label: string } | null)?.label ?? '',
+    categoryLabel: data.categories?.label ?? '',
     status: data.status,
     trashed: data.deleted_at !== null,
     deletedAt: data.deleted_at,

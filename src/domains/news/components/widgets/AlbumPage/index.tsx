@@ -1,8 +1,8 @@
 'use client';
 
 import { albumCategories, albumMeta, filterAlbums } from '@/domains/news/api/albumList';
-import type { Album } from '@/domains/news/api/news.types';
-import { idFromPath, syncAddress } from '@/domains/news/api/syncAddress';
+import type { Album, AlbumRef } from '@/domains/news/api/news.types';
+import { DIM_BASE, DIMMED, useDetailSelect } from '@/domains/news/api/useDetailSelect';
 import { ImageViewer } from '@/shared/components/features/ImageViewer';
 import { FOCUS, HIT_34, OUTLINE_BTN, PILL } from '@/shared/components/ui/controlStyles';
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from '@/shared/components/ui/empty';
@@ -10,15 +10,17 @@ import { useMediaQuery } from '@/shared/lib/hooks/useMediaQuery';
 import { usePrefersReducedMotion } from '@/shared/lib/hooks/usePrefersReducedMotion';
 import { cn } from '@/shared/lib/utils';
 import { ChevronRight, Maximize2, Search, X } from 'lucide-react';
-import { useLenis } from 'lenis/react';
+import { getSmoothScroller } from '@/shared/lib/smoothScroll';
 import { Photo } from '@/shared/components/features/Photo';
-import { usePathname } from 'next/navigation';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useKeptState } from '@/shared/lib/hooks/useKeptState';
 
 interface Props {
-  /** 공개된 앨범(newsRepository.albums) */
-  albums: readonly Album[];
-  /** 고른 앨범을 두는 주소(`${basePath}/id`) — 고른 앨범은 이 주소에서 읽는다(공유·새로고침·뒤로 가기) */
+  /** 공개된 앨범의 목록(제목 · 분류 · 표지 · 장수 — newsRepository.albums → toAlbumRef) */
+  albums: readonly AlbumRef[];
+  /** 고른 앨범 — 사진 전부는 이 앨범 것만 받는다(앨범이 쌓여도 화면이 커지지 않게, 최적화 R5). 없으면 null */
+  album: Album | null;
+  /** 앨범의 주소(`${basePath}/id`) — 다른 앨범을 고르면 그 주소로 옮긴다(공유 · 새로고침 · 뒤로 가기) */
   basePath: string;
 }
 
@@ -27,16 +29,16 @@ const STACKED = '(max-width: 1023px)';
 
 /**
  * 교회앨범 — C안 «목록 + 미리보기». 왼쪽(휴대폰은 위)에서 행사를 고르면 옆(아래)에 화보가 전체 비율 그대로 보이고,
- * «크게 보기» 하나로 뷰어를 연다. 별도 상세 페이지·«자세히 보기»·하단 반복 목록은 없다 — 고른 항목은 주소에만 맞춘다.
+ * «크게 보기» 하나로 뷰어를 연다. 별도 상세 페이지·«자세히 보기»·하단 반복 목록은 없다 — 고르면 그 앨범의 주소로 옮긴다(useDetailSelect).
  * 휴대폰은 소개 문구 없이 바로 분류와 목록이고, 검색은 아이콘으로 접어 둔다.
  */
-export const AlbumPage = ({ albums, basePath }: Props) => {
-  // 고른 앨범은 화면 안에 두지 않고 주소에서 읽는다(api/syncAddress 의 이유 참고)
-  const pathId = idFromPath(usePathname(), basePath);
-  const selectedId = albums.some(a => a.id === pathId) ? pathId : albums[0]?.id;
-  const [category, setCategory] = useState('');
-  const [q, setQ] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
+export const AlbumPage = ({ albums, album: loaded, basePath }: Props) => {
+  // 다른 앨범을 고르면 그 주소로 옮긴다(useDetailSelect) — 옮기는 동안 selectedId 는 새로 고른 앨범
+  const { selectedId, loading, select: go, prefetch } = useDetailSelect(basePath, loaded?.id);
+  // 글과 상관없는 화면 상태 — 다른 앨범으로 옮겨 화면이 새로 만들어져도 남는다(useKeptState · news/album 레이아웃)
+  const [category, setCategory] = useKeptState('album:category', '');
+  const [q, setQ] = useKeptState('album:q', '');
+  const [searchOpen, setSearchOpen] = useKeptState('album:searchOpen', false);
   const [viewerOpen, setViewerOpen] = useState(false);
   const [viewerIndex, setViewerIndex] = useState(0);
   const headId = useId();
@@ -45,12 +47,46 @@ export const AlbumPage = ({ albums, basePath }: Props) => {
   const displayRef = useRef<HTMLDivElement>(null);
   const stacked = useMediaQuery(STACKED);
   const reduced = usePrefersReducedMotion();
-  const lenis = useLenis(); // 사이트 스크롤은 Lenis 가 맡는다(_provider)
 
   const categories = useMemo(() => albumCategories(albums), [albums]);
   const rows = useMemo(() => filterAlbums(albums, { q, category }), [albums, q, category]);
-  // 고른 항목이 조건에 걸러졌으면 결과의 첫 항목을 보인다(고른 것 자체는 바꾸지 않는다 — 조건을 풀면 돌아온다)
+  // 고른 항목이 조건에 걸러졌으면 결과의 첫 항목을 보인다(고른 것 자체는 바꾸지 않는다 — 조건을 풀면 돌아온다).
+  // 보이는 앨범의 표지 · 설명은 목록 데이터로 바로 그리고, 사진 전부(«크게 보기»)는 받은 앨범일 때만 있다
   const album = rows.find(a => a.id === selectedId) ?? rows[0];
+  const images = loaded && album && loaded.id === album.id ? loaded.images : null;
+  // 받지 않은 앨범의 «크게 보기» — 그 앨범으로 옮기고, 도착하면 뷰어를 연다
+  const [openWhenLoaded, setOpenWhenLoaded] = useKeptState<string | null>(
+    'album:openWhenLoaded',
+    null
+  );
+  // 고른 뒤 키보드 · 낭독기 위치 — 옮긴 화면이 누른 줄(넓은 화면) · 미리보기(목록 아래에 쌓이는 폭)에 돌려준다
+  // (Next 는 옮긴 뒤 포커스를 건드리지 않아, 두지 않으면 누른 줄이 사라지며 문서 맨 위로 떨어진다)
+  const [focusTo, setFocusTo] = useKeptState<{ to: 'row' | 'preview'; id: string } | null>(
+    'album:focus',
+    null
+  );
+  const waiting = openWhenLoaded !== null && openWhenLoaded === album?.id && !images;
+  // 기다리던 앨범이 도착하면(Next 가 숨겨 둔 화면이 다시 보일 때도) 뷰어가 열린 것으로 — 닫으면 기다림 표시도 지운다.
+  // 기다리는 사이 분류 · 검색을 바꿔 그 앨범이 걸러졌으면 열지 않는다(보이는 다른 앨범의 제목으로 열리지 않게)
+  const arrived =
+    openWhenLoaded !== null && loaded?.id === openWhenLoaded && album?.id === loaded.id;
+  const viewerShown = viewerOpen || arrived;
+  const onViewerOpenChange = (open: boolean) => {
+    setViewerOpen(open);
+    if (!open) setOpenWhenLoaded(null);
+  };
+  useLayoutEffect(() => {
+    if (!focusTo || focusTo.id !== loaded?.id) return;
+    setFocusTo(null);
+    const display = displayRef.current;
+    const el =
+      focusTo.to === 'preview'
+        ? display
+        : display
+            ?.closest('section')
+            ?.querySelector<HTMLElement>(`[data-album-id="${CSS.escape(focusTo.id)}"]`);
+    el?.focus({ preventScroll: true });
+  }, [focusTo, loaded?.id, setFocusTo]);
 
   // 보이는 앨범이 바뀌면(고르기·검색·분류) 뷰어는 첫 장부터 — 앞 앨범의 장 번호가 남지 않게
   const [shownId, setShownId] = useState(album?.id);
@@ -59,26 +95,22 @@ export const AlbumPage = ({ albums, basePath }: Props) => {
     setViewerIndex(0);
   }
 
-  // 탭 제목도 그 주소로 바로 들어왔을 때와 같게 — 주소만 바꾼 것이라 Next 가 제목을 다시 정하지 않는다
-  const pickedTitle = albums.find(a => a.id === pathId)?.title;
-  useEffect(() => {
-    document.title = pickedTitle ? `${pickedTitle} | 교회앨범 | 성복교회` : '교회앨범 | 성복교회';
-  }, [pickedTitle]);
-
   if (albums.length === 0) return <p className="text-b1-sub py-10">아직 등록된 앨범이 없습니다.</p>;
 
   const select = (id: string) => {
-    // 페이지를 옮기지 않고 주소만 바꾼다 — 화면은 주소를 따라온다. 새로고침·공유하면 그 항목이 골라진 채 열린다
-    syncAddress(basePath, id);
+    // 그 앨범의 주소로 옮긴다 — 새로고침 · 공유하면 그 항목이 골라진 채 열린다. 앞서 «크게 보기» 로 기다리던 앨범은 잊는다
+    setOpenWhenLoaded(null);
+    setFocusTo({ to: stacked ? 'preview' : 'row', id });
+    go(id);
     if (!stacked) return;
-    // 목록 아래에 미리보기가 쌓이는 폭에서는 미리보기로 내려가고 포커스를 옮긴다
+    // 목록 아래에 미리보기가 쌓이는 폭에서는 미리보기로 내려간다(포커스는 도착한 화면이 옮긴다 — focusTo)
     const display = displayRef.current;
     if (!display) return;
     const offset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
     const y = Math.max(0, display.getBoundingClientRect().top + window.scrollY - offset - 12);
+    const lenis = getSmoothScroller();
     if (lenis) lenis.scrollTo(y, { immediate: reduced });
     else window.scrollTo({ top: y, behavior: reduced ? 'instant' : 'smooth' });
-    display.focus({ preventScroll: true });
   };
   const reset = () => {
     setQ('');
@@ -191,6 +223,10 @@ export const AlbumPage = ({ albums, basePath }: Props) => {
                     type="button"
                     aria-pressed={on}
                     onClick={() => select(a.id)}
+                    // 옮긴 화면이 이 줄에 포커스를 돌려줄 때 찾는 표지
+                    data-album-id={a.id}
+                    onPointerEnter={() => prefetch(a.id)}
+                    onFocus={() => prefetch(a.id)}
                     className={cn(
                       'duration-fast flex w-full items-center gap-3.5 rounded-r-lg border-l-[3px] px-2.5 py-3 text-left transition-colors md:gap-4 md:px-3.5 md:py-4',
                       FOCUS,
@@ -201,7 +237,7 @@ export const AlbumPage = ({ albums, basePath }: Props) => {
                   >
                     {/* 작은 그림도 전체 비율 그대로 — 자르지 않는다. 바로 옆 제목과 같은 내용이라 대체 글은 비운다 */}
                     <Photo
-                      src={a.images[0]}
+                      src={a.cover}
                       alt=""
                       // 작은 표지(46 · 61px) — 올릴 때 만든 폭별 파일 중 작은 것을 받는다
                       sizes="61px"
@@ -231,15 +267,17 @@ export const AlbumPage = ({ albums, basePath }: Props) => {
           tabIndex={-1}
           role="region"
           aria-label="고른 행사 미리보기"
-          className={cn('min-w-0 rounded-xl', FOCUS)}
+          // 다른 앨범을 받는 동안 흐리게 — 표지는 목록 데이터로 이미 바뀌었고 사진 전부를 받는 중
+          aria-busy={loading || undefined}
+          className={cn('min-w-0 rounded-xl', DIM_BASE, FOCUS, loading && DIMMED)}
         >
           {album ? (
             <>
               {/* 사진과 글을 편집한 세로 화보 — 틀에 맞춰 자르지 않고 전체 비율 그대로 */}
               <div className="bg-b1-placeholder flex justify-center rounded-xl p-5 md:p-7 lg:h-[600px]">
                 <Photo
-                  key={album.images[0].src}
-                  src={album.images[0]}
+                  key={album.cover.src}
+                  src={album.cover}
                   alt={`${album.title} 화보`}
                   // 표지는 넓은 화면 816px(오른쪽 칸 폭) · 그 밖 520px 까지 — 폭별 파일 중 맞는 것(크게 보기는 원본). 페이지의 첫 큰 그림이라 먼저 받는다
                   sizes="(min-width: 1024px) 816px, (min-width: 600px) 520px, 100vw"
@@ -252,7 +290,17 @@ export const AlbumPage = ({ albums, basePath }: Props) => {
                 <p className="text-b1-sub text-body-sm min-w-0">{albumMeta(album)}</p>
                 <button
                   type="button"
-                  onClick={() => setViewerOpen(true)}
+                  // 받지 않은 앨범이면 누르기 전에 미리 받아 둔다 — 받는 동안은 «여는 중»
+                  onPointerEnter={() => !images && prefetch(album.id)}
+                  onFocus={() => !images && prefetch(album.id)}
+                  aria-disabled={waiting || undefined}
+                  onClick={() => {
+                    if (images) setViewerOpen(true);
+                    else if (!waiting) {
+                      setOpenWhenLoaded(album.id);
+                      go(album.id);
+                    }
+                  }}
                   className={cn(
                     OUTLINE_BTN,
                     FOCUS,
@@ -260,15 +308,15 @@ export const AlbumPage = ({ albums, basePath }: Props) => {
                   )}
                 >
                   <Maximize2 aria-hidden className="size-4" />
-                  크게 보기
+                  {waiting ? '여는 중…' : '크게 보기'}
                 </button>
               </div>
               <ImageViewer
-                open={viewerOpen}
-                onOpenChange={setViewerOpen}
+                open={viewerShown}
+                onOpenChange={onViewerOpenChange}
                 title={album.title}
                 subtitle="화보 크게 보기"
-                images={album.images}
+                images={images ?? [album.cover]}
                 index={viewerIndex}
                 onIndex={setViewerIndex}
                 alt={i => `${album.title} 화보 ${i + 1}`}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { heroForToday, pickHomeHero, rowToHomeHero, seoulToday } from './homeHero';
+import { heroForToday, pickHomeHero, rowToHomeHero } from './homeHero';
 
 const B = 'https://x.supabase.co';
 const file = {
@@ -129,13 +129,6 @@ describe('pickHomeHero — 오늘 홈에 보일 모습(기간이 오늘을 품�
   it('«기본» 이 없으면(옮기기 전) 먼저 만든 줄(id 가 작은 쪽) · 줄이 없으면 null', () => {
     expect(pickHomeHero([hero('b', false), hero('a', false)], '2026-12-01')?.id).toBe('a');
     expect(pickHomeHero([], '2026-12-01')).toBeNull();
-  });
-});
-
-describe('seoulToday — 서울 날짜(«YYYY-MM-DD»)', () => {
-  it('UTC 전날 15시 이후는 서울로 다음 날', () => {
-    expect(seoulToday(new Date('2026-12-19T15:30:00Z'))).toBe('2026-12-20');
-    expect(seoulToday(new Date('2026-12-19T14:30:00Z'))).toBe('2026-12-19');
   });
 });
 

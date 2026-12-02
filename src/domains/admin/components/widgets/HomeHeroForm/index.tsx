@@ -1,11 +1,9 @@
 'use client';
 
-import { changedFields } from '@/domains/admin/lib/draftChanges';
 import { createHomeHero, saveHomeHero } from '@/domains/admin/api/actions/homeHeroActions';
 import { DatePicker } from '@/domains/admin/components/features/DateField';
 import {
   applyServerErrors,
-  clearAllSubmitErrors,
   DraftNotice,
   FormActions,
   RequiredMark,
@@ -16,17 +14,13 @@ import {
 import { EditWithPreview } from '@/domains/admin/components/features/EditWithPreview';
 import { FileListField } from '@/domains/admin/components/features/FileListField';
 import { PreviewDialog } from '@/domains/admin/components/features/PreviewDialog';
-import {
-  useFormDraft,
-  useSaveShortcut,
-  useUnsavedGuard,
-} from '@/domains/admin/hooks/useFormGuards';
+import { useContentFormLifecycle } from '@/domains/admin/hooks/useContentFormLifecycle';
 import type { FileItem } from '@/domains/admin/lib/input/fileInput';
 import { homeHeroSaveSchema } from '@/domains/admin/lib/input/homeHeroInput';
 import { notifyResult } from '@/domains/admin/lib/notify';
 import type { PreviewPayload } from '@/domains/admin/lib/preview';
 import { youtubeImages } from '@/domains/admin/lib/newsFeed';
-import { parseYoutubeVideoId } from '@/domains/resources/api/resourceInput';
+import { parseYoutubeVideoId } from '@/shared/lib/youtube';
 import { IntentLink as Link } from '@/domains/admin/components/features/IntentLink';
 import { Alert, AlertDescription } from '@/shared/components/ui/alert';
 import { Card, CardContent, CardHeader } from '@/shared/components/ui/card';
@@ -43,9 +37,9 @@ import {
 import { RadioGroup, RadioGroupItem } from '@/shared/components/ui/radio-group';
 import { Switch } from '@/shared/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs';
-import { useAdminNavigate } from '@/domains/admin/hooks/useAdminNavigate';
-import { useForm, useStore } from '@tanstack/react-form';
-import { useRef, useState } from 'react';
+import { useForm } from '@tanstack/react-form';
+import { useState } from 'react';
+import { tabForErrors, tabForServerError } from '@/domains/admin/lib/errorTab';
 
 type Kind = 'PHOTO' | 'YOUTUBE';
 type Values = {
@@ -75,6 +69,8 @@ const TAB_OF: Record<string, 'hero' | 'lp'> = {
   youthChannelLabel: 'lp',
   youthChannelHref: 'lp',
 };
+/** 칸의 첫 마디 → 탭 — 표에 없는 칸(이름 · 기간)은 탭 밖이라 늘 보인다(null) */
+const tabOfField = (name: string) => TAB_OF[name] ?? null;
 
 const formSchema = homeHeroSaveSchema;
 
@@ -104,20 +100,16 @@ export const HomeHeroForm = ({
   baseEditHref?: string;
 }) => {
   const [uploading, setUploading] = useState(false);
-  const done = useRef(false);
-  const [saved, setSaved] = useState(false);
   const [tab, setTab] = useState<'hero' | 'lp'>('hero');
-  const navigate = useAdminNavigate();
   const form = useForm({
     defaultValues: initial,
     validators: {
       onSubmit: ({ value }) => {
         const result = zodFormValidator(formSchema)({ value: { ...value, updatedAt } });
         // 오류가 지금 탭에 없으면 첫 오류가 있는 탭을 연다(보이지 않는 칸의 오류로 저장이 막힌 채 남지 않게)
-        const names = Object.keys(result?.fields ?? {});
         // (이름 · 기간은 탭 밖 — 늘 보인다)
-        if (names.length > 0 && !names.some(n => !TAB_OF[n] || TAB_OF[n] === tab))
-          setTab(TAB_OF[names[0]] ?? 'hero');
+        const open = tabForErrors(Object.keys(result?.fields ?? {}), tab, tabOfField);
+        if (open) setTab(open);
         return result;
       },
     },
@@ -127,43 +119,29 @@ export const HomeHeroForm = ({
         : await createHomeHero({ ...value, updatedAt: '' });
       if (!result.ok) {
         applyServerErrors(result, serverFieldError(form));
-        // 서버가 돌려준 칸 오류가 숨은 탭에 있으면 그 탭을 연다
-        const first = Object.keys(result.error.fields ?? {})[0];
-        if (first) setTab(TAB_OF[first.split(/[.[]/)[0]] ?? 'hero');
+        // 서버가 돌려준 칸 오류가 숨은 탭에 있으면 그 탭을 연다(이름 · 기간은 늘 보인다)
+        const open = tabForServerError(result, tabOfField);
+        if (open) setTab(open);
       } else {
-        draft.clear();
-        form.reset(value);
-        // 화면이 새 수정 시각으로 다시 그려질 때까지 다시 보내지 않는다
-        done.current = true;
-        setSaved(true);
         // 저장하면 그 모습의 보기 화면으로(2026-12-01 사용자 — 보기 → [수정] → 저장 → 보기)
         const id = heroId ?? (result.data && 'id' in result.data ? result.data.id : null);
-        navigate(id ? `/admin/home-hero/${id}` : '/admin/home-hero');
+        life.finish(value, id ? `/admin/home-hero/${id}` : '/admin/home-hero');
       }
       notifyResult(result);
     },
   });
-  const values = useStore(form.store, s => s.values);
-  const dirty = useStore(form.store, s => s.isDirty);
-  const submitting = useStore(form.store, s => s.isSubmitting);
-  // 수정 화면은 «내가 바꾼 칸» 만 보관한다(draftChanges, 사용자 · 그룹 폼과 같다) — 화면 전체를 담으면 «불러오기» 가 그사이
-  // 다른 사람이 저장한 칸까지 옛 값으로 되돌린다(저장 때 보내는 판은 지금 연 화면의 것이라 «충돌» 로도 걸러지지 않는다)
-  const [seen] = useState(initial);
-  const draft = useFormDraft<Partial<Values>>({
+  // 저장 흐름(두 번 보내기 막기 · 오류 뒤 다시 내기 · 나가기 확인 · 임시 보관 · Ctrl/⌘+S) — useContentFormLifecycle.
+  // 수정 화면은 «내가 바꾼 칸» 만 보관한다(그사이 다른 사람이 저장한 칸을 «불러오기» 가 덮지 않게). 바뀐 것이 있을 때만 저장
+  const life = useContentFormLifecycle<Values>({
+    form,
     userId,
     formKey: `home-hero:${heroId ?? 'new'}`,
-    values: heroId ? changedFields(seen, values) : values,
-    dirty,
-    enabled: true,
+    editing: !!heroId,
+    draftEnabled: true,
+    busy: uploading,
+    requireChange: true,
   });
-  useUnsavedGuard(dirty || uploading);
-  const canSave = !uploading && dirty;
-  const saveAsIs = () => {
-    if (!canSave || form.state.isSubmitting || done.current) return;
-    clearAllSubmitErrors(form);
-    void form.handleSubmit();
-  };
-  useSaveShortcut(saveAsIs);
+  const { values, canSave, saveAsIs, draft } = life;
 
   // 지금 값 그대로의 홈 — 왼쪽 미리보기와 [미리보기] 창이 같은 값을 쓴다(대표 사진이 없으면 그릴 수 없다)
   const payload: PreviewPayload | null =
@@ -250,7 +228,7 @@ export const HomeHeroForm = ({
                         id="hero-period"
                         checked={field.state.value}
                         onCheckedChange={field.handleChange}
-                        disabled={submitting}
+                        disabled={life.submitting}
                       />
                       <FieldLabel htmlFor="hero-period">기간을 정해 그때만 보이기</FieldLabel>
                     </Field>
@@ -357,7 +335,7 @@ export const HomeHeroForm = ({
                           value={field.state.value}
                           onChange={next => field.handleChange(next)}
                           onBusyChange={setUploading}
-                          disabled={submitting}
+                          disabled={life.submitting}
                           invalid={!field.state.meta.isValid}
                         />
                         <FieldError errors={field.state.meta.errors} />
@@ -483,7 +461,7 @@ export const HomeHeroForm = ({
       </EditWithPreview>
 
       <FormActions
-        submitting={submitting || saved}
+        submitting={life.submitting}
         canSubmit={canSave}
         cancelHref={cancelHref}
         extra={payload && <PreviewDialog payload={payload} disabled={uploading} />}

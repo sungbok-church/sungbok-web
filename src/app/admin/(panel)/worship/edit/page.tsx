@@ -1,4 +1,4 @@
-import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
+import { loadAdminNav, requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { loadWorshipGroups } from '@/domains/admin/api/server/worship.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
 import { PageHeader } from '@/domains/admin/components/features/PageHeader';
@@ -24,8 +24,9 @@ export default function AdminWorshipEditPage() {
 
 const worshipScreen = async () => {
   const supabase = await createSupabaseServerClient();
-  const [ctx, limit, groups] = await Promise.all([
+  const [ctx, nav, limit, groups] = await Promise.all([
     requirePermission('worship', 'READ'),
+    loadAdminNav(),
     supabase.rpc('my_department_limit'),
     loadWorshipGroups(supabase),
   ]);
@@ -41,7 +42,7 @@ const worshipScreen = async () => {
   ];
   return (
     <>
-      <PageHeader title={screenLabel(ctx.nav, 'worship', '예배 시간표')} />
+      <PageHeader title={screenLabel(nav, 'worship', '예배 시간표')} />
       <WorshipScheduleForm groups={list} cancelHref="/admin/worship" />
     </>
   );

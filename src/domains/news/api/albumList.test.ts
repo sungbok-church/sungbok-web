@@ -46,8 +46,8 @@ describe('filterAlbums', () => {
 });
 
 describe('albumMeta', () => {
-  it('«분류 · N장의 화보»', () => {
-    expect(albumMeta(ALBUMS[0])).toBe('교회행사 · 1장의 화보');
-    expect(albumMeta(ALBUMS[2])).toBe('다음세대 · 3장의 화보');
+  it('«분류 · N장의 화보» — 목록 데이터(분류 · 장수)로', () => {
+    expect(albumMeta({ category: '교회행사', count: 1 })).toBe('교회행사 · 1장의 화보');
+    expect(albumMeta({ category: '다음세대', count: 3 })).toBe('다음세대 · 3장의 화보');
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { toUploadedPhoto } from './uploadedPhoto';
+import { bySort, toUploadedPhoto } from './uploadedPhoto';
 
 describe('toUploadedPhoto — DB 파일 줄 → 화면의 올린 사진', () => {
   it('원본 · 폭별 파일 경로를 공개 주소로(가로 오름차순)', () => {
@@ -32,5 +32,16 @@ describe('toUploadedPhoto — DB 파일 줄 → 화면의 올린 사진', () => 
     expect(
       toUploadedPhoto('https://x', { path: 'a/b.webp', width: null, height: null })
     ).toBeNull();
+  });
+});
+
+describe('bySort', () => {
+  it('묶음의 파일 줄을 sort 순서로(원본은 그대로)', () => {
+    const rows = [
+      { sort: 2, p: 'b' },
+      { sort: 0, p: 'a' },
+    ];
+    expect(bySort(rows).map(r => r.p)).toEqual(['a', 'b']);
+    expect(rows[0].p).toBe('b');
   });
 });

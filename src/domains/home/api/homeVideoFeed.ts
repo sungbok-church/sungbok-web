@@ -1,4 +1,5 @@
 // 홈 영상 섹션(라이브 스테이지·광고 릴) — 유튜브 피드 타입·선별 로직(순수 함수).
+import { dotDate, seoulDate } from '@/shared/lib/seoulDate';
 // 규칙 근거: .md/specs/2026-10-11-home-video-sections-analysis.md §4·§5
 
 /**
@@ -97,15 +98,10 @@ export const isoDurationToSeconds = (iso: string | null | undefined): number | n
   return d * 86400 + h * 3600 + mi * 60 + s;
 };
 
-/** ISO → KST `YYYY.MM.DD` */
+/** ISO → 서울 `YYYY.MM.DD`(읽지 못하면 빈 글자) */
 export const formatKoDate = (iso: string): string => {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Seoul',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date(iso));
-  return parts.replaceAll('-', '.');
+  const date = seoulDate(iso);
+  return date ? dotDate(date) : '';
 };
 
 /** `2026년 10월 11일 성복교회 주일예배` → `주일예배`. 규칙 밖이면 '라이브'. */

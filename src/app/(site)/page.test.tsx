@@ -31,9 +31,8 @@ vi.mock('@/domains/home/components/widgets/HomeVideoWarmup', () => ({
 }));
 vi.mock('@/domains/home/components/widgets/ChurchNews', () => ({ ChurchNews: () => null }));
 vi.mock('@/domains/home/components/widgets/FirstVisit', () => ({ FirstVisit: () => null }));
-vi.mock('@/domains/home/components/widgets/NextGeneration', () => ({ NextGeneration: () => null }));
-vi.mock('@/domains/home/components/widgets/RecentSermons/TurntableStage', () => ({
-  TurntableStage: () => null,
+vi.mock('@/domains/home/components/widgets/HomeDesktopStages', () => ({
+  HomeDesktopStages: () => null,
 }));
 vi.mock('@/domains/home/components/widgets/WorshipTimes', () => ({
   WorshipTimes: () => <p>worship-ready</p>,

@@ -1,10 +1,8 @@
 'use client';
 
-import { changedFields } from '@/domains/admin/lib/draftChanges';
 import { createResource, updateResource } from '@/domains/admin/api/actions/resourceActions';
 import {
   applyServerErrors,
-  clearAllSubmitErrors,
   DraftNotice,
   RequiredMark,
   serverFieldError,
@@ -21,12 +19,7 @@ import {
 import { renderPdfPages } from '@/domains/admin/components/features/PdfPages/renderPdfPages';
 import { EditWithPreview } from '@/domains/admin/components/features/EditWithPreview';
 import { PreviewDialog } from '@/domains/admin/components/features/PreviewDialog';
-import { useAdminNavigate } from '@/domains/admin/hooks/useAdminNavigate';
-import {
-  useFormDraft,
-  useSaveShortcut,
-  useUnsavedGuard,
-} from '@/domains/admin/hooks/useFormGuards';
+import { useContentFormLifecycle } from '@/domains/admin/hooks/useContentFormLifecycle';
 import type { ActionResult } from '@/domains/admin/lib/actionResult';
 import type { FileItem } from '@/domains/admin/lib/input/fileInput';
 import type { PreviewPayload } from '@/domains/admin/lib/preview';
@@ -37,7 +30,7 @@ import {
   type ResourceSectionKey,
   SECTION_CONFIG,
 } from '@/domains/admin/lib/resourceSection';
-import { parseYoutubeVideoId } from '@/domains/resources/api/resourceInput';
+import { parseYoutubeVideoId } from '@/shared/lib/youtube';
 import { Card, CardContent, CardHeader } from '@/shared/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/shared/components/ui/field';
@@ -50,8 +43,9 @@ import {
   SelectValue,
 } from '@/shared/components/ui/select';
 import { Spinner } from '@/shared/components/ui/spinner';
-import { useForm, useStore } from '@tanstack/react-form';
+import { useForm } from '@tanstack/react-form';
 import { useEffect, useRef, useState } from 'react';
+import { tabForErrors, tabForServerError } from '@/domains/admin/lib/errorTab';
 
 type Status = 'DRAFT' | 'PUBLISHED';
 type Option = { value: string; label: string };
@@ -91,10 +85,8 @@ const SECTION_ITEMS = RESOURCE_SECTION_KEYS.map(k => ({
 
 type Tab = 'basic' | 'file' | 'video';
 const asTab = (t: unknown): Tab => (t === 'file' || t === 'video' ? t : 'basic');
-/** 칸 → 탭(저장을 눌렀는데 오류가 다른 탭에 있으면 그 탭을 연다) */
-const tabOfField = (field: string): Tab => {
-  // 서버 오류 이름은 «pages.0.kind» · 화면은 «staff[0].name» — 첫 마디로 본다
-  const name = field.split(/[.[]/)[0];
+/** 칸의 첫 마디 → 탭(저장을 눌렀는데 오류가 다른 탭에 있으면 그 탭을 연다 — lib/errorTab) */
+const tabOfField = (name: string): Tab => {
   return name === 'file' || name === 'pages' ? 'file' : name === 'videos' ? 'video' : 'basic';
 };
 
@@ -111,7 +103,6 @@ export const ResourceForm = ({
   editing,
   pending = false,
 }: Props) => {
-  const navigate = useAdminNavigate();
   const [uploadingFile, setUploadingFile] = useState(false);
   const [uploadingPages, setUploadingPages] = useState(false);
   // PDF 쪽 그림 만들기 — 만든 쪽 수 / 전체
@@ -131,17 +122,14 @@ export const ResourceForm = ({
       onSubmit: ({ value }) => {
         const result = zodFormValidator(resourceFormSchema)({ value });
         // 오류가 지금 탭에 없으면 첫 오류가 있는 탭을 연다(보이지 않는 칸의 오류로 저장이 막힌 채 남지 않게)
-        const names = Object.keys(result?.fields ?? {});
-        if (names.length > 0 && !names.some(n => tabOfField(n) === tab))
-          setTab(tabOfField(names[0]));
+        const open = tabForErrors(Object.keys(result?.fields ?? {}), tab, tabOfField);
+        if (open) setTab(open);
         return result;
       },
     },
     onSubmit: async ({ value, meta }) => notifyResult(await save(value, meta.status)),
   });
 
-  // 저장해 다른 화면으로 가는 중 — 화면이 바뀌기 전에 다시 눌러 같은 글이 또 생기지 않게(isSubmitting 은 그 전에 풀린다)
-  const done = useRef(false);
   const save = async (value: Values, status: Status): Promise<ActionResult<unknown>> => {
     const result = editing
       ? await updateResource({ ...value, status, id: editing.id, updatedAt: editing.updatedAt })
@@ -149,23 +137,13 @@ export const ResourceForm = ({
     if (!result.ok) {
       applyServerErrors(result, serverFieldError(form));
       // 서버가 돌려준 칸 오류가 숨은 탭에 있으면 그 탭을 연다
-      const first = Object.keys(result.error.fields ?? {})[0];
-      if (first) setTab(tabOfField(first));
+      const open = tabForServerError(result, tabOfField);
+      if (open) setTab(open);
       return result;
     }
-    draft.clear();
-    form.reset(value);
-    done.current = true;
     const id = editing?.id ?? (result.data as { id: string } | undefined)?.id;
-    navigate(id ? `${LIST}/${id}` : LIST);
+    life.finish(value, id ? `${LIST}/${id}` : LIST);
     return result;
-  };
-
-  // 저장 중이면 다시 보내지 않는다(⌘S · Enter 를 빠르게 두 번 — 같은 글이 두 건 생기거나 충돌이 난다). 상태는 즉시 읽는다
-  const submitAs = (status: Status) => {
-    if (form.state.isSubmitting || done.current) return;
-    clearAllSubmitErrors(form);
-    void form.handleSubmit({ status });
   };
 
   /** 만들던 쪽 그림을 버린다 — 원본을 빼거나 다른 파일로 바꾸면 옛 PDF 의 쪽 그림이 나중에 끼어들지 않게 */
@@ -199,30 +177,23 @@ export const ResourceForm = ({
     }
   };
 
-  const values = useStore(form.store, s => s.values);
-  const dirty = useStore(form.store, s => s.isDirty);
-  const submitting = useStore(form.store, s => s.isSubmitting);
   const onlySeries =
     !editing && seriesBySection.SUNDAY.length === 1 ? seriesBySection.SUNDAY[0].value : '';
-  // 수정 화면은 «내가 바꾼 칸» 만 보관한다(draftChanges, 사용자 · 그룹 폼과 같다) — 화면 전체를 담으면 «불러오기» 가 그사이
-  // 다른 사람이 저장한 칸까지 옛 값으로 되돌린다(저장 때 보내는 판은 지금 연 화면의 것이라 «충돌» 로도 걸러지지 않는다)
-  const [seen] = useState(initial);
-  const draft = useFormDraft<Partial<Values>>({
+  // 저장 흐름(두 번 보내기 막기 · 오류 뒤 다시 내기 · 나가기 확인 · 임시 보관 · Ctrl/⌘+S) — useContentFormLifecycle.
+  // 수정 화면은 «내가 바꾼 칸» 만 보관한다(그사이 다른 사람이 저장한 칸을 «불러오기» 가 덮지 않게).
+  // 단추 밖의 저장(Enter · Ctrl/⌘+S)은 단추와 같은 조건 — 올리는 · 만드는 중이 아니고, 공개된 글은 바뀐 것이 있을 때만
+  const now = form.state.values;
+  const life = useContentFormLifecycle<Values>({
+    form,
     userId,
     formKey: `resources:${editing?.id ?? 'new'}`,
-    values: editing ? changedFields(seen, values) : values,
-    dirty,
+    editing: !!editing,
     // 하나뿐인 묶음을 채운 뒤에 켠다 — 그 전에 켜면 채우는 값이 «고친 것» 이 되어 옛 보관을 덮어쓴다(useFormDraft 의 보류)
-    enabled: !pending && (!onlySeries || values.section !== 'SUNDAY' || values.seriesId !== ''),
+    draftEnabled: !pending && (!onlySeries || now.section !== 'SUNDAY' || now.seriesId !== ''),
+    busy,
+    requireChange: current === 'PUBLISHED',
   });
-  useUnsavedGuard(dirty || busy);
-  const canSave = !busy && (current !== 'PUBLISHED' || dirty);
-  const saveAsIs = () => {
-    if (!canSave || form.state.isSubmitting || done.current) return;
-    clearAllSubmitErrors(form);
-    void form.handleSubmit();
-  };
-  useSaveShortcut(saveAsIs);
+  const { values, canSave, submitAs, saveAsIs, draft } = life;
 
   // 새 글: 묶음 목록이 도착했을 때 묶음이 하나뿐이면 골라 둔다 — 사람이 고친 것으로 치지 않는다(나갈 때 경고가 뜨지 않게)
   useEffect(() => {
@@ -268,16 +239,7 @@ export const ResourceForm = ({
       }}
     >
       {draft.available && (
-        <DraftNotice
-          onDiscard={draft.discard}
-          onRestore={() =>
-            draft.restore(saved =>
-              (Object.keys(initial) as (keyof Values)[]).forEach(k => {
-                if (saved[k] !== undefined) form.setFieldValue(k, saved[k] as never);
-              })
-            )
-          }
-        />
+        <DraftNotice onDiscard={draft.discard} onRestore={() => draft.restore()} />
       )}
       <EditWithPreview payload={payload} title="시트지 미리보기">
         <Card>
@@ -411,7 +373,7 @@ export const ResourceForm = ({
                             field.handleChange(next);
                           }}
                           onBusyChange={setUploadingFile}
-                          disabled={submitting}
+                          disabled={life.submitting}
                           onPicked={files => void makePages(files)}
                           invalid={!field.state.meta.isValid}
                         />
@@ -448,7 +410,7 @@ export const ResourceForm = ({
                           value={field.state.value}
                           onChange={next => field.handleChange(next)}
                           onBusyChange={setUploadingPages}
-                          disabled={submitting}
+                          disabled={life.submitting}
                           uploaderRef={pagesUploader}
                           invalid={!field.state.meta.isValid}
                         />
@@ -478,20 +440,16 @@ export const ResourceForm = ({
         </Card>
       </EditWithPreview>
 
-      <form.Subscribe selector={s => s.isSubmitting}>
-        {submitting => (
-          <ContentFormActions
-            current={current}
-            submitting={submitting || done.current}
-            canSave={canSave}
-            busy={busy}
-            cancelHref={editing ? `${LIST}/${editing.id}` : LIST}
-            preview={<PreviewDialog payload={payload} disabled={busy} />}
-            onSubmitAs={submitAs}
-            onUnpublish={() => save(form.state.values, 'DRAFT')}
-          />
-        )}
-      </form.Subscribe>
+      <ContentFormActions
+        current={current}
+        submitting={life.submitting}
+        canSave={canSave}
+        busy={busy}
+        cancelHref={editing ? `${LIST}/${editing.id}` : LIST}
+        preview={<PreviewDialog payload={payload} disabled={busy} />}
+        onSubmitAs={submitAs}
+        onUnpublish={() => save(form.state.values, 'DRAFT')}
+      />
     </form>
   );
 };

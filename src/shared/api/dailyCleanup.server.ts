@@ -6,11 +6,11 @@
 import 'server-only'; // 화면(클라이언트) 코드가 가져다 쓰면 빌드가 실패한다
 
 import type { createSupabaseReadClient } from './supabase/readClient.server';
+import { MEDIA_BUCKET } from '@/shared/lib/storageUrl';
 
 // 클라이언트 모양(SupabaseClient<Database>) — 라이브러리를 여기서 직접 가져오지 않는다(공개 쪽 lint 경계). 실제로는 만능 키 클라이언트
 type Db = NonNullable<ReturnType<typeof createSupabaseReadClient>>;
 
-const BUCKET = 'media';
 const LIMIT = 1000;
 const CHUNK = 100;
 
@@ -26,7 +26,7 @@ export const runDailyCleanup = async (db: Db): Promise<CleanupResult> => {
   if (orphans.error) return { ok: false, error: orphans.error.message };
   const paths = (orphans.data ?? []) as string[];
   for (let i = 0; i < paths.length; i += CHUNK) {
-    const { error } = await db.storage.from(BUCKET).remove(paths.slice(i, i + CHUNK));
+    const { error } = await db.storage.from(MEDIA_BUCKET).remove(paths.slice(i, i + CHUNK));
     if (error) return { ok: false, error: error.message };
   }
   return { ok: true, rows: (purged.data ?? {}) as Record<string, number>, files: paths.length };

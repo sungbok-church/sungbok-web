@@ -14,6 +14,7 @@ import { Button } from '@/shared/components/ui/button';
 import { ExternalLinkIcon, PencilIcon } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
+import { actorLabel } from '@/domains/admin/lib/actorLabel';
 
 // 머리 · 미리보기 · 기록이 그 줄을 알아야 해 화면 전체가 서버에서 오는 대로(Deferred — ADR 0027), 오기 전에는 상세 뼈대
 export const instant = true;
@@ -154,9 +155,9 @@ const homeHeroView = async (params: Params) => {
         meta={
           <RecordMeta
             createdAt={hero.createdAt}
-            createdBy={hero.createdBy ? names[hero.createdBy] : '시스템'}
+            createdBy={actorLabel(names, hero.createdBy)}
             updatedAt={hero.updatedAt}
-            updatedBy={hero.updatedBy ? names[hero.updatedBy] : '시스템'}
+            updatedBy={actorLabel(names, hero.updatedBy)}
           />
         }
       />

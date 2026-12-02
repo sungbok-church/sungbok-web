@@ -7,6 +7,7 @@ import {
   keepAsIs,
   storagePath,
   uploadTypeOf,
+  newId,
   uuidV7,
 } from './fileUpload';
 
@@ -96,5 +97,13 @@ describe('variantSizes — 폭별 파일의 크기(부서 · 히어로 사진)',
   });
   it('원본이 640 이하면 만들지 않는다', () => {
     expect(variantSizes(640, 480)).toEqual([]);
+  });
+});
+
+describe('newId', () => {
+  it('지금 시각 + 브라우저 · 서버의 난수로 만든 uuid v7 — 부를 때마다 다르다', () => {
+    const a = newId();
+    expect(a).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(newId()).not.toBe(a);
   });
 });

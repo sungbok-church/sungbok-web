@@ -36,7 +36,7 @@ import {
   NewsVideoNewForm,
 } from '@/domains/admin/components/widgets/NewsVideoForm/NewsVideoNewForm';
 import { can } from '@/domains/admin/lib/adminNav';
-import { isCalendarDate, seoulToday } from '@/domains/admin/lib/content';
+import { dotDate, isCalendarDate, seoulToday } from '@/shared/lib/seoulDate';
 import { type ListSpec, orIlike, parseListQuery, rangeOf } from '@/domains/admin/lib/listQuery';
 import { defaultNewsDate, NEWS_FEEDS, type NewsFeedKey } from '@/domains/admin/lib/newsFeed';
 import { getCategoryBook } from '@/shared/api/codeBook.server';
@@ -48,6 +48,7 @@ import { ExternalLinkIcon, PencilIcon, PlusIcon } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { z } from 'zod';
+import { actorLabel } from '@/domains/admin/lib/actorLabel';
 
 // 주일광고 · 성복의 뜰 화면(패키지 B2) — 두 메뉴가 같은 부품을 쓰고, 페이지(app/admin/(panel)/<메뉴>/…)는 메뉴만 넘긴다.
 // 페이지마다 권한 확인과 데이터 읽기를 함께 시작한다(권한이 없으면 404 — 막는 것은 RLS).
@@ -134,7 +135,7 @@ const newsVideoList = async (feed: NewsFeedKey, searchParams: SearchParams) => {
 
   const rows: TableRowData[] = (data ?? []).map(v => {
     const href = `${cfg.adminPath}/${v.id}`;
-    const label = (v.categories as { label: string } | null)?.label ?? '';
+    const label = v.categories?.label ?? '';
     // 상태는 공개가 아닐 때만(임시저장 · 휴지통)
     const status = <ContentStatusMark status={v.status} deletedAt={v.deleted_at} compact />;
     const titleOf = (link?: string) => (
@@ -142,7 +143,7 @@ const newsVideoList = async (feed: NewsFeedKey, searchParams: SearchParams) => {
         href={link}
         title={v.title}
         eyebrow={label}
-        meta={[v.date.replaceAll('-', '.')]}
+        meta={[dotDate(v.date)]}
         status={status}
       />
     );
@@ -309,11 +310,7 @@ const newsVideoDetail = async (feed: NewsFeedKey, params: Promise<{ id: string }
               id={video.id}
               subject={video.title}
               trashed={video.trashed}
-              canCreate={can(ctx.permissions, cfg.menuKey, 'CREATE')}
-              canUpdate={can(ctx.permissions, cfg.menuKey, 'UPDATE')}
-              canTrash={can(ctx.permissions, cfg.menuKey, 'DELETE')}
-              canPurge={can(ctx.permissions, cfg.menuKey, 'PURGE')}
-              canHistory={can(ctx.permissions, cfg.menuKey, 'HISTORY')}
+              permissions={ctx.permissions}
             >
               {live && (
                 <Button
@@ -398,9 +395,9 @@ const newsVideoDetail = async (feed: NewsFeedKey, params: Promise<{ id: string }
         meta={
           <RecordMeta
             createdAt={video.createdAt}
-            createdBy={video.createdBy ? names[video.createdBy] : '시스템'}
+            createdBy={actorLabel(names, video.createdBy)}
             updatedAt={video.updatedAt}
-            updatedBy={video.updatedBy ? names[video.updatedBy] : '시스템'}
+            updatedBy={actorLabel(names, video.updatedBy)}
           />
         }
       />
@@ -447,7 +444,12 @@ const newsVideoEdit = async (feed: NewsFeedKey, params: Promise<{ id: string }>)
           video: video.videoId ?? '',
           description: video.description,
         }}
-        editing={{ id: video.id, updatedAt: video.updatedAt, status: video.status }}
+        editing={{
+          id: video.id,
+          updatedAt: video.updatedAt,
+          status: video.status,
+          dateFrom: video.dateFrom,
+        }}
       />
     </>
   );

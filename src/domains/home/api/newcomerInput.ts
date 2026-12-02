@@ -29,8 +29,6 @@ export const newcomerInputSchema = z
   })
   .transform(v => (v.intent === 'inquiry' ? { ...v, visit: '' } : v));
 
-export type NewcomerInput = z.input<typeof newcomerInputSchema>;
-
 const MIN = 60_000;
 const LIMITS = [
   { count: 3, windowMs: 10 * MIN },

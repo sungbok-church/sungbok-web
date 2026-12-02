@@ -50,7 +50,7 @@ DB(resourcesLoad.server) ──▶ api/resourceRepository ──┬─▶ widget
 | `api/resourceListState.ts` | 목록의 조건과 돌아올 자리를 화면 밖에 둔다 |
 | `api/resourceViewer.ts` | 열람기의 설명 줄·미리보기 없는 자료의 안내(순수) |
 | `api/sheetLinks.ts` | 자료 → 예배 화면의 시트지 카드 정보 |
-| `api/resourceInput.ts` | 관리자 등록 값의 검증(zod) + 유튜브 주소 → 영상 id |
+| `api/resourceModel.ts` | DB 줄 → 자료(`toResource`) — 공개 로더와 관리자 미리보기가 같은 변환(최적화 R2). 유튜브 주소 → 영상 id 는 `src/shared/lib/youtube.ts` |
 | `config/resourceSections.ts` | 세 분류 ↔ 주소. 사이트 메뉴와 같아야 한다(테스트가 잠근다) |
 
 분류 칩 줄(`ChipRow`), 쪽 넘김 부품(`ViewerControls`), «크게 보기» 뷰어(`ImageViewer`)는 `src/shared/components/features/` 의 것을 예배 영상·교회소식과 같이 쓴다.
