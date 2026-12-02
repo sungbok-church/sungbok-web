@@ -13,6 +13,3 @@ export const SECTION_CONFIG = {
 export type ResourceSectionKey = keyof typeof SECTION_CONFIG;
 
 export const RESOURCE_SECTION_KEYS = Object.keys(SECTION_CONFIG) as ResourceSectionKey[];
-
-export const sectionOf = (v: unknown): ResourceSectionKey | null =>
-  typeof v === 'string' && Object.hasOwn(SECTION_CONFIG, v) ? (v as ResourceSectionKey) : null;

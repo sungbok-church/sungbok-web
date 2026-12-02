@@ -1,4 +1,4 @@
-import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
+import { loadAdminNav, requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { loadAdminBrand } from '@/domains/admin/api/server/brand.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
@@ -29,13 +29,14 @@ export default function AdminBrandPage() {
 
 const brandView = async () => {
   const supabase = await createSupabaseServerClient();
-  const [ctx, brand] = await Promise.all([
+  const [ctx, nav, brand] = await Promise.all([
     requirePermission('brand', 'READ'),
+    loadAdminNav(),
     loadAdminBrand(supabase),
   ]);
   if (!brand) notFound();
   const names = await actorNameMap(supabase, [brand.createdBy, brand.updatedBy]);
-  const title = screenLabel(ctx.nav, 'brand', '로고 · 파비콘');
+  const title = screenLabel(nav, 'brand', '로고 · 파비콘');
   const baseUrl = readSupabaseEnv()?.url ?? '';
   const urlOf = (items: typeof brand.logo) =>
     items[0] ? storagePublicUrl(baseUrl, MEDIA_BUCKET, items[0].path) : null;

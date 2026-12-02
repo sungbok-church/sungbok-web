@@ -52,6 +52,3 @@ export const departmentSaveSchema = z.object({
   /** 그 부서의 예배 줄(예배 시간표) — 넘기면 부서와 함께 통째로 바꾼다. 연 때의 목록(seen)과 함께 */
   worship: z.object({ rows: worshipRowsSchema, seen: worshipSeenSchema }).optional(),
 });
-
-export type DepartmentSaveInput = z.input<typeof departmentSaveSchema>;
-export type DepartmentStaffInput = z.input<typeof departmentStaffSchema>;

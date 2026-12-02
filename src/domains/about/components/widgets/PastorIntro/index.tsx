@@ -1,14 +1,13 @@
 // 교회소개 › 담임목사·원로목사 본문. 흰 편지지 한 장 — 왼쪽에 사진, 오른쪽에 붓글씨 인사로 여는 인사말, 아래 괘선 밑에 친필 서명.
 // 인물 데이터는 pastors.ts.
-import { Reveal } from '@/shared/components/features/Reveal';
 import { Photo } from '@/shared/components/features/Photo';
 import { PastorSignature } from './PastorSignature';
 import type { PastorProfile } from './pastors';
 
+// 편지지가 첫 화면이고 사진이 가장 큰 그림(LCP)이라 처음부터 보이게 둔다 — 떠오르기만 CSS(b1-rise)로.
 export const PastorIntro = ({ pastor }: { pastor: PastorProfile }) => (
-  <Reveal
-    as="article"
-    className="bg-b1-surface border-b1-border rounded-[28px] border p-6 shadow-[0_40px_70px_-50px_rgba(15,23,42,0.28)] md:p-9 lg:px-12 lg:py-10" /* design-lint-ignore: 편지지 낙하 그림자 1회성 */
+  <article
+    className="b1-rise bg-b1-surface border-b1-border rounded-[28px] border p-6 shadow-[0_40px_70px_-50px_rgba(15,23,42,0.28)] md:p-9 lg:px-12 lg:py-10" /* design-lint-ignore: 편지지 낙하 그림자 1회성 */
   >
     <div className="grid grid-cols-1 gap-10 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-x-10 lg:gap-x-16">
       <div className="relative aspect-[4/5] w-[62%] overflow-hidden rounded-[16px] md:w-full">
@@ -28,7 +27,7 @@ export const PastorIntro = ({ pastor }: { pastor: PastorProfile }) => (
         <h2 className="text-b1-text mt-5 text-[clamp(25px,2.4vw,34px)] leading-[1.3] font-bold tracking-[-0.025em]">
           {pastor.greeting.headline}
         </h2>
-        <div className="text-b1-text mt-9 space-y-7 text-title font-normal leading-[2] md:mt-12 md:text-[19px]">
+        <div className="text-b1-text text-title mt-9 space-y-7 leading-[2] font-normal md:mt-12 md:text-[19px]">
           {pastor.greeting.paragraphs.map(lines => (
             <p key={lines[0]}>
               {lines.map(line => (
@@ -49,5 +48,5 @@ export const PastorIntro = ({ pastor }: { pastor: PastorProfile }) => (
         sign={pastor.sign}
       />
     </footer>
-  </Reveal>
+  </article>
 );

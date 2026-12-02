@@ -97,5 +97,3 @@ export const homeHeroSaveSchema = z
         : null,
     };
   });
-
-export type HomeHeroSaveInput = z.input<typeof homeHeroSaveSchema>;

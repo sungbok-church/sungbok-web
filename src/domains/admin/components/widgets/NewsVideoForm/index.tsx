@@ -48,7 +48,8 @@ interface Props {
   categories: { value: string; label: string }[];
   /** 분류 관리의 등록 권한 — 있으면 분류 칸 옆에서 새 분류를 더한다 */
   canAddCategory: boolean;
-  editing?: { id: string; updatedAt: string; status: Status };
+  /** dateFrom: 저장된 날짜의 출처 — 'UPLOAD' 면 유튜브에서 옮겨 온 글(미리보기의 «업로드» 표시) */
+  editing?: { id: string; updatedAt: string; status: Status; dateFrom?: 'EVENT' | 'UPLOAD' };
   /** 사용자 · 분류 목록을 아직 받지 못했다 — 폼은 바로 쓰고 분류 칸만 비어 있다가 채워진다, 임시 저장은 받은 뒤부터(ADR 0027) */
   pending?: boolean;
   /** 새 글: 서버가 정한 날짜(?date= · 없으면 주일광고 이번 주일 · 성복의 뜰 오늘) — 오면 아직 손대지 않은 날짜 칸에 넣는다 */
@@ -253,6 +254,8 @@ export const NewsVideoForm = ({
                     date: values.date,
                     videoId,
                     description: values.description,
+                    // 서버와 같은 규칙 — 날짜를 고치면 행사 날짜가 된다(newsVideoActions)
+                    dateFromUpload: editing?.dateFrom === 'UPLOAD' && values.date === initial.date,
                   },
                 }}
                 disabled={!videoId}

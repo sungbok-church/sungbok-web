@@ -447,7 +447,12 @@ const newsVideoEdit = async (feed: NewsFeedKey, params: Promise<{ id: string }>)
           video: video.videoId ?? '',
           description: video.description,
         }}
-        editing={{ id: video.id, updatedAt: video.updatedAt, status: video.status }}
+        editing={{
+          id: video.id,
+          updatedAt: video.updatedAt,
+          status: video.status,
+          dateFrom: video.dateFrom,
+        }}
       />
     </>
   );

@@ -15,6 +15,16 @@ const nextConfig: NextConfig = {
     // 바로 보인다 — 다른 사람이 그 사이 고친 것만 최대 60초 늦게 보일 수 있다(2026-11-28 사용자 결정).
     staleTimes: { dynamic: 60 },
   },
+  // 미리 만든 사진 크기 파일(scripts/photo-variants.mjs) — 이름에 원본 해시가 있어 내용이 바뀌면 주소가 바뀐다.
+  // public 파일은 기본으로 매번 다시 묻게(max-age=0) 나가므로 /_next/static 과 같은 1년 캐시를 준다.
+  async headers() {
+    return [
+      {
+        source: '/sized/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+      },
+    ];
+  },
   // 상위 메뉴 → 첫 하위, 레거시 경로 → 새 경로. 목록은 siteNav 에서 파생(siteNav.test.ts 가 검증).
   async redirects() {
     return buildRedirects();

@@ -1,7 +1,6 @@
 // 비밀번호 찾기(메일 링크로 스스로 새 비밀번호 정하기)의 순수 함수 · 경로.
 // 흐름: 찾기 화면(/admin/login/forgot) → 메일 → 확인 주소(/admin/login/confirm, route handler) → 비밀번호 바꾸기(/admin/password).
 // 확인 주소는 로그인 화면 아래에 둔다 — proxy 가 로그인 없이 열어 두는 곳이다(authRedirect.ts).
-import { z } from 'zod';
 
 import { ADMIN_LOGIN_CONFIRM } from './authRedirect';
 import { loginInputSchema } from './input/loginInput';
@@ -21,7 +20,6 @@ export const RECOVERY_FAILED_PATH = '/admin/login?reason=reset_expired';
 
 /** 찾기 화면의 입력 — 로그인과 같은 이메일 규칙(앞뒤 공백을 지운다) */
 export const forgotInputSchema = loginInputSchema.pick({ email: true });
-export type ForgotInput = z.infer<typeof forgotInputSchema>;
 
 // token_hash 는 `pkce_` + 16진수, code 는 UUID 다 — 그 밖의 글자 · 너무 긴 값은 Supabase 에 보내지 않는다.
 const TOKEN = /^[\w-]{1,256}$/;

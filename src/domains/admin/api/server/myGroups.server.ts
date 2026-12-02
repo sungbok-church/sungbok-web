@@ -8,7 +8,7 @@ import { cache } from 'react';
 
 import type { PermissionAction } from '../../lib/adminNav';
 import type { MyGroups } from '../../lib/groupScope';
-import { actionPermission, type AdminContext, requirePermission } from './adminContext.server';
+import { actionPermission, type AdminAccess, requirePermission } from './adminContext.server';
 
 /**
  * 내 user_groups 행(늘 읽힌다 — RLS)을 한 번 읽는다. 켜진 시스템 그룹 구성원이면 «전체 관리». groupIds 는 시스템 그룹을 뺀 내 그룹.
@@ -41,7 +41,7 @@ export const loadSystemGroupIds = cache(async (): Promise<string[]> => {
 export const requireFullAdmin = async (
   menuKey: string,
   action: PermissionAction
-): Promise<AdminContext> => {
+): Promise<AdminAccess> => {
   const ctx = await requirePermission(menuKey, action);
   if (!(await loadMyGroups(ctx.user.id)).fullAdmin) notFound();
   return ctx;
@@ -51,7 +51,7 @@ export const requireFullAdmin = async (
 export const actionFullAdmin = async (
   menuKey: string,
   action: PermissionAction
-): Promise<AdminContext | null> => {
+): Promise<AdminAccess | null> => {
   const ctx = await actionPermission(menuKey, action);
   return ctx && (await loadMyGroups(ctx.user.id)).fullAdmin ? ctx : null;
 };

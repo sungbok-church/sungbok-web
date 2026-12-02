@@ -25,5 +25,3 @@ export const bulletinUpdateSchema = bulletinCreateSchema.extend({
   /** 화면이 열었을 때의 수정 시각(동시 수정 막기) */
   updatedAt: z.string().min(1),
 });
-
-export type BulletinCreateInput = z.input<typeof bulletinCreateSchema>;

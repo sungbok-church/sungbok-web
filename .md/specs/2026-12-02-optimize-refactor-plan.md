@@ -1,0 +1,143 @@
+# 최적화 · 공통화 리팩토링 계획
+
+> 기능 개발이 얼추 끝난 시점(2026-12-02)의 정리 작업. 조사(빌드 실측 + 공개 성능 · 관리자 중복 · 데이터 계층 세 갈래)를 바탕으로 효과 큰 순서로 묶었다. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** 화면 동작은 그대로 두고, ① 방문자가 받는 JS · 데이터를 줄이고(홈 · 소개 · 소식 페이지), ② 공개 사이트와 관리자가 같은 일을 두 벌로 하던 코드를 한 벌로 모으고, ③ 관리자 폼 11개에 복붙된 저장 흐름을 훅 하나로 모은다. 오픈(2027-01-01) 전에 끝낸다.
+
+**Architecture:** 새 구조를 들이지 않는다 — 이미 있는 자리로 모은다. 날짜 · 유튜브 · 캐시 태그는 `src/shared/lib` · `src/shared/config`, 파일 행은 `src/shared/api/files.ts`, 서버 액션의 앞머리 · 휴지통 흐름은 관리자 `api/server` 의 공통 헬퍼(이미 있는 `rowActions.server.ts` · `updateVersioned` 방식), 폼은 `AdminForm` 아래 `useAdminFormLifecycle` 하나. 성능은 «처음에 필요 없는 것을 늦게 불러오기» 와 «클라이언트로 넘기는 데이터 줄이기» 두 가지뿐이다.
+
+## 기준선(2026-12-02, 운영 빌드 실측)
+
+`pnpm measure:bundle`(R0) 출력. 최신 브라우저가 화면을 열 때 받는 JS(`noModule` 폴리필 110KB 제외, 늦게 불러오는 청크 제외).
+
+| 화면 | JS raw | JS gzip | 비고 |
+|---|---|---|---|
+| 소개 > 연혁(가장 가벼운 공개 페이지) | 574KB | 175KB | React · Next 본체 + Lenis · react-query · lucide · Speed Insights |
+| 찾아오시는 길 | 578KB | 177KB | |
+| 예배 > 주일예배 | 603KB | 187KB | |
+| 소개 > 담임목사 · 섬기는 이들 | 661KB | 204KB | 사진 크기표 청크(75KB, 흐린 미리보기 167개) 포함 |
+| 다음세대 > 부서 | 681KB | 210KB | |
+| 홈 | 761KB | 238KB | 사진 크기표 포함 |
+| 소식 > 주보 | 758KB | 239KB | |
+| 소식 > 교회앨범 · 앨범 한 편 | 781KB | 249KB | 사진 크기표 포함 |
+| 관리자 로그인 | 749KB | 232KB | |
+| 관리자 대시보드 | 1205KB | 386KB | 달력(react-day-picker 93KB) · cmdk 85KB 포함 |
+| 관리자 주보 목록 | 1342KB | 434KB | |
+| 관리자 주보 수정 / 부서 수정 | 1358 / 1396KB | 436 / 448KB | |
+| CSS (모든 페이지 공통) | 228KB + 폰트 105KB | 64KB | 본문 CSS 에 관리자 전용 규칙 섞임 |
+
+검사: 테스트 1873개 통과(45초 — 68% 가 jsdom 준비), typecheck 0, lint 0.
+
+## Global Constraints
+
+- **동작을 바꾸지 않는다.** 눈에 보이는 변화는 R1-2(첫 화면 사진 등장) 하나뿐이다 — 그것만 화면으로 확인하고 디자인 QA 한다. 나머지는 리팩토링이라 기존 테스트가 그대로 통과해야 한다.
+- **로직 모듈은 테스트 먼저**(CLAUDE.md TDD) — 새 `seoulDate` · `youtube` · `files` · `withPermission` · `useAdminFormLifecycle` 등. 옮기기만 하는 함수는 기존 테스트를 같이 옮긴다.
+- **shadcn 원본 부품(`src/shared/components/ui/*`)은 고치지 않는다.** 달력은 쓰는 쪽(`DateField`)에서 늦게 불러오기만 한다. `globals.css` 의 `@import 'shadcn/tailwind.css'` 는 지우지 않는다.
+- **DB 변경 없음.** 필요해지면 그 항목을 멈추고 DB 절차(deploy-and-env.md 6절)로 따로 묻는다.
+- **단계마다 검증:** `pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm design:lint --diff` · `pnpm build` + `pnpm measure:bundle`(R0). 포맷은 바꾼 파일만 `prettier --write`.
+- **git:** 단계가 끝나면 바뀐 것만 보고한다. 스테이징 · 커밋은 사용자가 말할 때만.
+- **리뷰는 최대 2번** — R1 · R2 끝에 한 번, R4 끝에 한 번.
+
+## 정할 것(진행 전 확인)
+
+1. **R1-2 첫 화면 사진 등장:** 지금은 JS 가 돌기 전까지 투명(opacity 0)이라 목사 · 교역자 페이지의 첫 화면 표시(LCP)가 JS 준비를 기다린다. 제안 — 첫 화면 덩어리만 **투명도는 처음부터 1, 살짝 떠오르기(translate)만 CSS 로**. 화면 아래 덩어리는 지금 `Reveal` 그대로.
+2. **R4(폼 통합) 진행 여부:** 줄 수 효과는 가장 크지만 c6278ef 에서 막 고친 흐름이라 회귀 위험이 가장 높다. R1~R3 를 끝낸 뒤 다시 정한다.
+
+## 과제
+
+### R0 기준선 측정 도구
+
+- [x] **R0-1** `scripts/measure-bundle.mjs` + `pnpm measure:bundle` — 빌드 뒤 `.next` 에서 ① 공개 페이지 HTML 의 `<script>`(noModule 제외) 합계 raw · gzip, ② 관리자 대표 화면(대시보드 · 목록 · 주보 수정 · 부서 수정)의 client-reference-manifest 청크 합계, ③ CSS 를 표로 찍는다. 위 «기준선» 표가 그 첫 출력이다. 단계마다 돌려 전후를 비교한다.
+
+### R1 빠른 묶음 — 효과 크고 위험 낮음
+
+- [x] **R1-1 사진 크기표의 흐린 미리보기 없애기** — `photoVariants.generated.ts` 가 사진 167개를 정적 import 하는데 Next 가 import 마다 `blurDataURL` 을 붙인다(`placeholder="blur"` 는 쓰는 곳 없음). `'use client'` 인 `Photo` 가 이 파일을 가져와 홈 · 담임목사 · 앨범 등에 75KB(gzip ~25KB)가 실린다.
+  - 1안: 생성기(`scripts/photo-variants.mjs`)가 크기 파일을 `new URL('./sized/…', import.meta.url).href` 문자열로 낸다(해시 주소 · 1년 캐시 유지).
+  - 1안이 원본 키(`StaticImageData.src`)와 같은 주소를 못 내면 2안: 키를 생성기가 정한 경로 문자열로 바꾸고 `Photo` 가 그 키로 찾는다.
+  - 완료 기준: 해당 청크에 `blurDataURL` 0, 빌드 HTML 의 `srcset` 이 전후 같다.
+- [x] **R1-2 첫 화면 사진을 처음부터 보이게** — `PastorIntro/index.tsx:9`, `StaffList/index.tsx:50` 의 첫 덩어리(정할 것 1).
+- [x] **R1-3 미리보기가 공개 화면과 어긋난 2곳** — 홈 히어로 사진 대체 글자(미리보기 «성복교회» `PreviewFrame:48` / 공개 «성복교회 전경» `homeHero.ts:67`), 주일광고 · 성복의 뜰 미리보기의 날짜 기준(`dateFrom: 'sermon'` 고정 → 공개 `newsVideoSermon.ts:20` 의 «업로드» 표시가 빠짐). 근본 해결은 R2-5.
+- [x] **R1-4 관리자 달력 늦게 불러오기** — `DateField` 가 `ui/calendar`(react-day-picker + ko)를 `next/dynamic` 으로, 팝오버가 열릴 때만. 목록 툴바 · 변경 이력 창이 모두 `DateField` 를 거친다. 완료 기준: 관리자 목록 화면 청크에서 DayPicker 빠짐.
+- [x] **R1-5 관리자 권한 확인과 왼쪽 메뉴 나누기** — `loadAdminContext`(`adminContext.server.ts:36`)가 매번 profiles · my_permissions · menus · 새가족 숫자 4개를 읽는다. 서버 액션 43곳(`actionPermission`)과 페이지(`requirePermission`)는 앞의 둘만 쓴다.
+  - `loadAdminAccess`(사용자 · 프로필 · 권한 — 꺼진 계정 로그아웃 · 비밀번호 변경 판단 포함) + `loadAdminNav`(메뉴 · 숫자, 레이아웃 전용)로 나누고 둘 다 `cache()`.
+  - 먼저 `ctx.nav` 를 레이아웃 밖에서 쓰는 곳이 있는지 확인한다.
+  - 저장 한 번당 쿼리 4개 → 2개.
+- [x] **R1-6 죽은 코드 정리** — 서로만 참조하는 파일: `home/widgets/VisitorAndNews`, `RecentSermons/VariantCombo` · `AmbientVideo`, `shared/features/BgOverlayCard` · `EdgeHoleArea` · `DarkOverlay` · `DividerLine` · `ScrollDownButton`, `shared/layout/SampleNotice`, `ui/navigation-menu`(shadcn — 필요하면 다시 받는다). 테스트에서만 쓰는 `resourceInputSchema` · `readDraft` · `diffPermissions` · `sectionOf`, 아무도 안 쓰는 타입(`lib/input/*` 의 `z.infer` 11개 등)은 `knip` 으로 다시 확인한 뒤 지운다.
+
+### R2 공통화 — 같은 일을 한 벌로
+
+- [ ] **R2-1 `shared/lib/seoulDate.ts`** — 서울 «YYYY-MM-DD» 포맷터 6벌(`homeHero.ts:90` · `homeVideoFeed.ts:102` · `historyRows.ts:47` · `content.ts:7` · `adminTime.ts:3` · `videoRows.ts:31`), `seoulToday` 2벌(인자가 Date / 숫자로 다름), 달력 날짜 검사 4벌(`content.ts:15` · `resourceInput.ts:35` · `homeHeroInput.ts:73` · `calendarDate.ts:14`), `.replaceAll('-', '.')` 표기 6곳.
+- [ ] **R2-2 `shared/lib/youtube.ts`** — 영상 ID 파싱(지금 `resources/api/resourceInput.ts` 에 있고 관리자 파일 7개가 가져다 씀) + 썸네일 주소(`i.ytimg.com` 직접 조립 7곳)를 한곳으로.
+- [ ] **R2-3 `shared/config/cacheTags.ts`** — 태그 정의가 7개 파일에 흩어져 있다. `videoPageTag(page)`(`worshipVideo.server.ts:74` 와 `newsFeed.ts:13,22` 의 글자 그대로 쓴 값), `'home-video'`, 관리자 경로(`'/admin/worship'` · `'/admin/departments'`)를 상수로. 버킷 이름 `'media'` 4곳 · `VARIANT_WIDTHS` 2곳도 함께.
+- [ ] **R2-4 `shared/api/files.ts` — 파일 행 한 벌** — 손으로 쓴 파일 행 타입 6개(`bulletinLoad.server.ts:18` · `albumLoad.server.ts:15` · `resourcesLoad.server.ts:16` · `homeHero.ts:36` · `departmentPage.ts:60` · `admin/api/server/bulletin.server.ts:8`), 변환 두 벌(`toUploadedPhoto` · `toFileItems` — 후자가 `bulletin.server.ts` 안에 있어 관리자 6개 파일이 주보 파일을 가져다 씀), `as unknown as` 8곳 · `as { files … }` 10곳을 select 칼럼 상수 + `Tables<'files'>` 기반 타입으로. `homeHero.server.ts:39` 의 `Record<string, unknown>` → 손 타입 17칸도 DB 타입으로.
+- [ ] **R2-5 미리보기 변환을 공개 변환과 하나로** — `preview.ts:142-210` 의 `toPreviewIssue` · `toPreviewAlbum` · `toPreviewResource` 가 공개 쪽 `toIssues` · `toAlbums` · `toResources` 의 복제다. 다음세대(`toDepartmentPage`)처럼 공개 변환을 «정리된 입력 → 화면 모델» 순수 함수로 나눠 로더와 미리보기가 같은 함수를 부르게 한다. 홈 LP 의 `TurntableStage` 값 · `darkHex` 복사(`page.tsx:79` = `PreviewFrame:67`)도 공유 상수로.
+- [ ] **R2-6 서버 액션 공통 헬퍼**
+  - `withPermission(menuKey, action, schema, handler)` — 권한 확인 → 거절(43번) + 입력 검사 → 실패 반환(39번) 앞머리. 뉴스 영상처럼 검사가 먼저인 경우(어느 메뉴인지가 입력에 있음)도 받는다.
+  - `contentStateActions({ table, menuKey, revalidate })` — 휴지통 · 복구 · 완전 삭제가 주보 · 앨범 · 뉴스 영상 · 자료 4개 파일에서 거의 같다(`bulletinActions.ts:84-112` · `resourceActions.ts:172-195`).
+  - `newId()`(uuidV7 조립 8곳), 목록 실패 변환(12곳), 중복 오류 `'23505'` → DUPLICATE(3곳).
+- [ ] **R2-7 관리자 상세 · 목록 반복**
+  - `ContentDetailActions` 가 `permissions + menuKey` 를 받게 한다(지금은 `can(…)` 5개씩 넘기는 곳이 4곳).
+  - `RecordMeta` 가 `names` 를 받게 한다(`createdBy ? names[…] : '시스템'` 6곳).
+  - 목록의 휴지통 · 상태 조건은 `applyContentFilters(req, query)` 로 뺀다(4곳).
+  - 탭 폼 3개(Department · Resource · HomeHero)의 «오류가 있는 탭 열기»는 `AdminForm` 의 `tabbedValidator` · `openErrorTab` 으로 모은다.
+- [ ] **R2-8 테스트 환경 나누기** — 순수 로직 테스트(`.ts`)는 node 환경, 화면 테스트(`.tsx` · 훅)만 jsdom. vitest `projects` 로 나눈다. 목표: 45초 → 절반 이하.
+
+### R3 홈페이지 체감 성능
+
+- [ ] **R3-1 폰에서 가리는 위젯을 폰이 받지 않게** — `(site)/page.tsx:73` 의 `hidden md:block`(턴테이블 708줄 · 다음세대 425줄 + 별 DOM 약 325개)을 넓은 화면에서만 `next/dynamic(…, { ssr: false })` 로 불러온다. 불러오기 전에는 같은 높이의 빈 자리를 둬서 화면이 밀리지 않게 한다.
+- [ ] **R3-2 턴테이블 스크롤 리렌더 없애기** — `useScrollProgress.ts:24` 가 스크롤 프레임마다 `setProgress` 를 불러 `TurntableStage` 전체가 다시 그려진다(320vh 내내). 같은 파일의 회전 루프(`:284-316`)처럼 진행값은 ref, 스타일은 직접 쓴다. state 는 단계가 바뀔 때만.
+- [ ] **R3-3 상세 페이지에 넘기는 목록 줄이기** — `news/album/[id]/page.tsx:23-25`, `news/bulletin/[date]/page.tsx:24-26`, `SermonWatch.tsx:20-26` 가 전체 목록을 클라이언트 부품에 넘긴다. 글이 매주 쌓이면 페이지마다 그만큼 커진다. 상세는 그 항목 + 이웃(이전 · 다음) 요약만 넘긴다.
+- [ ] **R3-4 작은 것 묶음**
+  - 새가족 등록 패널(`FirstVisit/index.tsx:19` → `RegisterPanel` 494줄)은 단추를 누를 때 불러온다.
+  - react-query 제공자는 쓰는 위젯(`useHomeVideoFeed` · `useSermonLibrary`) 아래로 내린다.
+  - Lenis 는 마우스 기기(`pointer: fine`)에서만 불러온다.
+  - `HomeVideoWarmup` 은 데이터 절약 모드에서 건너뛴다.
+- [ ] **R3-5 공개 CSS 에서 관리자 규칙 빼기(측정 후 결정)** — 먼저 관리자 전용 클래스가 본문 CSS(gzip 36KB)에서 몇 KB 인지 잰다. 5KB(gzip) 이상이면 공개용 `@source not` + 관리자 CSS 분리, 아니면 하지 않는다. `shadcn/tailwind.css` 가져오기는 유지한다.
+
+### R4 관리자 폼 저장 흐름 통합 (정할 것 2)
+
+- [ ] **R4-1 회귀 테스트 먼저** — c6278ef 에서 고친 시나리오를 훅 테스트로 고정한다.
+  - 저장 · 단축키 연타
+  - 확인 창이 떠 있을 때 뒤의 저장
+  - 서버 칸 오류 뒤 다시 저장
+  - 나가기 확인
+  - 수정 화면은 바꾼 칸만 보관
+  - 화면이 사라질 때 기다리던 보관을 바로 씀
+- [ ] **R4-2 `useAdminFormLifecycle({ form, userId, formKey, editing, initial, busy, canSave })`** — 두 번 저장 막기(11곳), `isDirty`(11), `useUnsavedGuard`(13), `useSaveShortcut`(13), `useFormDraft`(9), 바꾼 칸만 보관(7), 저장 뒤 `draft.clear → form.reset → navigate`(9)를 하나로. 칸마다 손으로 쓰던 임시보관 불러오기(6개 폼)는 `restoreInto(form)` 로.
+- [ ] **R4-3 폼 2개 먼저**(BulletinForm · AlbumForm) → 브라우저로 저장 · 임시저장 · 나가기 · 충돌 확인.
+- [ ] **R4-4 나머지 9개** — Resource · NewsVideo · HomeHero · Department · User · Group · UserCreate · GroupCreate · NewcomerScreens. 저장 단추 · 토스트를 직접 쓰는 곳(UserCreate · GroupCreate · NewcomerScreens · DepartmentForm · BrandForm · WorshipScheduleForm)은 의도된 것인지 확인하고 정리한다.
+
+## 하지 않는 것
+
+- shadcn 부품 내부 수정, cmdk(⌘K) · dnd-kit 늦게 불러오기(그 화면의 핵심 동작).
+- `BrandForm` · `WorshipScheduleForm` 을 TanStack Form 으로 바꾸기(임시보관이 없는 것은 의도).
+- 새가족 접수의 만능 키 → DB 함수로 좁히기(DB 변경 — 따로).
+- `/design`(운영 404) · `/plan`(서버 컴포넌트) 페이지.
+
+## 순서와 완료 기준
+
+R0 → R1 → (리뷰 1) → R2 → R3 → R4 → (리뷰 2). 각 단계 끝에 `pnpm measure:bundle` 결과를 이 문서의 «결과» 절에 덧붙이고, 과제 체크를 갱신한다.
+
+## 결과
+
+### R0 · R1 (2026-12-02)
+
+| 화면 | 전 JS gz | 뒤 JS gz | 차이 |
+|---|---|---|---|
+| 홈 | 238KB | 214KB | −24KB |
+| 소개 > 담임목사 · 섬기는 이들 | 204KB | 177KB | −27KB |
+| 소식 > 주보 | 239KB | 211KB | −28KB |
+| 소식 > 교회앨범 · 앨범 한 편 | 249KB | 222KB | −27KB |
+| 다음세대 > 부서 | 210KB | 183KB | −27KB |
+| 관리자 대시보드 | 386KB | 365KB | −21KB |
+| 관리자 주보 목록 | 434KB | 386KB | −48KB |
+| 관리자 주보 수정 / 부서 수정 | 436 / 448KB | 414 / 426KB | −22KB |
+
+- **R1-1** 크기 파일 134개를 `src/assets/sized` → `public/sized` 로 옮기고 목록 파일은 주소 글자만(import 0개). 키는 원본 «이름.확장자»(`staticPhotoKey` — 빌드 주소에서 해시를 뗀다), 이름이 겹치면 생성기가 실패한다. `/sized/*` 는 `next.config` 의 `headers()` 로 1년 캐시(immutable) — standalone 서버로 응답 헤더 확인. 빌드 HTML 의 srcset 은 같은 사다리(주소만 `/sized/…`), 폰 · PC 에서 깨진 사진 0. ADR 0013 의 «결과는 `src/assets/sized`» 는 이 계획으로 위치만 바뀌었다(방식은 같다 — 미리 만든 크기 파일, 변환 없음).
+- **R1-2** 담임 · 원로목사 편지지와 섬기는 이들의 담임목사 칸은 `b1-rise`(globals.css — 떠오르기 16px · 700ms, 투명도는 1 그대로, reduced-motion 이면 없음). 서버 HTML 에 opacity-0 없음 확인.
+- **R1-3** 히어로 대체 글자 기본값 `HOME_HERO_DEFAULT_ALT` 를 공개 · 미리보기가 같이 쓴다. 영상 미리보기는 `dateFromUpload`(유튜브에서 옮겨 온 글 + 날짜를 안 고침 — 서버의 `date_from` 규칙과 같다).
+- **R1-4** `DateField/KoCalendar`(next/dynamic, 단추에 마우스 · 포커스가 가면 미리 받음). 늦게 불러와도 열리고 고르는지 테스트 추가.
+- **R1-5** `loadAdminAccess`(프로필 · 권한) / `loadAdminNav`(메뉴 · 새가족 숫자) / `loadAdminContext`(둘 다 — 레이아웃 · 대시보드). `requirePermission` · `actionPermission` 은 access 만 — 저장 · 이동마다 쿼리 4 → 2. 메뉴 이름을 제목에 쓰는 로고 · 예배 시간표 화면 4개만 `loadAdminNav()` 를 함께 부른다. 비밀번호 화면도 access 만.
+- **R1-6** 안 쓰는 파일 15개 + 고아 그림 2개(`arrow-up-right.svg` · `bgSide02.png`), `RecentSermons/data.ts` 는 턴테이블이 쓰는 두 값만 남김, 테스트에서만 쓰던 `diffPermissions` · `sectionOf` · `resourceInputSchema`(테스트와 함께), 자기 파일에서도 안 쓰는 타입 14개. `readDraft` 는 남김(실제로 쓰는 `readDraftEntry` 의 얇은 감싸개 — 보관 기한 테스트가 이걸로 본다). `scripts/backfill-variants.mjs` · `dev-admin-user.mjs` 는 손으로 돌리는 도구라 knip 의 오탐.
+- 리뷰(1회차)에서 더한 것: 크기 파일 이름의 해시에 인코더(effort · libvips 버전)도 넣음 — 1년 캐시라 같은 주소로 내용만 바뀌면 다시 온 방문자가 옛 파일을 본다(134개 새 이름으로 다시 만듦). 이름 겹침 검사는 크기 파일이 없는 작은 사진까지. `ItemEditDialog`(분류 · 묶음 · 직분 편집 창)도 `loadAdminAccess` — 수정 화면에서 메뉴 쿼리가 남던 곳. `loadAdminNav` 의 중복 로그인 확인(getClaims 두 번) 제거. 지운 파일을 가리키던 살아 있는 문서(prototype-preview · design-preview 스킬 · color-palette · home.md) 정리.
+- 검사: typecheck 0 · lint 오류 0 · 경고 0 · design:lint 통과 · 테스트 1875개 통과.

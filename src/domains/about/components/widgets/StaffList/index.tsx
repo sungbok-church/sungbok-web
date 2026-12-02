@@ -47,7 +47,9 @@ const Dot = () => (
 
 export const StaffList = () => (
   <>
-    <Reveal>
+    {/* 담임목사 칸은 첫 화면이고 사진이 가장 큰 그림(LCP)이라 처음부터 보이게 둔다 — 떠오르기만 CSS(b1-rise)로.
+        아래 교역자 칸은 스크롤해서 만나므로 그대로 <Reveal> */}
+    <div className="b1-rise">
       <section
         aria-labelledby="senior"
         className="grid grid-cols-1 gap-10 md:grid-cols-12 md:items-center md:gap-x-[7.5%]"
@@ -69,7 +71,7 @@ export const StaffList = () => (
               {LEAD_PASTOR.role}
             </span>
           </h2>
-          <ul className="text-b1-text mt-5 space-y-2.5 text-title font-normal md:text-[20px]">
+          <ul className="text-b1-text text-title mt-5 space-y-2.5 font-normal md:text-[20px]">
             <li className="flex">
               <Dot />
               {LEAD_PASTOR.church} 담임목사
@@ -77,7 +79,7 @@ export const StaffList = () => (
           </ul>
         </div>
       </section>
-    </Reveal>
+    </div>
 
     <ul className="mt-24 grid grid-cols-1 gap-x-10 gap-y-16 sm:grid-cols-2 md:mt-32 md:grid-cols-3 md:gap-y-20">
       {PEOPLE.map((p, i) => (
@@ -91,11 +93,11 @@ export const StaffList = () => (
             />
             <h3 className="text-b1-text border-b1-border mt-8 border-b pb-4 text-[26px] font-semibold tracking-[-0.02em] md:text-[30px]">
               {p.name}
-              <span className="text-b1-accent ml-2.5 text-title font-bold md:text-[20px]">
+              <span className="text-b1-accent text-title ml-2.5 font-bold md:text-[20px]">
                 {p.role}
               </span>
             </h3>
-            <ul className="text-b1-text mt-4 space-y-2 text-body font-medium md:text-title">
+            <ul className="text-b1-text text-body md:text-title mt-4 space-y-2 font-medium">
               {p.duties.map(d => (
                 <li key={d} className="flex">
                   <Dot />

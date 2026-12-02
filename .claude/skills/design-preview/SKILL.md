@@ -22,7 +22,7 @@ allowed-tools:
 시안을 만들기 전에 반드시 읽고 시작한다.
 
 1. **방법론 정본**: [.md/workflow/prototype-preview.md](../../../.md/workflow/prototype-preview.md)
-   를 Read. 디렉토리 구조·`page.tsx` 핵심·전용 포트·재사용 헬퍼(AmbientVideo·
+   를 Read. 디렉토리 구조·`page.tsx` 핵심·전용 포트·재사용 헬퍼(AmbientVideo 패턴 — 파일은 지움, 문서의 코드로 만든다 ·
    useScrollProgress)·자기점검·확정 후 정리가 전부 거기 있다.
 2. **품질/다양성 기준**: 디자인 시안 관련 메모리(`feedback-hero-design-bar`,
    `feedback-avoid-templating`, `feedback-design-preview-route`, `feedback-copy-tone`)

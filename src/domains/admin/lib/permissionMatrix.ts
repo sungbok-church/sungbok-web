@@ -54,11 +54,6 @@ export const buildMatrix = (
     }));
 };
 
-export const diffPermissions = (before: readonly Permission[], after: readonly Permission[]) => ({
-  add: after.filter(p => !has(before, p.menuKey, p.action)),
-  remove: before.filter(p => !has(after, p.menuKey, p.action)),
-});
-
 /** 표의 칸 하나를 가리키는 key — «메뉴:기능» */
 export const permissionKey = (menuKey: string, action: PermissionAction) => `${menuKey}:${action}`;
 

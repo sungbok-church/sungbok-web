@@ -51,5 +51,3 @@ export const loadNewcomer = async (client: Client, id: string) => {
   const { data } = await client.from('newcomers').select(COLUMNS).eq('id', id).maybeSingle();
   return data;
 };
-
-export type AdminNewcomer = NonNullable<Awaited<ReturnType<typeof loadNewcomer>>>;

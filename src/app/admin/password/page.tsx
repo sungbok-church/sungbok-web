@@ -1,4 +1,4 @@
-import { loadAdminContext } from '@/domains/admin/api/server/adminContext.server';
+import { loadAdminAccess } from '@/domains/admin/api/server/adminContext.server';
 import { AuthFrame } from '@/domains/admin/components/features/AuthFrame';
 import { PasswordForm } from '@/domains/admin/components/widgets/PasswordForm';
 import { LogoutButton } from '@/domains/admin/components/widgets/PasswordForm/LogoutButton';
@@ -12,7 +12,7 @@ export const instant = false;
 // 비밀번호 바꾸기. (panel) 묶음 밖에 둔다 — 그 레이아웃은 «비밀번호를 바꿔야 함» 이면 여기로 보내기 때문이다.
 // 꼭 바꿔야 하는 사람은 대시보드로 갈 수 없으니(다시 여기로 온다) 나가는 길로 «로그아웃» 을 둔다.
 export default async function AdminPasswordPage() {
-  const { user, profile } = await loadAdminContext();
+  const { user, profile } = await loadAdminAccess();
   const who = profile.name || user.email;
   return (
     <AuthFrame

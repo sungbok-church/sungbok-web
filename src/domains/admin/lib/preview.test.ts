@@ -146,6 +146,18 @@ describe('toPreviewSermon', () => {
       poster: 'https://i.ytimg.com/vi/Cm0wL9_z9uM/hqdefault.jpg',
     });
   });
+  it('유튜브에서 옮겨 와 날짜를 아직 고치지 않은 글은 공개 화면처럼 «업로드» 날짜로 그린다', () => {
+    expect(
+      toPreviewSermon({
+        title: 't',
+        categoryLabel: '주일광고',
+        date: '2026-11-29',
+        videoId: 'Cm0wL9_z9uM',
+        description: '',
+        dateFromUpload: true,
+      })?.dateFrom
+    ).toBe('upload');
+  });
   it('영상이 없으면 null(그릴 것이 없다)', () => {
     expect(
       toPreviewSermon({

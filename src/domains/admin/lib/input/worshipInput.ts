@@ -54,7 +54,6 @@ export const worshipSaveSchema = z.object({
 });
 
 export type WorshipRowInput = z.input<typeof worshipRowSchema>;
-export type WorshipSaveInput = z.input<typeof worshipSaveSchema>;
 
 /** DB 함수(save_worship · save_department)에 넘길 모양 — DB 칸 이름으로 */
 export const toWorshipRpc = (

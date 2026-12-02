@@ -6,5 +6,3 @@ export const loginInputSchema = z.object({
   email: z.string().trim().pipe(z.email()),
   password: z.string().min(1),
 });
-
-export type LoginInput = z.infer<typeof loginInputSchema>;

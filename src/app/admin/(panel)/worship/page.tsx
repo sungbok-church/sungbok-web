@@ -1,4 +1,4 @@
-import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
+import { loadAdminNav, requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { loadWorshipGroups, type WorshipEditRow } from '@/domains/admin/api/server/worship.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
 import { HistorySheet } from '@/domains/admin/components/features/HistorySheet';
@@ -41,8 +41,9 @@ export default function AdminWorshipPage() {
 
 const worshipView = async () => {
   const supabase = await createSupabaseServerClient();
-  const [ctx, limit, groups] = await Promise.all([
+  const [ctx, nav, limit, groups] = await Promise.all([
     requirePermission('worship', 'READ'),
+    loadAdminNav(),
     supabase.rpc('my_department_limit'),
     loadWorshipGroups(supabase),
   ]);
@@ -59,7 +60,7 @@ const worshipView = async () => {
   return (
     <>
       <PageHeader
-        title={screenLabel(ctx.nav, 'worship', '예배 시간표')}
+        title={screenLabel(nav, 'worship', '예배 시간표')}
         actions={
           <>
             <Button
@@ -74,7 +75,7 @@ const worshipView = async () => {
             {can(ctx.permissions, 'worship', 'HISTORY') && (
               <HistorySheet
                 table="worship_services"
-                subject={screenLabel(ctx.nav, 'worship', '예배 시간표')}
+                subject={screenLabel(nav, 'worship', '예배 시간표')}
               />
             )}
             {can(ctx.permissions, 'worship', 'UPDATE') && (

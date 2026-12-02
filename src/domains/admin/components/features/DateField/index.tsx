@@ -7,19 +7,31 @@ import {
   toCalendarDate,
 } from '@/domains/admin/lib/input/calendarDate';
 import { Button } from '@/shared/components/ui/button';
-import { Calendar } from '@/shared/components/ui/calendar';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/shared/components/ui/field';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/components/ui/popover';
+import { Spinner } from '@/shared/components/ui/spinner';
 import { cn } from '@/shared/lib/utils';
 import { CalendarIcon } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { type ComponentProps, type ReactNode, useState } from 'react';
-import { ko } from 'react-day-picker/locale';
 
 /**
  * 날짜 고르기 — 누르면 달력(shadcn Calendar + Popover, 스타터의 date-picker-field 와 같은 짜임)이 열린다. 브라우저마다
  * 모양이 다른 기본 날짜 칸(type="date") 대신(2026-11-30 사용자). 값은 «YYYY-MM-DD» 글자(빈 글자 = 없음)로 주고받는다 —
  * 달력에 넘길 때만 Date 로(calendarDate). 한글 달력 · 낭독기 문장은 react-day-picker 의 ko.
+ * 달력은 팝오버를 열 때 불러온다(KoCalendar) — 단추에 마우스를 올리거나 포커스가 가면 미리 받아 둔다.
  */
+const loadCalendar = () => import('./KoCalendar');
+const KoCalendar = dynamic(loadCalendar, {
+  ssr: false,
+  // 달력과 비슷한 크기의 자리 — 받는 사이 팝오버가 작게 떴다 커지지 않게
+  loading: () => (
+    <div className="flex h-[300px] w-[250px] items-center justify-center">
+      <Spinner />
+    </div>
+  ),
+});
+
 export const DatePicker = ({
   id,
   value,
@@ -68,6 +80,8 @@ export const DatePicker = ({
             disabled={disabled}
             aria-invalid={invalid || undefined}
             aria-label={ariaLabel}
+            onPointerEnter={loadCalendar}
+            onFocus={loadCalendar}
             className={cn('justify-start font-normal', !date && 'text-muted-foreground', className)}
           />
         }
@@ -76,9 +90,8 @@ export const DatePicker = ({
         {date ? calendarDateLabel(value) : placeholder}
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
-        <Calendar
+        <KoCalendar
           mode="single"
-          locale={ko}
           selected={date}
           defaultMonth={date ?? before ?? after}
           disabled={[...(before ? [{ before }] : []), ...(after ? [{ after }] : [])]}

@@ -42,6 +42,11 @@ export type NewsPreviewValues = {
   date: string;
   videoId: string | null;
   description: string;
+  /**
+   * 날짜가 유튜브 업로드 날짜다 — 유튜브에서 옮겨 온 글을 날짜를 고치지 않은 채 수정 중. 공개 화면은 «업로드» 를 붙인다
+   * (저장하면서 날짜를 고치면 서버가 행사 날짜로 바꾼다 — newsVideoActions)
+   */
+  dateFromUpload?: boolean;
 };
 
 /** 교회앨범 — 분류는 이름으로 */
@@ -157,7 +162,7 @@ export const toPreviewSermon = (values: NewsPreviewValues): Sermon | null =>
         title: values.title,
         series: values.categoryLabel,
         date: values.date,
-        dateFrom: 'sermon',
+        dateFrom: values.dateFromUpload ? 'upload' : 'sermon',
         ...youtubeImages(values.videoId, false),
       }
     : null;

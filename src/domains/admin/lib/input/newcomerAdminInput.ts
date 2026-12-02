@@ -10,5 +10,3 @@ export const newcomerUpdateSchema = z.object({
   status: z.enum(NEWCOMER_STATUSES.map(s => s.value) as [NewcomerStatus, ...NewcomerStatus[]]),
   note: z.string().trim().max(2000, '메모는 2000자까지입니다.'),
 });
-
-export type NewcomerUpdateInput = z.input<typeof newcomerUpdateSchema>;

@@ -33,6 +33,9 @@ export const YOUTH_LABELS_DEFAULT: HomeHeroLabels = {
 /** 청년 예배 영상의 처음 값 — DB 칸의 기본값과 같다(«옳은 길 따르라 의의 길을 | 2025 드림리바이벌 LIVE», AllLive 올리브워십) */
 export const YOUTH_VIDEO_DEFAULT_ID = 'HYruCseVKZo';
 
+/** 히어로 사진에 대체 글자를 적지 않았을 때 — 관리자 미리보기도 같은 값을 쓴다 */
+export const HOME_HERO_DEFAULT_ALT = '성복교회 전경';
+
 type FileRow = {
   path: string;
   kind: string;
@@ -65,7 +68,7 @@ export const rowToHomeHero = (baseUrl: string, row: HomeHeroRow): HomeHeroData |
   return {
     kind: youtube ? 'youtube' : 'photo',
     photo,
-    alt: file.alt || '성복교회 전경',
+    alt: file.alt || HOME_HERO_DEFAULT_ALT,
     videoId: youtube ? row.youtube_video_id : null,
     youthVideoId: row.youth_video_id,
     youthLabels: {

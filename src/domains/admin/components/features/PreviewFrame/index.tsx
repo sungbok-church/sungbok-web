@@ -13,7 +13,11 @@ import {
   toPreviewResource,
   toPreviewSermon,
 } from '@/domains/admin/lib/preview';
-import { type HomeHeroData, YOUTH_VIDEO_DEFAULT_ID } from '@/domains/home/api/homeHero';
+import {
+  HOME_HERO_DEFAULT_ALT,
+  type HomeHeroData,
+  YOUTH_VIDEO_DEFAULT_ID,
+} from '@/domains/home/api/homeHero';
 import { HomeHero } from '@/domains/home/components/widgets/HomeHero';
 import { TurntableStage } from '@/domains/home/components/widgets/RecentSermons/TurntableStage';
 import { formatKoTime, WORSHIP_DAY_LABEL } from '@/domains/home/api/worshipSchedule';
@@ -45,7 +49,7 @@ const Preview = ({
     const hero: HomeHeroData = {
       kind: videoId ? 'youtube' : 'photo',
       photo,
-      alt: v.photo?.alt || '성복교회',
+      alt: v.photo?.alt || HOME_HERO_DEFAULT_ALT,
       videoId,
       youthVideoId: parseYoutubeVideoId(v.youthVideo) ?? YOUTH_VIDEO_DEFAULT_ID,
       youthLabels: { eyebrow: v.youthEyebrow, title: v.youthTitle, channel: v.youthChannel },

@@ -335,6 +335,18 @@
   animation: b1-hero-scroll-drop 1.8s ease-in-out infinite;
 }
 
+/* 첫 화면 덩어리의 등장 — <Reveal> 의 떠오르기(16px · 700ms)를 JS 없이. 투명도는 건드리지 않는다:
+   Reveal 처럼 opacity 0 에서 시작하면 하이드레이션 · 화면 감지가 끝날 때까지 가장 큰 사진이 안 보여
+   첫 화면 표시(LCP)가 JS 준비를 기다린다. 화면 아래 덩어리는 그대로 <Reveal> 을 쓴다. */
+@keyframes b1-rise {
+  from {
+    translate: 0 16px;
+  }
+}
+.b1-rise {
+  animation: b1-rise 700ms var(--ease-standard) both;
+}
+
 /* 겹침 부품(Dialog·Sheet·DropdownMenu 등 Base UI 의 data-open · data-closed · 들고 나는 순간의 data-*-style) —
    움직임 줄이기 설정이면 즉시 열고 닫는다(DESIGN.md §3). data-state 는 그 값을 직접 쓰는 곳(sidebar 등)을 위해 남긴다 */
 @media (prefers-reduced-motion: reduce) {
@@ -362,6 +374,9 @@
   }
   /* 머리 로고 자리의 파란 점(로고를 올리지 않았을 때) — 계속 뛰는 움직임이라 멈춘다 */
   .b1-pulse-dot {
+    animation: none;
+  }
+  .b1-rise {
     animation: none;
   }
 }
