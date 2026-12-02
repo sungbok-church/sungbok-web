@@ -90,7 +90,7 @@
 5. **CTA 연결 유지** — `이번 주 예배 시간`=`#worship`(WorshipTimes `id`, 헤더 보정은 전역 `scroll-padding-top`), `오시는 길`=`/location`(지도는 그 페이지에만 있다 — ADR 0015).
 6. **이미지 `sizes` 반응형** — `<Photo sizes="(max-width:768px) 96vw, 74vw" preload />`. 화질은 크기 파일을 만들 때 정한다(`scripts/photo-variants.mjs`, ADR 0013)(좁은 뷰포트 업스케일 흐림 방지).
 
-> 전역 스무딩은 Lenis(`_provider.tsx` `ReactLenis root`)가 관리하며 B는 Lenis 를 stop/start 하지 않는다(인트로 하이재킹 없음).
+> 전역 스무딩은 Lenis([`src/app/_smoothScroll.tsx`](../../src/app/_smoothScroll.tsx) — 마우스 기기 · 동작 줄이기가 아닐 때만 늦게 붙는다, 최적화 R3)가 맡고, 화면은 `shared/lib/smoothScroll` 의 `getSmoothScroller` 로 쓴다. 같은 페이지 해시 링크(`#worship` 등)는 모든 기기에서 `useSmoothAnchors` 가 옮긴다. B는 Lenis 를 stop/start 하지 않는다(인트로 하이재킹 없음).
 
 ### 2. PastorWelcome (신설)
 

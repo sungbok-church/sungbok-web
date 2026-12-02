@@ -2,7 +2,7 @@
 
 import { albumCategories, albumMeta, filterAlbums } from '@/domains/news/api/albumList';
 import type { Album, AlbumRef } from '@/domains/news/api/news.types';
-import { useDetailSelect } from '@/domains/news/api/useDetailSelect';
+import { DIM_BASE, DIMMED, useDetailSelect } from '@/domains/news/api/useDetailSelect';
 import { ImageViewer } from '@/shared/components/features/ImageViewer';
 import { FOCUS, HIT_34, OUTLINE_BTN, PILL } from '@/shared/components/ui/controlStyles';
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from '@/shared/components/ui/empty';
@@ -66,8 +66,10 @@ export const AlbumPage = ({ albums, album: loaded, basePath }: Props) => {
     null
   );
   const waiting = openWhenLoaded !== null && openWhenLoaded === album?.id && !images;
-  // 기다리던 앨범이 도착하면(Next 가 숨겨 둔 화면이 다시 보일 때도) 뷰어가 열린 것으로 — 닫으면 기다림 표시도 지운다
-  const arrived = openWhenLoaded !== null && loaded?.id === openWhenLoaded;
+  // 기다리던 앨범이 도착하면(Next 가 숨겨 둔 화면이 다시 보일 때도) 뷰어가 열린 것으로 — 닫으면 기다림 표시도 지운다.
+  // 기다리는 사이 분류 · 검색을 바꿔 그 앨범이 걸러졌으면 열지 않는다(보이는 다른 앨범의 제목으로 열리지 않게)
+  const arrived =
+    openWhenLoaded !== null && loaded?.id === openWhenLoaded && album?.id === loaded.id;
   const viewerShown = viewerOpen || arrived;
   const onViewerOpenChange = (open: boolean) => {
     setViewerOpen(open);
@@ -267,11 +269,7 @@ export const AlbumPage = ({ albums, album: loaded, basePath }: Props) => {
           aria-label="고른 행사 미리보기"
           // 다른 앨범을 받는 동안 흐리게 — 표지는 목록 데이터로 이미 바뀌었고 사진 전부를 받는 중
           aria-busy={loading || undefined}
-          className={cn(
-            'duration-base min-w-0 rounded-xl transition-opacity motion-reduce:transition-none',
-            FOCUS,
-            loading && 'opacity-60 delay-150'
-          )}
+          className={cn('min-w-0 rounded-xl', DIM_BASE, FOCUS, loading && DIMMED)}
         >
           {album ? (
             <>

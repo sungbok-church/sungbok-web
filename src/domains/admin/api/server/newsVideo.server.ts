@@ -46,7 +46,7 @@ export const loadNewsVideo = async (
     id: data.id,
     title: data.title,
     categoryId: data.category_id,
-    categoryLabel: (data.categories as { label: string } | null)?.label ?? '',
+    categoryLabel: data.categories?.label ?? '',
     date: data.date,
     dateFrom: data.date_from,
     videoId: data.video_id,

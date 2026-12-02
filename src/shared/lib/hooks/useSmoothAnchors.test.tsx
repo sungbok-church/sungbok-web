@@ -60,12 +60,14 @@ describe('useSmoothAnchors', () => {
     renderHook(() => useSmoothAnchors(false));
     click('/#worship');
     expect(target.getAttribute('tabindex')).toBe('-1');
+    expect(target.hasAttribute('data-anchor-target')).toBe(true);
     expect(document.activeElement).toBe(target);
   });
 
   it('다른 페이지 · 대상이 없는 해시 · 새 탭(수정 키)은 브라우저 기본 동작 그대로', () => {
     renderHook(() => useSmoothAnchors(false));
     expect(click('/about#worship').defaultPrevented).toBe(false);
+    expect(click('/?tab=1#worship').defaultPrevented).toBe(false);
     expect(click('/#nothing').defaultPrevented).toBe(false);
     expect(click('/#worship', { metaKey: true }).defaultPrevented).toBe(false);
     expect(scrollIntoView).not.toHaveBeenCalled();

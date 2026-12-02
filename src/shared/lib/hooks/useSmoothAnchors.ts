@@ -24,7 +24,11 @@ export const useSmoothAnchors = (reduced: boolean) => {
       const a = (e.target as Element | null)?.closest?.('a[href]');
       if (!(a instanceof HTMLAnchorElement) || a.target === '_blank') return;
       const url = new URL(a.href);
-      if (!url.hash || url.origin !== location.origin || url.pathname !== location.pathname) return;
+      const samePage =
+        url.origin === location.origin &&
+        url.pathname === location.pathname &&
+        url.search === location.search;
+      if (!url.hash || !samePage) return;
       const el = document.getElementById(decodeURIComponent(url.hash.slice(1)));
       if (!el) return;
       e.preventDefault();
@@ -32,7 +36,11 @@ export const useSmoothAnchors = (reduced: boolean) => {
       const scroller = getSmoothScroller();
       if (scroller && !reduced) scroller.scrollTo(el);
       else el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
-      if (!el.matches(FOCUSABLE)) el.setAttribute('tabindex', '-1');
+      // 포커스를 받지 못하는 대상은 tabindex=-1 — 표시(data-anchor-target)로 이 자리만 테두리를 그리지 않는다(globals.css)
+      if (!el.matches(FOCUSABLE)) {
+        el.setAttribute('tabindex', '-1');
+        el.setAttribute('data-anchor-target', '');
+      }
       el.focus({ preventScroll: true });
     };
     document.addEventListener('click', onClick);

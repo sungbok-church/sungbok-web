@@ -96,7 +96,7 @@ const albumList = async (searchParams: SearchParams) => {
 
   const rows: TableRowData[] = (data ?? []).map(a => {
     const href = `${PATH}/${a.id}`;
-    const label = (a.categories as { label: string } | null)?.label ?? '';
+    const label = a.categories?.label ?? '';
     const { cover, count: images } = coverFile(a.cover, a.pages);
     // 상태는 공개가 아닐 때만(임시저장 · 휴지통)
     const status = <ContentStatusMark status={a.status} deletedAt={a.deleted_at} compact />;

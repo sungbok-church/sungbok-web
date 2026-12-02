@@ -13,6 +13,8 @@
 import type { HomeHeroData } from '@/domains/home/api/homeHero';
 import { ArrowRight } from 'lucide-react';
 import { Photo } from '@/shared/components/features/Photo';
+import { FOCUS } from '@/shared/components/ui/controlStyles';
+import { cn } from '@/shared/lib/utils';
 import Link from 'next/link';
 
 import { GapckSymbol } from '@/shared/components/brand/GapckSymbol';
@@ -158,17 +160,23 @@ export const HomeHero = ({
           </span>
         </h1>
         <div className="mt-8 flex flex-wrap items-center justify-start gap-3">
-          {/* 같은 페이지 해시라 Link 가 아닌 a — 부드러운 이동은 Lenis(마우스 기기) · useSmoothAnchors(터치)가 같은 방식으로 맡는다 */}
+          {/* 같은 페이지 해시라 Link 가 아닌 a — useSmoothAnchors 가 모든 기기에서 옮긴다(Lenis 가 붙어 있으면 그것으로) */}
           <a
             href="#worship"
-            className="bg-b1-accent text-b1-bg text-label inline-flex items-center gap-2 rounded-full px-6 py-3.5 font-bold shadow-[0_14px_30px_-10px_rgba(37,99,235,0.5)] transition-transform duration-300 ease-out hover:-translate-y-0.5"
+            className={cn(
+              'bg-b1-accent text-b1-bg text-label inline-flex items-center gap-2 rounded-full px-6 py-3.5 font-bold shadow-[0_14px_30px_-10px_rgba(37,99,235,0.5)] transition-transform duration-300 ease-out hover:-translate-y-0.5',
+              FOCUS
+            )}
           >
             이번 주 예배 시간
             <ArrowRight size={14} strokeWidth={2.5} />
           </a>
           <Link
             href="/location"
-            className="text-b1-text hover:border-b-b1-text text-label inline-flex items-center border-b-2 border-transparent px-2 py-3 font-semibold transition-colors"
+            className={cn(
+              'text-b1-text hover:border-b-b1-text text-label inline-flex items-center border-b-2 border-transparent px-2 py-3 font-semibold transition-colors',
+              FOCUS
+            )}
           >
             오시는 길
           </Link>

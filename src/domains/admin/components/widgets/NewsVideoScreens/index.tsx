@@ -135,7 +135,7 @@ const newsVideoList = async (feed: NewsFeedKey, searchParams: SearchParams) => {
 
   const rows: TableRowData[] = (data ?? []).map(v => {
     const href = `${cfg.adminPath}/${v.id}`;
-    const label = (v.categories as { label: string } | null)?.label ?? '';
+    const label = v.categories?.label ?? '';
     // 상태는 공개가 아닐 때만(임시저장 · 휴지통)
     const status = <ContentStatusMark status={v.status} deletedAt={v.deleted_at} compact />;
     const titleOf = (link?: string) => (

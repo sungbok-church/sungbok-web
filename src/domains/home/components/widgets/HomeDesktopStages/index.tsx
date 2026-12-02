@@ -15,13 +15,9 @@ import type { CSSProperties } from 'react';
 const LpSpace = () => (
   <div
     aria-hidden
-    className="h-[320vh] w-full motion-reduce:h-screen motion-reduce:[background:var(--lp-dark)]"
-    style={
-      {
-        '--lp-dark': HOME_LP_STAGE.darkHex,
-        background: 'linear-gradient(180deg, transparent 55%, var(--lp-dark) 75%)',
-      } as CSSProperties
-    }
+    // 배경은 클래스로 — 인라인 style 이면 움직임 줄이기의 어둠(motion-reduce:)이 덮지 못한다
+    className="h-[320vh] w-full [background:linear-gradient(180deg,transparent_55%,var(--lp-dark)_75%)] motion-reduce:h-screen motion-reduce:[background:var(--lp-dark)]"
+    style={{ '--lp-dark': HOME_LP_STAGE.darkHex } as CSSProperties}
   />
 );
 const NightSkySpace = () => (

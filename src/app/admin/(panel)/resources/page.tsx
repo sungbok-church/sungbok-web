@@ -95,7 +95,7 @@ const resourceList = async (searchParams: SearchParams) => {
 
   const rows: TableRowData[] = (data ?? []).map(r => {
     const href = `${PATH}/${r.id}`;
-    const series = (r.categories as { label: string } | null)?.label ?? '';
+    const series = r.categories?.label ?? '';
     const group = `${series}${r.episode ? ` ${r.episode}회` : ''}`;
     const when = whenLabel(r.date, r.year) || null;
     // 상태는 공개가 아닐 때만(임시저장 · 휴지통)

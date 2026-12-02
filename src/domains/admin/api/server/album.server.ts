@@ -44,7 +44,7 @@ export const loadAlbum = async (
     slug: data.slug,
     title: data.title,
     categoryId: data.category_id,
-    categoryLabel: (data.categories as { label: string } | null)?.label ?? '',
+    categoryLabel: data.categories?.label ?? '',
     status: data.status,
     trashed: data.deleted_at !== null,
     deletedAt: data.deleted_at,

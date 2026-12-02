@@ -7,7 +7,7 @@ import {
   issueYears,
 } from '@/domains/news/api/bulletinList';
 import type { BulletinIssue, BulletinRef } from '@/domains/news/api/news.types';
-import { useDetailSelect } from '@/domains/news/api/useDetailSelect';
+import { DIM_BASE, DIMMED, useDetailSelect } from '@/domains/news/api/useDetailSelect';
 import { ImageViewer } from '@/shared/components/features/ImageViewer';
 import {
   SpreadImage,
@@ -33,9 +33,6 @@ interface Props {
   /** 호의 주소(`${basePath}/날짜`) — 다른 호를 고르면 그 주소로 옮긴다(공유 · 새로고침 · 뒤로 가기) */
   basePath: string;
 }
-
-// 다른 호를 받는 동안 보던 호를 흐리게 — 잠깐(150ms) 기다렸다가. 미리 받아 두어 금방 끝나면 흐렸다 돌아오는 깜빡임이 없게
-const DIMMED = 'opacity-60 delay-150';
 
 // md(768) 미만 — «한 면» 이 기본인 폭. 모양은 CSS 가 가르고(SpreadImage auto), 이 값은 버튼의 눌림 상태에만 쓴다
 const NARROW = '(max-width: 767px)';
@@ -67,8 +64,13 @@ export const BulletinPage = ({ issues, issue, basePath }: Props) => {
   const setSide = (v: SpreadSide) => {
     if (issue) setSides(m => ({ ...m, [issue.id]: v }));
   };
+  // PC 왼쪽 목록의 스크롤 — 고르면 화면이 새로 만들어져 0 으로 돌아가므로, 떠날 때 담아 두고 도착한 화면이 되살린다
+  const [railTop, setRailTop] = useKeptState('bulletin:railTop', 0);
+  const railRef = useRef<HTMLElement>(null);
   /** 다른 호로 — 도착할 호의 장 번호 · 보는 면은 지운다(첫 장 · 표지 면부터). 흐린 채 남는 지금 호는 그대로 */
   const goTo = (id: string) => {
+    if (id === selectedId) return; // 보고 있는 호를 다시 누름 — 옮기지 않으니 장 번호도 그대로
+    setRailTop(railRef.current?.scrollTop ?? 0);
     const without = <T,>(m: Readonly<Record<string, T>>) =>
       Object.fromEntries(Object.entries(m).filter(([k]) => k !== id));
     setPages(without);
@@ -96,6 +98,20 @@ export const BulletinPage = ({ issues, issue, basePath }: Props) => {
     new Set()
   );
   const [pickerYear, setPickerYear] = useState(year);
+
+  // 목록 스크롤을 되살리고, 펼친 호의 줄이 목록 안에 보이게(목록 안에서만 — 창 스크롤은 그대로). 휴대폰은 목록이 숨어 있어 건너뛴다
+  useLayoutEffect(() => {
+    const nav = railRef.current;
+    if (!nav || !issue || nav.clientHeight === 0) return;
+    nav.scrollTop = railTop;
+    const row = nav.querySelector<HTMLElement>(`[data-issue-id="${CSS.escape(issue.id)}"]`);
+    if (!row) return;
+    const top = row.getBoundingClientRect().top - nav.getBoundingClientRect().top;
+    if (top < 0 || top + row.offsetHeight > nav.clientHeight)
+      nav.scrollTop += top - (nav.clientHeight - row.offsetHeight) / 2;
+    // 도착한 호마다 한 번 — 목록을 넘겨 보는 동안 되돌리지 않는다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [issue?.id]);
 
   useLayoutEffect(() => {
     if (!focusTo || focusTo.id !== issue?.id) return;
@@ -127,13 +143,14 @@ export const BulletinPage = ({ issues, issue, basePath }: Props) => {
     <section
       ref={rootRef}
       aria-label="주보 열람"
-      // 다른 호를 받는 동안 — 낭독기에 알리고, 보던 호(머리 · 열람부)를 흐리게. 목록의 고름 표시는 이미 옮겨 갔다
-      aria-busy={loading || undefined}
       className="border-b1-border bg-b1-placeholder overflow-hidden rounded-2xl border max-md:-mx-1"
     >
+      {/* 다른 호를 받는 동안 보던 호(머리 · 열람부)만 흐리고 낭독기에 알린다 — 누른 목록은 그대로(고름 표시는 이미 옮겨 갔다) */}
       <div
+        aria-busy={loading || undefined}
         className={cn(
-          'border-b1-border bg-b1-surface duration-base flex items-center justify-between gap-3 border-b px-4 py-4 transition-opacity motion-reduce:transition-none md:px-6 md:py-5',
+          'border-b1-border bg-b1-surface flex items-center justify-between gap-3 border-b px-4 py-4 md:px-6 md:py-5',
+          DIM_BASE,
           loading && DIMMED
         )}
       >
@@ -179,6 +196,7 @@ export const BulletinPage = ({ issues, issue, basePath }: Props) => {
         {/* PC·태블릿: 연도별 접이식 목록. 바탕은 열람부 높이만큼 채우고 목록만 안에서 스크롤한다 — 호가 쌓여도 상자가 길어지지 않게 */}
         <div className="border-b1-border bg-b1-bg hidden border-r md:block">
           <nav
+            ref={railRef}
             aria-labelledby={railId}
             data-lenis-prevent
             className="max-h-[820px] [scrollbar-width:thin] overflow-y-auto px-3 py-5"
@@ -234,10 +252,8 @@ export const BulletinPage = ({ issues, issue, basePath }: Props) => {
         </div>
 
         <div
-          className={cn(
-            'duration-base min-w-0 px-3 py-4 transition-opacity motion-reduce:transition-none md:px-6 md:py-5',
-            loading && DIMMED
-          )}
+          aria-busy={loading || undefined}
+          className={cn('min-w-0 px-3 py-4 md:px-6 md:py-5', DIM_BASE, loading && DIMMED)}
         >
           <div className="flex items-center justify-between gap-2">
             <PageStepper
