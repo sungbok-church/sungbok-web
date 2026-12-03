@@ -429,7 +429,6 @@ export const BulletinPage = ({ issues, issue, basePath }: Props) => {
         open={viewerOpen}
         onOpenChange={setViewerOpen}
         title={`${longDate} 주보`}
-        subtitle="주보 크게 보기"
         images={issue.pages}
         index={page}
         onIndex={setPage}

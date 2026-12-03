@@ -5,6 +5,7 @@ import { previewCaption } from '@/domains/resources/api/resourceViewer';
 import { ImageViewer } from '@/shared/components/features/ImageViewer';
 import { PageStepper } from '@/shared/components/features/ViewerControls';
 import { FOCUS, OUTLINE_BTN } from '@/shared/components/ui/controlStyles';
+import { useDragPan } from '@/shared/lib/hooks/useDragPan';
 import { cn } from '@/shared/lib/utils';
 import { Maximize2 } from 'lucide-react';
 import Image from 'next/image';
@@ -31,6 +32,8 @@ interface Props {
 export const ResourceReader = ({ title, pages, page, onPage, hasFile, saveName }: Props) => {
   const [viewerOpen, setViewerOpen] = useState(false);
   const windowRef = useRef<HTMLDivElement>(null);
+  // 종이가 창보다 길면 마우스로 끌어 옮긴다(«크게 보기» 와 같은 손맛). 끌어 옮긴 누름은 종이 누름(크게 보기)이 아니다
+  const { dragging, canPan, handlers: dragHandlers } = useDragPan(windowRef);
   const count = pages.length;
   const current = pages[page] ?? pages[0];
 
@@ -70,13 +73,22 @@ export const ResourceReader = ({ title, pages, page, onPage, hasFile, saveName }
         tabIndex={0}
         role="group"
         aria-label="문서 미리보기"
-        className="focus-visible:ring-b1-accent max-h-[62vh] [scrollbar-width:thin] overflow-auto p-3 focus-visible:ring-2 focus-visible:outline-hidden focus-visible:ring-inset md:max-h-[min(70vh,790px)] md:p-5"
+        {...dragHandlers}
+        className={cn(
+          'focus-visible:ring-b1-accent max-h-[62vh] [scrollbar-width:thin] overflow-auto p-3 focus-visible:ring-2 focus-visible:outline-hidden focus-visible:ring-inset md:max-h-[min(70vh,790px)] md:p-5',
+          canPan && 'select-none'
+        )}
       >
         <button
           type="button"
           onClick={() => setViewerOpen(true)}
           aria-label={`${title} ${page + 1}쪽 크게 보기`}
-          className={cn('bg-b1-surface block w-full cursor-zoom-in shadow-sm', FOCUS)}
+          className={cn(
+            'bg-b1-surface block w-full shadow-sm',
+            // 넘치면 끌어 옮기는 손(누르면 그대로 크게 보기), 아니면 돋보기
+            canPan ? (dragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-zoom-in',
+            FOCUS
+          )}
         >
           <Image
             key={current.src}
@@ -84,6 +96,7 @@ export const ResourceReader = ({ title, pages, page, onPage, hasFile, saveName }
             width={current.width}
             height={current.height}
             alt={`${title} ${page + 1}쪽`}
+            draggable={false}
             unoptimized
             loading="eager"
             className="block h-auto w-full"
@@ -99,13 +112,14 @@ export const ResourceReader = ({ title, pages, page, onPage, hasFile, saveName }
         open={viewerOpen}
         onOpenChange={setViewerOpen}
         title={title}
-        subtitle="설교 시트지 크게 보기"
         images={pages}
         index={page}
         onIndex={onPage}
         alt={i => `${title} ${i + 1}쪽`}
         downloadName={saveName}
         noun="쪽"
+        // 세로로 긴 글 문서 — 100% 는 화면 높이가 아니라 읽기 좋은 폭에 맞춘다
+        fit="width"
       />
     </>
   );
