@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { DEFAULT_IMAGE_LIMITS, ZOOM_IMAGE_LIMITS } from '../lib/fileUpload';
 import type { FileItem } from '../lib/input/fileInput';
 import { type UploadDeps, useFileUploads } from './useFileUploads';
 
@@ -59,7 +60,7 @@ const makeDeps = (over: Partial<UploadDeps> = {}): UploadDeps => {
 const setup = (
   deps: UploadDeps,
   initial: FileItem[] = [],
-  opts: { max?: number; variants?: boolean } = {}
+  opts: { max?: number; variants?: boolean; zoomable?: boolean } = {}
 ) =>
   renderHook(() => {
     const [value, setValue] = useState<FileItem[]>(initial);
@@ -251,6 +252,23 @@ describe('useFileUploads — 폭별 파일', () => {
         [960, `bulletin/${LIST}/f3.jpg`],
       ],
     });
+  });
+
+  it('확대해서 보는 그림(zoomable)은 큰 한도로 줄인다 — 아니면 기본 한도', async () => {
+    const deps = makeDeps();
+    const { result } = setup(deps, [], { zoomable: true });
+    act(() => result.current.add([img('1.jpg')]));
+    await waitFor(() => expect(result.current.value).toHaveLength(1));
+    expect(deps.prepareImage).toHaveBeenCalledWith(expect.any(File), undefined, ZOOM_IMAGE_LIMITS);
+    const plain = makeDeps();
+    const other = setup(plain);
+    act(() => other.result.current.add([img('2.jpg')]));
+    await waitFor(() => expect(other.result.current.value).toHaveLength(1));
+    expect(plain.prepareImage).toHaveBeenCalledWith(
+      expect.any(File),
+      undefined,
+      DEFAULT_IMAGE_LIMITS
+    );
   });
 
   it('끄면 만들지 않는다', async () => {

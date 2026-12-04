@@ -14,7 +14,7 @@ import {
   videoLinkLabel,
 } from './resourceList';
 
-const page = (n: number) => ({ src: `/p/${n}.webp`, width: 1200, height: 1698 });
+const page = (n: number) => ({ src: `/p/${n}.webp`, width: 1200, height: 1698, variants: [] });
 const doc = (over: Partial<Resource> & Pick<Resource, 'id'>): Resource => ({
   status: 'published',
   section: 'sunday',
@@ -278,7 +278,7 @@ describe('downloadTarget — 내려받을 것', () => {
       id: 'x',
       title: '시트지',
       file: { url: `${S}/a/b.pdf`, name: '원본.pdf', kind: 'pdf' },
-      pages: [{ src: `${S}/a/c.webp`, width: 1, height: 1 }],
+      pages: [{ src: `${S}/a/c.webp`, width: 1, height: 1, variants: [] }],
     });
     expect(downloadTarget(r)?.href).toBe(`${S}/a/b.pdf?download=${encodeURIComponent('원본.pdf')}`);
     expect(downloadTarget({ ...r, file: undefined })?.href).toBe(

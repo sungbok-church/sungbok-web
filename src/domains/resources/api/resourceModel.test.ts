@@ -25,7 +25,16 @@ describe('toResource — 설교 시트지 한 건(공개 화면 · 관리자 미
           passage: '행 1:1',
           original: { kind: 'PDF', path: 'r/a.pdf', name: '사도행전.pdf' },
           pages: [
-            { kind: 'IMAGE', path: 'r/1.webp', width: 800, height: 1100 },
+            {
+              kind: 'IMAGE',
+              path: 'r/1.webp',
+              width: 2600,
+              height: 1838,
+              variants: [
+                [1280, 'r/1-1280.webp'],
+                [640, 'r/1-640.webp'],
+              ],
+            },
             { kind: 'IMAGE', path: 'r/2.webp', width: null, height: null },
           ],
         },
@@ -41,7 +50,18 @@ describe('toResource — 설교 시트지 한 건(공개 화면 · 관리자 미
       date: '2026-10-25',
       passage: '행 1:1',
       file: { url: url('r/a.pdf'), name: '사도행전.pdf', kind: 'pdf' },
-      pages: [{ src: url('r/1.webp'), width: 800, height: 1100 }],
+      // 페이지의 문서 칸은 폭별 파일(좁은 것부터), «크게 보기» 는 원본(src)
+      pages: [
+        {
+          src: url('r/1.webp'),
+          width: 2600,
+          height: 1838,
+          variants: [
+            [640, url('r/1-640.webp')],
+            [1280, url('r/1-1280.webp')],
+          ],
+        },
+      ],
       videoIds: ['YYW0D6JNrGQ'],
     });
   });

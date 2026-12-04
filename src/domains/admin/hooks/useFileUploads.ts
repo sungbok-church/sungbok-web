@@ -6,7 +6,12 @@ import {
   prepareImage,
 } from '@/domains/admin/components/features/FileListField/prepareImage';
 import { putFile } from '@/domains/admin/components/features/FileListField/putFile';
-import { type FileKind, uploadTypeOf } from '@/domains/admin/lib/fileUpload';
+import {
+  DEFAULT_IMAGE_LIMITS,
+  type FileKind,
+  uploadTypeOf,
+  ZOOM_IMAGE_LIMITS,
+} from '@/domains/admin/lib/fileUpload';
 import type { ContentMenu, FileItem } from '@/domains/admin/lib/input/fileInput';
 import { readSupabaseEnv } from '@/shared/api/supabase/env';
 import { toast } from '@/shared/components/ui/toast';
@@ -68,6 +73,7 @@ export const useFileUploads = ({
   max,
   unit = '개',
   variants = false,
+  zoomable = false,
   deps: givenDeps,
 }: {
   menuKey: ContentMenu;
@@ -79,8 +85,10 @@ export const useFileUploads = ({
   max?: number;
   /** 개수 단위(«장» · «개») — 한도 알림에 쓴다 */
   unit?: string;
-  /** 그림마다 폭별 파일도 만들어 올린다(홈 히어로 · 부서 사진, 설계 6.8) */
+  /** 그림마다 폭별 파일도 만들어 올린다(홈 히어로 · 부서 · 주보 · 앨범 · 시트지 쪽 그림, 설계 6.8) */
   variants?: boolean;
+  /** 확대해서 읽는 그림(주보 · 교회앨범 · 시트지 쪽) — 큰 한도(ZOOM_IMAGE_LIMITS)로 줄인다 */
+  zoomable?: boolean;
   deps?: UploadDeps;
 }) => {
   const [deps] = useState(() => givenDeps ?? realDeps());
@@ -147,9 +155,11 @@ export const useFileUploads = ({
       let size: { width: number | null; height: number | null } = { width: null, height: null };
       let resized = false;
       if (type.kind === 'IMAGE') {
-        const prepared = await deps.prepareImage(file).catch(() => {
-          throw new UploadError(MESSAGES.unreadable);
-        });
+        const prepared = await deps
+          .prepareImage(file, undefined, zoomable ? ZOOM_IMAGE_LIMITS : DEFAULT_IMAGE_LIMITS)
+          .catch(() => {
+            throw new UploadError(MESSAGES.unreadable);
+          });
         ({ blob, type: mime, resized } = prepared);
         size = { width: prepared.width, height: prepared.height };
       }
@@ -211,7 +221,7 @@ export const useFileUploads = ({
       onChangeRef.current(items.current);
       return resized;
     },
-    [deps, ensureList, menuKey, patch, variants]
+    [deps, ensureList, menuKey, patch, variants, zoomable]
   );
 
   /** 정한 파일들을 차례 뒤에 잇는다 — 다 끝나면 줄인 것이 있었는지 한 번 알린다 */

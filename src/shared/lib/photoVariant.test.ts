@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pickVariant, staticPhotoKey, type VariantLadder } from './photoVariant';
+import { pickVariant, placeholderOf, staticPhotoKey, type VariantLadder } from './photoVariant';
 
 const ORIGINAL = '/media/main01.webp';
 const LADDER: VariantLadder = [
@@ -45,5 +45,22 @@ describe('staticPhotoKey', () => {
 
   it('해시가 없는 주소(예상 밖 형식)는 그대로 준다 — 크기표에서 못 찾으면 원본을 쓴다', () => {
     expect(staticPhotoKey('/img/main01.webp')).toBe('/img/main01.webp');
+  });
+});
+
+describe('placeholderOf — «크게 보기» 가 원본을 받는 동안 깔아 둘 폭별 파일', () => {
+  const ladder: VariantLadder = [
+    [640, '/a-640.webp'],
+    [960, '/a-960.webp'],
+    [1280, '/a-1280.webp'],
+    [1920, '/a-1920.webp'],
+  ];
+  it('페이지가 이미 받았을 법한 것 — 1280 이상 가운데 가장 작은 것', () => {
+    expect(placeholderOf(ladder)).toBe('/a-1280.webp');
+  });
+  it('그만한 것이 없으면 가장 큰 것, 폭별 파일이 없으면 없음', () => {
+    expect(placeholderOf(ladder.slice(0, 2))).toBe('/a-960.webp');
+    expect(placeholderOf([])).toBeNull();
+    expect(placeholderOf(undefined)).toBeNull();
   });
 });

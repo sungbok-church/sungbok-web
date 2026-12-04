@@ -1,10 +1,13 @@
-// PDF → 쪽 그림(설계 6.8 — 설교 시트지의 미리보기 쪽). 브라우저가 쪽마다 긴 변 1700px 안팎의 WebP(못 만들면 JPEG)를 만든다.
+// PDF → 쪽 그림(설계 6.8 — 설교 시트지의 미리보기 쪽). 브라우저가 쪽마다 긴 변 2600px 안팎의 WebP(못 만들면 JPEG)를 만든다.
 // PDF.js(pdfjs-dist)는 PDF 를 고를 때만 불러온다(관리자 등록 화면 — 방문자 화면에 싣지 않는다). worker 는 같은 출처 파일.
 // 그리기는 브라우저에서만 되므로 deps 로 받는다 — 시험에서는 가짜를 넣는다.
-import { IMAGE_QUALITY } from '@/domains/admin/lib/fileUpload';
+import { ZOOM_IMAGE_LIMITS } from '@/domains/admin/lib/fileUpload';
 
-/** 쪽 그림의 긴 변(px) — 확대해서 읽을 수 있을 만큼(기존 자료의 쪽 그림 1200 · 1698 과 비슷) */
-export const PDF_PAGE_EDGE = 1700;
+/**
+ * 쪽 그림의 긴 변(px) — «크게 보기» 에서 200 ~ 300% 로 글자를 읽을 수 있을 만큼(2026-12-03 화질 계획, 예전 1700).
+ * 페이지의 문서 칸은 폭별 파일을 쓰고 이 원본은 «크게 보기» 만 받는다
+ */
+export const PDF_PAGE_EDGE = 2600;
 
 /** 긴 변이 maxEdge 가 되는 배율 */
 export const pdfRenderScale = (width: number, height: number, maxEdge: number) =>
@@ -30,7 +33,11 @@ type Options = {
 
 const toBlob = (canvas: HTMLCanvasElement, type: string) =>
   new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob(b => (b ? resolve(b) : reject(new Error('encode'))), type, IMAGE_QUALITY)
+    canvas.toBlob(
+      b => (b ? resolve(b) : reject(new Error('encode'))),
+      type,
+      ZOOM_IMAGE_LIMITS.quality
+    )
   );
 
 /** 브라우저의 PDF.js 로 연다 — 처음 부를 때만 라이브러리를 받는다 */

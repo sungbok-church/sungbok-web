@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { ZOOM_IMAGE_LIMITS } from '@/domains/admin/lib/fileUpload';
+
 import { makeVariants, prepareImage } from './prepareImage';
 
 const file = (type: string, name = 'a') => new File(['x'], name, { type });
@@ -26,6 +28,18 @@ describe('prepareImage', () => {
     const out = await prepareImage(file('image/jpeg'), d);
     expect(d.encode).toHaveBeenCalledWith(expect.any(File), 2000, 1500, 'image/webp', 0.85);
     expect(out).toMatchObject({ type: 'image/webp', width: 2000, height: 1500, resized: true });
+  });
+
+  it('확대해서 보는 그림(주보 · 앨범 · 시트지 쪽)은 긴 변 3000 · 화질 90% 까지 — 그 안이면 그대로', async () => {
+    const big = deps({ width: 4032, height: 3024 });
+    await prepareImage(file('image/jpeg'), big, ZOOM_IMAGE_LIMITS);
+    expect(big.encode).toHaveBeenCalledWith(expect.any(File), 3000, 2250, 'image/webp', 0.9);
+    // 예전 홈페이지 주보 원본(1969×1457 jpg) — 줄이지도 다시 만들지도 않는다
+    const scan = deps({ width: 1969, height: 1457 });
+    const f = file('image/jpeg');
+    const out = await prepareImage(f, scan, ZOOM_IMAGE_LIMITS);
+    expect(out).toMatchObject({ blob: f, width: 1969, resized: false });
+    expect(scan.encode).not.toHaveBeenCalled();
   });
 
   it('브라우저가 WebP 를 만들지 못하면(일부 Safari) JPEG 로', async () => {

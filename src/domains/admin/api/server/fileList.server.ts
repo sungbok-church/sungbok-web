@@ -46,7 +46,7 @@ export const writeFileList = async (
         bytes: f.bytes,
         original_name: f.originalName,
         alt: f.alt,
-        // 폭별 파일은 부서 · 히어로 사진만 — 없으면 칸을 비운다(기본값 null)
+        // 폭별 파일(폼이 variants 를 켠 그림만) — 없으면 칸을 비운다(기본값 null)
         ...(f.variants ? { variants: f.variants } : {}),
       }))
     );

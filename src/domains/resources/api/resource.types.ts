@@ -1,6 +1,7 @@
 // 자료실 자료(설교 시트지)의 모양 — 자료실 화면과 예배 영상의 «설교 시트지» 카드가 같은 자료를 쓴다.
 // 관리자 등록 → 유튜브 영상 id 연결 → 공개. 구조·연동 계획: .md/domains/resources.md
 import type { ContentStatus } from '@/shared/api/content.types';
+import type { UploadedPhoto } from '@/shared/lib/photoVariant';
 
 /** 자료실의 세 분류(메뉴와 1:1 — config/resourceSections). */
 export type ResourceSection = 'sunday' | 'series' | 'seasonal';
@@ -14,8 +15,8 @@ export type ResourceFile = {
   kind: 'pdf' | 'hwp';
 };
 
-/** 문서 한 쪽의 미리보기 그림(열람 화면이 보여 준다). */
-export type ResourcePage = { src: string; width: number; height: number };
+/** 쪽 그림 — 원본(«크게 보기») + 폭별 파일(페이지의 문서 칸, 없으면 원본) */
+export type ResourcePage = UploadedPhoto;
 
 export type Resource = {
   id: string;

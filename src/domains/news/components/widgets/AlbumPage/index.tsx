@@ -315,7 +315,6 @@ export const AlbumPage = ({ albums, album: loaded, basePath }: Props) => {
                 open={viewerShown}
                 onOpenChange={onViewerOpenChange}
                 title={album.title}
-                subtitle="화보 크게 보기"
                 images={images ?? [album.cover]}
                 index={viewerIndex}
                 onIndex={setViewerIndex}

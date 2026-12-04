@@ -5,6 +5,19 @@
 export const MAX_IMAGE_EDGE = 2000;
 /** 줄여서 다시 만들 때의 WebP · JPEG 품질 */
 export const IMAGE_QUALITY = 0.85;
+
+/** 올릴 때 그림을 줄이는 한도 — 긴 변(px) · 다시 만들 때의 품질 */
+export type ImageLimits = { maxEdge: number; quality: number };
+/** 보통 그림(홈 히어로 · 부서 · 로고 …) — 화면 폭에 맞춰 보는 사진 */
+export const DEFAULT_IMAGE_LIMITS: ImageLimits = {
+  maxEdge: MAX_IMAGE_EDGE,
+  quality: IMAGE_QUALITY,
+};
+/**
+ * 확대해서 읽는 그림(주보 · 교회앨범 · 설교 시트지 쪽) — «크게 보기» 에서 200 ~ 300% 로 글자를 읽는다(2026-12-03 화질 계획).
+ * 공개 화면은 폭별 파일을 쓰고 원본은 «크게 보기» 만 받아, 원본이 커져도 페이지는 무거워지지 않는다
+ */
+export const ZOOM_IMAGE_LIMITS: ImageLimits = { maxEdge: 3000, quality: 0.9 };
 /** Storage 버킷 — 공개 읽기 하나(reference.sql) */
 // 버킷 이름은 공개 화면과 같이 쓴다(shared/lib/storageUrl) — 관리자 파일들은 여기서 가져간다
 export { MEDIA_BUCKET } from '@/shared/lib/storageUrl';

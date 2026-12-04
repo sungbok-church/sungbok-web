@@ -21,6 +21,7 @@ type FileRow = {
   original_name?: string;
   width?: number | null;
   height?: number | null;
+  variants?: unknown;
 };
 type Row = {
   slug: string;
@@ -75,7 +76,7 @@ const readResources = async (): Promise<Resource[]> => {
     .from('resources')
     .select(
       // 묶음을 둘(원본 · 쪽) 가리키므로 연결 이름으로 나눠 읽는다
-      'slug, section, title, episode, date, year, passage, categories(label), file:file_lists!resources_file_list_id_fkey(files(path, kind, original_name, sort)), pages:file_lists!resources_pages_list_id_fkey(files(path, kind, width, height, sort)), resource_videos(video_id)'
+      'slug, section, title, episode, date, year, passage, categories(label), file:file_lists!resources_file_list_id_fkey(files(path, kind, original_name, sort)), pages:file_lists!resources_pages_list_id_fkey(files(path, kind, width, height, variants, sort)), resource_videos(video_id)'
     )
     .eq('status', 'PUBLISHED')
     .is('deleted_at', null)
