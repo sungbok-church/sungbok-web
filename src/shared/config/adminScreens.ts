@@ -12,6 +12,7 @@ export const ADMIN_SCREENS_READY: ReadonlySet<string> = new Set([
   'home-hero',
   'departments',
   'worship',
+  'worship-videos',
   'brand',
   'newcomers',
   'users',
@@ -45,6 +46,7 @@ export const ADMIN_WARM_ORDER: readonly string[] = [
   'home-hero',
   'departments',
   'worship',
+  'worship-videos',
   'brand',
 ];
 

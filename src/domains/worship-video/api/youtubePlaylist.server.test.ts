@@ -9,7 +9,7 @@ vi.mock('@/shared/api/youtubeApi.server', async importOriginal => ({
 
 import { YoutubeApiError, youtubeGet } from '@/shared/api/youtubeApi.server';
 
-import { fetchPlaylistRows, MAX_PLAYLIST_PAGES } from './youtubePlaylist.server';
+import { fetchPlaylistHead, fetchPlaylistRows, MAX_PLAYLIST_PAGES } from './youtubePlaylist.server';
 
 const get = vi.mocked(youtubeGet);
 
@@ -121,6 +121,15 @@ describe('fetchPlaylistRows — 재생목록 전체를 DB 에 넣을 줄로', ()
     get.mockImplementation(async () => ({ items: [item(`v${n++}`)], nextPageToken: 'again' }));
     await expect(fetchPlaylistRows(['PL-SUN'])).rejects.toThrow('재생목록이 너무 깁니다');
     expect(get).toHaveBeenCalledTimes(MAX_PLAYLIST_PAGES);
+  });
+
+  it('fetchPlaylistHead — 앞 한 쪽(50편)만, 뒤가 남아도 던지지 않는다(관리자 미리보기 — 1단위)', async () => {
+    get.mockResolvedValueOnce({ items: [item('a'), item('b')], nextPageToken: 'p2' });
+    const head = await fetchPlaylistHead('PL-SUN');
+    expect(head.map(r => r.video_id)).toEqual(['a', 'b']);
+    // 어느 재생목록에서 왔는지 붙여 준다(관리자 미리보기가 카테고리를 가른다)
+    expect(head.map(r => r.playlist_id)).toEqual(['PL-SUN', 'PL-SUN']);
+    expect(get).toHaveBeenCalledTimes(1);
   });
 
   it('유튜브 실패는 그대로 던진다 — 반쪽 목록을 돌려주지 않는다(받은 만큼으로 DB 를 바꾸면 나머지가 지워진다)', async () => {

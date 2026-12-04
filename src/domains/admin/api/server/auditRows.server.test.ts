@@ -58,6 +58,26 @@ describe('referenceNames', () => {
     expect(names).toEqual({ [M1]: '주보', [G1]: '콘텐츠 담당', [U1]: '홍길동' });
   });
 
+  it('예배 영상 — 카테고리 id 는 카테고리 이름(공통 분류에 없으면), 재생목록 id 는 채널 재생목록 이름', async () => {
+    const C1 = '01a1f5c5-0000-7000-8000-0000000000d1';
+    const PL = 'PLE3XUsm60vXRJfKfjTduV4HPOhLx7xa5b';
+    const tables: Record<string, unknown[]> = {
+      categories: [],
+      video_categories: [{ id: C1, name: '에스라 강해' }],
+      youtube_channel_playlists: [{ playlist_id: PL, title: '에스라 강해 재생목록' }],
+    };
+    const client = {
+      from: (t: string) => ({
+        select: () => ({ in: async () => ({ data: tables[t] ?? [], error: null }) }),
+      }),
+      rpc: vi.fn(),
+    };
+    const names = await referenceNames(client as never, [
+      { changes: { category_id: C1, playlist_id: PL, sort: 10 } },
+    ]);
+    expect(names).toEqual({ [C1]: '에스라 강해', [PL]: '에스라 강해 재생목록' });
+  });
+
   it('글의 파일 묶음 칸(쪽 · 사진 · 파일)은 «파일 n개(앞 두 파일 이름 외 n)» 로 — 같은 장수로 바꿔 끼워도 다르게 보인다, 정리돼 없어진 묶음은 «파일 정리됨»', async () => {
     const L1 = '01a1f5c5-0000-7000-8000-0000000000c1';
     const L2 = '01a1f5c5-0000-7000-8000-0000000000c2';

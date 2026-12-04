@@ -39,6 +39,21 @@ afterEach(() => {
 });
 
 describe('loadSiteNav', () => {
+  it('관리자에서 더한 분류(BUILTIN 이 아닌 종류)는 코드에 없어도 메뉴에 넣는다', async () => {
+    m.rows = [
+      {
+        path: '/worship/dawn',
+        label: null,
+        default_label: '새벽예배',
+        kind: 'VIDEO',
+        sort: 50,
+        is_active: true,
+      },
+    ];
+    const worship = (await loadSiteNav()).find(s => s.slug === 'worship');
+    expect(worship?.children?.at(-1)).toEqual({ label: '새벽예배', slug: 'dawn' });
+  });
+
   it('홈페이지 메뉴 줄을 읽어 코드 메뉴에 덮어쓴다', async () => {
     m.rows = [
       { path: '/about', label: '우리 교회', sort: 10, is_active: true },

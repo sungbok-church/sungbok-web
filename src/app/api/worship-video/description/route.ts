@@ -1,6 +1,7 @@
 import { type NextRequest } from 'next/server';
 
 import { fetchSermonDescription } from '@/domains/worship-video/api/worshipVideo.server';
+import { isKnownVideoPage } from '@/domains/worship-video/api/videoPages.server';
 import { isVideoPage } from '@/domains/worship-video/config/worshipPages';
 import { errorResponse, okResponse } from '@/shared/api/result';
 import { upstreamErrorResponse } from '@/shared/api/upstreamStatus.server';
@@ -12,6 +13,8 @@ export async function GET(req: NextRequest) {
   const videoId = req.nextUrl.searchParams.get('v');
   if (!isVideoPage(page))
     return errorResponse('INVALID_INPUT', { fields: { page: ['없는 페이지입니다.'] } });
+  // 모양은 맞아도 없는 분류(지웠거나 지어낸 이름) — 서버 캐시 · DB 를 부르지 않는다
+  if (!(await isKnownVideoPage(page))) return errorResponse('NOT_FOUND');
   if (!videoId)
     return errorResponse('INVALID_INPUT', { fields: { v: ['영상 id 가 필요합니다.'] } });
 

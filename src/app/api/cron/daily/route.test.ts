@@ -10,6 +10,8 @@ vi.mock('@/domains/worship-video/api/youtubeSync.server', () => ({
 vi.mock('@/shared/api/supabase/adminClient.server', () => ({
   createSupabaseAdminClient: () => m.client,
 }));
+const cache = vi.hoisted(() => ({ revalidateTag: vi.fn() }));
+vi.mock('next/cache', () => ({ revalidateTag: cache.revalidateTag }));
 const connection = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock('next/server', async importOriginal => ({
   ...(await importOriginal<typeof import('next/server')>()),
@@ -55,6 +57,13 @@ describe('GET /api/cron/daily', () => {
     expect(await r.json()).toEqual({ ok: true, skipped: 'not-production' });
     expect(m.run).not.toHaveBeenCalled();
     expect(videos.sync).not.toHaveBeenCalled();
+  });
+
+  it('받은 분류의 공개 영상 캐시를 바로 지운다(받기 전에 그려 둔 빈 · 옛 목록이 남지 않게)', async () => {
+    videos.sync.mockResolvedValue({ sunday: 'synced', friday: 'unchanged', weekday: 'failed' });
+    await call('Bearer s3cret-value');
+    expect(cache.revalidateTag).toHaveBeenCalledWith('video-page-sunday', { expire: 0 });
+    expect(cache.revalidateTag).toHaveBeenCalledTimes(1);
   });
 
   it('비밀 값이 설정되지 않았으면 누구도 부르지 못한다', async () => {

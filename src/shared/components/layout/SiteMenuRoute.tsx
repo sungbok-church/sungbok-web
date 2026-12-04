@@ -19,3 +19,22 @@ export const siteMenuRoute = (path: string) => ({
     return children;
   },
 });
+
+type PageParams = { params: Promise<{ page: string }> };
+
+/**
+ * 관리자에서 더하는 분류의 레이아웃(ADR 0034) — 분류 페이지가 `<메뉴>/[page]` 한 곳이라 주소의 분류 이름으로 같은 판정을 한다.
+ * 그 분류가 없거나 꺼져 있으면 없는 페이지(404), 제목은 분류 이름.
+ */
+export const siteMenuPageRoute = (section: string) => ({
+  generateMetadata: async ({ params }: PageParams): Promise<Metadata> => {
+    const { page } = await params;
+    const label = menuLabel(await loadSiteNav(), `/${section}/${page}`);
+    return label ? { title: `${label} | 성복교회` } : {};
+  },
+  Layout: async ({ children, params }: PageParams & { children: ReactNode }) => {
+    const { page } = await params;
+    if (!menuLabel(await loadSiteNav(), `/${section}/${page}`)) notFound();
+    return children;
+  },
+});

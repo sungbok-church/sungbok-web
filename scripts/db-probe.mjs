@@ -87,6 +87,8 @@ for (const t of [
   'group_permissions',
   'submission_attempts',
   'youtube_sync',
+  // 채널 재생목록 사본 — 관리자 «재생목록 고르기» 만 읽는다
+  'youtube_channel_playlists',
   'groups',
 ]) {
   const r = await req(`/rest/v1/${t}?select=*`);
@@ -112,10 +114,27 @@ for (const fn of [
   });
   check('방문자: private 함수는 API 에 없음', r.status >= 400, `HTTP ${r.status}`);
 }
-// 유튜브 동기화 함수 — 실제 인자로 불러야 «함수 없음(404)» 이 아니라 권한으로 막혔는지 본다
+// 유튜브 동기화 · 영상 분류 함수 — 실제 인자로 불러야 «함수 없음(404)» 이 아니라 권한으로 막혔는지 본다
+// (replace_youtube_videos 의 줄은 (재생목록, 영상)마다 하나 — playlist_id 칸, DB 가 영상마다 playlist_ids 로 모은다)
+const PROBE_ROW = {
+  video_id: 'aaaaaaaaaaa',
+  playlist_id: 'PL-probe',
+  position: 0,
+  title: 'x',
+  thumbnail: 'x',
+  poster: 'x',
+};
 for (const [fn, body] of [
   ['claim_youtube_sync', { p_page: 't-probe', p_every: '0' }],
-  ['replace_youtube_videos', { p_page: 't-probe', p_rows: [] }],
+  ['replace_youtube_videos', { p_page: 't-probe', p_rows: [PROBE_ROW], p_counts: {} }],
+  [
+    'replace_channel_playlists',
+    { p_rows: [{ playlist_id: 'PL-probe', title: 'x', item_count: 1, thumbnail: '' }] },
+  ],
+  [
+    'save_video_menu',
+    { p_id: null, p_seen: null, p_parent: 'worship', p_slug: 't-probe', p_label: 'x' },
+  ],
 ]) {
   const r = await req(`/rest/v1/rpc/${fn}`, { method: 'POST', body });
   check(

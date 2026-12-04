@@ -45,6 +45,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { ArrowDownIcon, ArrowUpIcon, GripVerticalIcon, LockIcon, Trash2Icon } from 'lucide-react';
+import { IntentLink } from '@/domains/admin/components/features/IntentLink';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useOptimistic, useRef, useState } from 'react';
 
@@ -68,6 +69,10 @@ export type SortableRow = {
   updatedAt: string;
   /** 지울 수 있는 줄(한 번도 쓰이지 않음 + 삭제 권한 — DB 의 deletable) — 분류 · 코드만 */
   deletable?: boolean;
+  /** 이름을 누르면 여는 수정 화면(관리자에서 더한 홈페이지 분류 — ADR 0034). 이름을 줄에서 고치지 않을 때만 */
+  href?: string;
+  /** 이름 옆 작은 글(분류의 종류 — «영상») */
+  note?: string;
 };
 
 const ACTIONS = {
@@ -485,9 +490,14 @@ const RowFields = ({
               className="max-w-xs"
             />
           </>
+        ) : row.href ? (
+          <IntentLink href={row.href} className="font-medium underline-offset-4 hover:underline">
+            {row.label || row.defaultLabel}
+          </IntentLink>
         ) : (
           <span className="font-medium">{row.label || row.defaultLabel}</span>
         )}
+        {row.note && <span className="text-muted-foreground ml-2 text-xs">{row.note}</span>}
         {showDetail && row.detail && (
           <p className="text-muted-foreground mt-1 truncate text-xs sm:hidden">{row.detail}</p>
         )}

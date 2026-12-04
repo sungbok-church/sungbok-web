@@ -31,10 +31,12 @@ import { BulletinPage } from '@/domains/news/components/widgets/BulletinPage';
 import { SermonWatchPage } from '@/domains/worship-video/components/features/SermonWatchPage';
 import { readSupabaseEnv } from '@/shared/api/supabase/env';
 import { useEffect, useState } from 'react';
+
+import { WorshipListPreview } from './WorshipListPreview';
 import { HOME_LP_STAGE } from '@/domains/home/components/widgets/RecentSermons/data';
 import { toAlbumRef, toIssueRef } from '@/domains/news/api/newsModel';
 
-/** 저장 전 값을 공개 화면 부품 그대로 — 주보는 주보 화면, 교회앨범은 앨범 화면, 주일광고 · 성복의 뜰은 «영상 한 편» 화면 */
+/** 저장 전 값을 공개 화면 부품 그대로 — 주보는 주보 화면, 교회앨범은 앨범 화면, 주일광고 · 성복의 뜰은 «영상 한 편» 화면, 예배 영상은 «설교 목록» */
 const Preview = ({
   payload,
   target,
@@ -110,6 +112,7 @@ const Preview = ({
     );
     return <ResourceViewPage resource={resource} videoLinks={videoLinks} backLink={false} />;
   }
+  if (payload.menu === 'worship-videos') return <WorshipListPreview values={payload.values} />;
   if (payload.menu === 'album') {
     const album = toPreviewAlbum(payload.values, readSupabaseEnv()?.url ?? '');
     return album.images.length > 0 ? (

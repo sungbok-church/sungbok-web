@@ -1,4 +1,5 @@
 import {
+  fetchCategoryOrder,
   fetchSermonDescription,
   fetchSermonLibrary,
 } from '@/domains/worship-video/api/worshipVideo.server';
@@ -18,12 +19,15 @@ export default async function SermonWatch({ page, videoId }: { page: VideoPage; 
   const [data, sheets] = await Promise.all([
     loadForPage(
       async () => {
-        const sermons = await fetchSermonLibrary(page);
+        const [sermons, chipOrder] = await Promise.all([
+          fetchSermonLibrary(page),
+          fetchCategoryOrder(page),
+        ]);
         const found = sermons.some(s => s.id === videoId);
         const description = found
           ? ((await fetchSermonDescription(page, videoId)) ?? '')
           : undefined;
-        return { sermons, found, description };
+        return { sermons, chipOrder, found, description };
       },
       { keepPrevious: false }
     ),
@@ -41,6 +45,7 @@ export default async function SermonWatch({ page, videoId }: { page: VideoPage; 
       videoId={videoId}
       sheets={sheets}
       sermons={data?.sermons}
+      chipOrder={data?.chipOrder}
       description={data?.description}
     />
   );

@@ -54,6 +54,8 @@ create type public.hero_media_kind   as enum ('PHOTO', 'YOUTUBE');
 create type public.department_slug   as enum ('INFANT', 'KINDERGARTEN', 'LOWER_ELEMENTARY', 'ELEMENTARY',
                                               'MIDDLE', 'HIGH', 'YOUNG_ADULT', 'ENGLISH');
 create type public.worship_day       as enum ('SUNDAY', 'DAWN', 'WEDNESDAY', 'FRIDAY');
+-- 홈페이지 분류(메뉴 안 항목)의 종류(ADR 0034) — BUILTIN: 코드로 만든 페이지, VIDEO: 유튜브 재생목록을 연결한 영상 페이지
+create type public.site_page_kind    as enum ('BUILTIN', 'VIDEO');
 
 -- ----------------------------------------------------------------------------
 -- id 생성 — uuid v7(RFC 9562). Postgres 18 의 내장 uuidv7() 이 Supabase 에 열리면 본문만
@@ -126,8 +128,10 @@ create table public.user_groups (
 );
 create index user_groups_group_id_idx on public.user_groups (group_id);
 
--- 메뉴. 행은 reference.sql 로만 들어간다(메뉴 하나 = 화면 코드 하나). 화면에서는 label · is_active · sort 만 바꾼다
+-- 메뉴. 행은 reference.sql 로 들어간다(메뉴 하나 = 화면 코드 하나). 화면에서는 label · is_active · sort 만 바꾼다
 -- (private.guard_menus). label 이 비면 default_label 을 쓴다(«기본 이름으로» = label 을 비운다).
+-- 예외: 홈페이지 메뉴 안의 분류 중 화면이 이미 있는 종류(kind — 지금은 VIDEO)는 화면에서 더하고 지운다(ADR 0034).
+-- 메뉴의 child_kinds 가 그 밑에 더할 수 있는 종류다(예배 = {VIDEO}).
 -- actions 는 그 화면에 있는 기능 — 권한 화면(그룹 × 기능 표)이 이 목록을 읽어 그린다.
 create table public.menus (
   id            uuid primary key default private.uuid_v7(),
@@ -143,6 +147,10 @@ create table public.menus (
   -- 끌 수 없는 메뉴(사용자 · 그룹 · 메뉴 관리, 홈이 고정 링크로 가리키는 페이지).
   is_locked     boolean not null default false,
   actions       public.permission_action[] not null default '{}',
+  -- 홈페이지 분류의 종류(BUILTIN: 코드로 만든 페이지 — reference.sql 로만, VIDEO: 화면에서 더하고 지운다)
+  kind          public.site_page_kind not null default 'BUILTIN',
+  -- 이 메뉴 밑에 화면에서 더할 수 있는 분류 종류(reference.sql 로만)
+  child_kinds   public.site_page_kind[] not null default '{}',
   created_at    timestamptz not null default now(),
   created_by    uuid,
   updated_at    timestamptz not null default now(),
@@ -155,9 +163,47 @@ create table public.menus (
   check (path is not null or cardinality(actions) = 0),
   check (area = 'ADMIN' or cardinality(actions) = 0),
   -- 홈페이지 메뉴 이름은 짧게 — 위쪽 메뉴(대메뉴)는 한 줄에 여섯 개가 로고와 함께 놓이고, 하위는 펼침 열 · 페이지 제목이 된다.
-  check (area = 'ADMIN' or char_length(label) <= case when parent_id is null then 8 else 20 end)
+  check (area = 'ADMIN' or char_length(label) <= case when parent_id is null then 8 else 20 end),
+  -- 화면에서 만든 분류는 처음 이름(default_label)도 같은 한도
+  check (kind = 'BUILTIN' or char_length(default_label) <= 20),
+  check (kind = 'BUILTIN' or (area = 'SITE' and parent_id is not null)),
+  check (area = 'SITE' or cardinality(child_kinds) = 0)
 );
 create index menus_parent_idx on public.menus (parent_id, area, sort);
+
+-- 영상 분류의 카테고리(ADR 0034) — 공개 영상 목록 위의 고르기 단추. 관리자 «예배 영상» 에서 save_video_categories 로 고친다.
+-- 분류를 지우면 함께 지워진다. 이름은 한 분류 안에서 겹치지 않는다(저장 한 번에 두 이름을 맞바꿀 수 있게 끝에서 검사).
+create table public.video_categories (
+  id         uuid primary key default private.uuid_v7(),
+  menu_id    uuid not null references public.menus (id) on delete cascade,
+  name       text not null check (char_length(name) between 1 and 20 and name = btrim(name)),
+  sort       integer not null default 0,
+  created_at timestamptz not null default now(),
+  created_by uuid,
+  updated_at timestamptz not null default now(),
+  updated_by uuid,
+  unique (menu_id, name) deferrable initially deferred,
+  unique (id, menu_id)
+);
+create index video_categories_menu_idx on public.video_categories (menu_id, sort);
+
+-- 카테고리 ↔ 유튜브 재생목록 — 카테고리 하나에 재생목록 여럿. 분류(menu_id)는 카테고리의 분류와 같아야 한다(받기 · 변경 이력이
+-- 분류로 묶는다). 카테고리를 지우면 함께 지워진다.
+create table public.video_playlists (
+  id          uuid primary key default private.uuid_v7(),
+  menu_id     uuid not null,
+  category_id uuid not null,
+  playlist_id text not null check (playlist_id ~ '^[A-Za-z0-9_-]{10,64}$'),
+  sort        integer not null default 0,
+  created_at  timestamptz not null default now(),
+  created_by  uuid,
+  updated_at  timestamptz not null default now(),
+  updated_by  uuid,
+  foreign key (category_id, menu_id) references public.video_categories (id, menu_id) on delete cascade,
+  unique (category_id, playlist_id)
+);
+create index video_playlists_menu_idx on public.video_playlists (menu_id);
+create index video_playlists_category_idx on public.video_playlists (category_id, menu_id);
 
 -- 그룹의 권한 한 칸 = «메뉴 + 기능». action 은 그 메뉴의 actions 안의 값이어야 한다(private.guard_group_permissions).
 create table public.group_permissions (
@@ -555,8 +601,9 @@ create index submission_attempts_at_idx on public.submission_attempts (at);
 
 -- 유튜브 재생목록에서 받아 둔 영상(묶음 E — .md/specs/2026-11-25-videos-from-youtube-plan.md). 영상은 유튜브만 관리한다 —
 -- 이 표는 사이트가 빨리 읽고 쿼터 · 유튜브 장애가 화면에 닿지 않게 받아 둔 사본이다. 유튜브 값만 담고(제목 · 설명 원문),
--- 시리즈 · 회차 · 설교일 같은 것은 읽을 때 뽑는다. page = 영상 페이지 이름(sunday 등 — config/worshipPages). 같은 영상이
--- 두 페이지에 있으면 두 줄. 누구나 읽고, 쓰기는 서버 전용 키(replace_youtube_videos)만.
+-- 시리즈 · 회차 · 설교일 같은 것은 읽을 때 뽑는다. page = 영상 분류의 주소 마지막 조각(sunday 등 — 메뉴의 VIDEO 분류,
+-- ADR 0034). 같은 영상이 두 페이지에 있으면 두 줄, 한 페이지의 두 재생목록에 있으면 앞 재생목록의 한 줄.
+-- 누구나 읽고, 쓰기는 서버 전용 키(replace_youtube_videos)만. 분류를 지우면 그 페이지 줄도 지운다(forget_video_menu).
 create table public.youtube_videos (
   page         text not null check (page ~ '^[a-z][a-z0-9-]*$'),
   video_id     text not null check (video_id ~ '^[A-Za-z0-9_-]{11}$'),
@@ -571,15 +618,31 @@ create table public.youtube_videos (
   thumbnail    text not null,
   poster       text not null,
   synced_at    timestamptz not null default now(),
+  -- 이 영상이 든 재생목록(이 분류에 연결된 것만, video_playlists.playlist_id) — 카테고리를 가른다(한 영상이 여러 카테고리에)
+  playlist_ids text[] not null default '{}',
   primary key (page, video_id)
 );
 create index youtube_videos_page_position_idx on public.youtube_videos (page, position);
 
 -- 페이지마다 마지막으로 받은 때 · 받는 중인 때 — 여러 서버가 동시에 받지 않게(claim_youtube_sync). 서버 전용 키만.
+-- item_counts = 마지막으로 받은 때 재생목록마다의 영상 수({재생목록 id: 수}) — 수가 그대로인 재생목록은 다시 받지 않는다.
 create table public.youtube_sync (
-  page       text primary key check (page ~ '^[a-z][a-z0-9-]*$'),
-  synced_at  timestamptz,
-  claimed_at timestamptz
+  page        text primary key check (page ~ '^[a-z][a-z0-9-]*$'),
+  synced_at   timestamptz,
+  claimed_at  timestamptz,
+  item_counts jsonb not null default '{}'
+);
+
+-- 교회 유튜브 채널의 재생목록(ADR 0034) — 관리자 «예배 영상» 이 카테고리에 넣을 재생목록을 고를 때 읽는다(화면을 열 때마다
+-- 유튜브를 부르지 않게). 매일 받기와 화면의 [새로 고침]이 통째로 바꾼다(replace_channel_playlists — 서버 전용 키).
+create table public.youtube_channel_playlists (
+  playlist_id text primary key check (playlist_id ~ '^[A-Za-z0-9_-]{10,64}$'),
+  title       text not null,
+  item_count  integer not null default 0,
+  thumbnail   text,
+  -- 채널의 재생목록 순서(0 부터)
+  position    integer not null,
+  synced_at   timestamptz not null default now()
 );
 
 -- 변경 이력 — 추가만 한다(수정 · 삭제 권한을 아무에게도 주지 않는다).
@@ -1188,6 +1251,149 @@ begin
 end
 $$;
 
+-- 영상 분류 저장(메뉴 관리 › 분류, ADR 0034) — 이름 · 영문 주소만. 카테고리 · 재생목록은 «예배 영상» 화면(save_video_categories).
+-- p_id 가 비면 p_parent(홈페이지 메뉴 key) 밑에 p_slug(영문 주소)로 새로 만든다(맨 뒤 순서, 켜진 채로).
+-- 고칠 때 화면을 연 때의 수정 시각(p_seen)과 지금이 다르면 저장하지 않고 null(충돌). 저장한 분류 id 를 돌려준다.
+-- 부르는 사람의 권한으로 돈다(security invoker — 막는 것은 행 권한 · guard_menus).
+create function public.save_video_menu(
+  p_id uuid, p_seen timestamptz, p_parent text, p_slug text, p_label text
+) returns uuid
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_target uuid := p_id;
+  v_parent record;
+  v_label text := btrim(coalesce(p_label, ''));
+begin
+  if not private.has_permission('menus', 'UPDATE') then
+    raise exception '수정 권한이 없습니다' using errcode = '42501';
+  end if;
+
+  if v_target is null then
+    select m.id, m.path into v_parent
+      from public.menus m
+     where m.area = 'SITE' and m.key = p_parent and m.parent_id is null;
+    insert into public.menus (area, key, parent_id, default_label, path, sort, kind)
+    values ('SITE', p_parent || '-' || p_slug, v_parent.id, v_label, v_parent.path || '/' || p_slug,
+            coalesce((select max(m.sort) from public.menus m where m.parent_id = v_parent.id), 0) + 10,
+            'VIDEO')
+    returning id into v_target;
+  else
+    update public.menus m
+       set label = nullif(v_label, m.default_label)
+     where m.id = v_target and m.kind = 'VIDEO' and m.updated_at = p_seen;
+    if not found then
+      return null;
+    end if;
+  end if;
+  return v_target;
+end
+$$;
+
+-- 분류의 카테고리 지금 모양 — [{id, name, playlists: [재생목록 id, …]}, …] 순서대로. save_video_categories 의 충돌 판정과
+-- 화면(연 때의 모양을 그대로 돌려보낸다)이 같은 모양을 쓴다.
+create function private.video_categories_state(p_menu uuid) returns jsonb
+language sql stable
+set search_path = ''
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'id', c.id,
+           'name', c.name,
+           'playlists', coalesce((select jsonb_agg(p.playlist_id order by p.sort, p.playlist_id)
+                                    from public.video_playlists p where p.category_id = c.id), '[]'::jsonb)
+         ) order by c.sort, c.id), '[]'::jsonb)
+    from public.video_categories c
+   where c.menu_id = p_menu
+$$;
+
+-- 예배 영상 › 분류의 카테고리 저장(ADR 0034) — 카테고리(이름 · 순서)와 카테고리마다의 재생목록(순서)을 한 트랜잭션에.
+-- p_categories = [{id: 있던 카테고리면 그 id · 새것이면 null, name, playlists: [재생목록 id, …]}, …] 화면 순서대로.
+-- 목록에 없는 카테고리는 지우고(재생목록 연결도), 그대로인 줄은 고치지 않는다(변경 이력이 늘지 않게).
+-- p_seen = 화면을 연 때의 모양(video_categories_state) — 지금과 다르면(그사이 다른 사람이 저장) 저장하지 않고 false.
+-- 같은 분류를 동시에 저장하면 차례로 돈다(분류마다 잠금). 부르는 사람의 권한으로 돈다(security invoker — 행 권한).
+create function public.save_video_categories(p_menu uuid, p_seen jsonb, p_categories jsonb) returns boolean
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_cat jsonb;
+  v_sort integer;
+  v_id uuid;
+begin
+  if not private.has_permission('worship-videos', 'UPDATE') then
+    raise exception '수정 권한이 없습니다' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public.menus m where m.id = p_menu and m.kind = 'VIDEO') then
+    raise exception '없는 분류입니다' using errcode = 'P0002';
+  end if;
+  if p_categories is null or jsonb_typeof(p_categories) <> 'array' then
+    raise exception '카테고리 목록이 아닙니다' using errcode = '22023';
+  end if;
+  if jsonb_array_length(p_categories) > 20 then
+    raise exception '카테고리는 20개까지입니다' using errcode = '23514';
+  end if;
+  if exists (select 1 from jsonb_array_elements(p_categories) x
+              where jsonb_typeof(x -> 'playlists') is distinct from 'array'
+                 or jsonb_array_length(x -> 'playlists') > 10
+                 or (select count(distinct y) from jsonb_array_elements_text(x -> 'playlists') y)
+                    <> jsonb_array_length(x -> 'playlists')) then
+    raise exception '카테고리마다 재생목록은 10개까지, 같은 재생목록은 한 번만입니다' using errcode = '23514';
+  end if;
+  -- 이름이 겹치면 바로 알린다(표의 겹침 검사는 맞바꾸기를 위해 트랜잭션 끝에서 하므로 함수 안에서는 보이지 않는다)
+  if (select count(distinct btrim(x ->> 'name')) from jsonb_array_elements(p_categories) x)
+     <> jsonb_array_length(p_categories) then
+    raise exception '같은 이름의 카테고리가 있습니다' using errcode = '23505';
+  end if;
+
+  -- 있던 카테고리는 이 분류의 것만, 한 번씩(다른 분류의 카테고리를 끌어와 그 재생목록을 지우지 못하게)
+  if exists (select 1 from jsonb_array_elements(p_categories) x
+              where nullif(x ->> 'id', '') is not null
+                and not exists (select 1 from public.video_categories c
+                                 where c.id::text = x ->> 'id' and c.menu_id = p_menu))
+     or (select count(*) from jsonb_array_elements(p_categories) x where nullif(x ->> 'id', '') is not null)
+        <> (select count(distinct x ->> 'id') from jsonb_array_elements(p_categories) x
+             where nullif(x ->> 'id', '') is not null) then
+    raise exception '이 분류의 카테고리가 아닙니다' using errcode = '22023';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended('save_video_categories:' || p_menu::text, 0));
+  if private.video_categories_state(p_menu) is distinct from coalesce(p_seen, '[]'::jsonb) then
+    return false;
+  end if;
+
+  delete from public.video_categories c
+   where c.menu_id = p_menu
+     and not exists (select 1 from jsonb_array_elements(p_categories) x where x ->> 'id' = c.id::text);
+
+  for v_cat, v_sort in
+    select x, (o * 10)::integer from jsonb_array_elements(p_categories) with ordinality as t (x, o)
+  loop
+    v_id := nullif(v_cat ->> 'id', '')::uuid;
+    if v_id is null then
+      insert into public.video_categories (menu_id, name, sort)
+      values (p_menu, btrim(v_cat ->> 'name'), v_sort)
+      returning id into v_id;
+    else
+      update public.video_categories c
+         set name = btrim(v_cat ->> 'name'), sort = v_sort
+       where c.id = v_id and c.menu_id = p_menu
+         and (c.name, c.sort) is distinct from (btrim(v_cat ->> 'name'), v_sort);
+    end if;
+
+    delete from public.video_playlists p
+     where p.category_id = v_id and p.menu_id = p_menu
+       and not exists (select 1 from jsonb_array_elements_text(v_cat -> 'playlists') y where y = p.playlist_id);
+    insert into public.video_playlists (menu_id, category_id, playlist_id, sort)
+    select p_menu, v_id, y, (o * 10)::integer
+      from jsonb_array_elements_text(v_cat -> 'playlists') with ordinality as t (y, o)
+    on conflict (category_id, playlist_id) do update set sort = excluded.sort
+     where public.video_playlists.sort is distinct from excluded.sort;
+  end loop;
+  return true;
+end
+$$;
+
 -- 끌어서 옮긴 순서를 한 번에 저장(메뉴 관리 · 분류 관리 · 코드 관리). p_ids 는 한 무리(메뉴: 같은 영역 · 같은 상위 메뉴,
 -- 분류 · 코드: 같은 묶음)의 모든 줄을 새 순서대로 — 빠지거나 더 있거나 겹치거나 다른 무리가 섞이면 아무것도 바꾸지 않고 오류.
 -- 순서 값은 10, 20, 30 … 으로 다시 매기고 값이 바뀐 줄만 고친다(그대로인 줄은 수정 시각 · 변경 이력이 남지 않는다).
@@ -1441,6 +1647,8 @@ begin
     when 'groups'            then 'groups'
     when 'group_permissions' then 'groups'
     when 'menus'             then 'menus'
+    when 'video_categories'  then 'worship-videos'
+    when 'video_playlists'   then 'worship-videos'
     when 'categories'        then 'categories'
     when 'codes'             then 'codes'
   end;
@@ -1604,15 +1812,51 @@ begin
 end
 $$;
 
--- 메뉴는 화면에서 이름 · 사용 여부 · 순서만 바꾼다. 나머지는 reference.sql(사람 없음)로만.
+-- 메뉴는 화면에서 이름 · 사용 여부 · 순서만 바꾼다(영상 분류의 카테고리는 다른 표 — video_categories). 나머지는 reference.sql(사람 없음)로만.
 -- 사용 여부(켜기 · 끄기)는 «전체 관리» 만 — 권한은 메뉴가 켜져 있을 때만 살아 있어서(user_has_permission),
 -- 켜면 잠자던 내 권한이 깨어나고 끄면 모두의 권한이 빠진다(내 권한은 «전체 관리» 만 바꾼다, guard_group_permissions).
+-- 예외(ADR 0034): 홈페이지 메뉴 밑에 그 메뉴의 child_kinds 에 있는 종류의 분류를 더하고, 그렇게 만든 분류는 지운다
+-- (코드로 만든 페이지 · 잠긴 분류는 못 지운다 — 끄기만). 더할 때 주소는 «메뉴 주소/영문 주소», key 는 «메뉴 key-영문 주소» 이고
+-- 만든 뒤로 바꾸지 않는다(공유된 링크 · 검색이 깨지지 않게). 영문 주소는 영상 페이지 이름(youtube_videos.page)이라
+-- 영상 분류끼리 · 교회소식 영상 메뉴(announcements · garden)와 겹치지 않는다.
 create function private.guard_menus() returns trigger
 language plpgsql
 set search_path = ''
 as $$
+declare
+  parent record;
+  slug text;
 begin
   if (select auth.uid()) is null then
+    return coalesce(new, old);
+  end if;
+  if tg_op = 'DELETE' then
+    if old.kind = 'BUILTIN' or old.is_locked then
+      raise exception '이 메뉴는 지울 수 없습니다 — 끄기만 됩니다' using errcode = '42501';
+    end if;
+    return old;
+  end if;
+  if tg_op = 'INSERT' then
+    select m.key, m.path, m.parent_id, m.child_kinds into parent
+      from public.menus m
+     where m.id = new.parent_id and m.area = 'SITE';
+    if parent.key is null or parent.parent_id is not null or new.area <> 'SITE'
+       or new.kind = 'BUILTIN' or not (new.kind = any (parent.child_kinds)) then
+      raise exception '이 메뉴에는 이 종류의 분류를 더할 수 없습니다' using errcode = '42501';
+    end if;
+    slug := substr(new.path, char_length(parent.path) + 2);
+    if new.path is distinct from parent.path || '/' || slug or slug !~ '^[a-z][a-z0-9-]{0,29}$'
+       or new.key is distinct from parent.key || '-' || slug then
+      raise exception '영문 주소는 영문 소문자로 시작하고 영문 소문자 · 숫자 · - 만 씁니다(30자까지)'
+        using errcode = '22023';
+    end if;
+    if new.is_locked or cardinality(new.actions) > 0 or cardinality(new.child_kinds) > 0 or new.label is not null then
+      raise exception '분류를 더할 때는 이름 · 순서만 정합니다' using errcode = '42501';
+    end if;
+    if slug in ('announcements', 'garden')
+       or exists (select 1 from public.menus m where m.kind = 'VIDEO' and split_part(m.path, '/', 3) = slug) then
+      raise exception '이미 쓰는 영문 주소입니다: %', slug using errcode = '23505';
+    end if;
     return new;
   end if;
   if (to_jsonb(new) - array['label', 'is_active', 'sort', 'updated_at', 'updated_by'])
@@ -1623,6 +1867,21 @@ begin
     raise exception '메뉴 켜기 · 끄기는 «전체 관리» 만 합니다' using errcode = '42501';
   end if;
   return new;
+end
+$$;
+
+-- 영상 분류를 지우면 그 페이지의 받아 둔 영상 · 받기 기록도 지운다(유튜브의 영상은 그대로). 사람은 두 표에 쓰지 못해
+-- security definer — 지울 수 있는지는 앞의 guard_menus · 행 권한이 이미 판정했다.
+create function private.forget_video_menu() returns trigger
+language plpgsql security definer
+set search_path = ''
+as $$
+begin
+  if old.kind = 'VIDEO' then
+    delete from public.youtube_videos where page = split_part(old.path, '/', 3);
+    delete from public.youtube_sync where page = split_part(old.path, '/', 3);
+  end if;
+  return null;
 end
 $$;
 
@@ -2039,12 +2298,15 @@ begin
 end
 $$;
 
--- 유튜브 동기화 — 받은 재생목록 전체로 그 페이지의 줄을 바꾼다(한 트랜잭션). 재생목록에서 빠진(삭제 · 비공개 · 다른 목록으로
--- 옮긴) 영상은 지운다. p_rows = [{video_id, position, title, description, published_at, added_at, thumbnail, poster}, …].
+-- 유튜브 동기화 — 받은 재생목록들로 그 페이지의 줄을 바꾼다(한 트랜잭션). 재생목록에서 빠진(삭제 · 비공개 · 다른 목록으로
+-- 옮긴) 영상은 지운다. p_rows = [{video_id, playlist_id, position, title, description, published_at, added_at, thumbnail,
+-- poster}, …] — 그 페이지에 연결된 재생목록 전부의 줄((재생목록, 영상)마다 하나 — 영상마다 playlist_ids 로 모은다).
+-- 줄에 재생목록이 없으면(옛 코드 — 두 인자 함수) 받아 둔 playlist_ids 를 그대로 둔다(카테고리가 비지 않게).
+-- p_counts = 재생목록마다의 영상 수 {재생목록 id: 수} — 다음 받기가 수가 그대로인 재생목록을 건너뛰는 데 쓴다.
 -- 반쪽 목록으로 부르지 않는다 — 받다가 실패하면 부르지 않는 것은 앱(youtubeSync.server)이 지킨다. 빈 목록 · null 은 거절한다
 -- (재생목록을 실수로 비웠거나 유튜브 응답이 이상할 때 사이트 목록이 통째로 지워지지 않게 — 한두 편 빠짐은 반영한다).
 -- 받은 때(synced_at)는 차례를 잡은 때로 남긴다 — 받는 데 걸린 시간만큼 다음 받기가 밀리지 않게. 바꾼 줄 수를 돌려준다.
-create function public.replace_youtube_videos(p_page text, p_rows jsonb) returns integer
+create function public.replace_youtube_videos(p_page text, p_rows jsonb, p_counts jsonb) returns integer
 language plpgsql security invoker
 set search_path = ''
 as $$
@@ -2060,12 +2322,25 @@ begin
   delete from public.youtube_videos v
    where v.page = p_page
      and not exists (select 1 from jsonb_array_elements(p_rows) r where r ->> 'video_id' = v.video_id);
+  -- 한 페이지의 두 재생목록에 같은 영상이 있으면 한 줄로 — 값은 앞(먼저 온) 줄, 재생목록은 모두(카테고리를 가른다)
   insert into public.youtube_videos
-    (page, video_id, position, title, description, published_at, added_at, thumbnail, poster, synced_at)
-  select p_page, r ->> 'video_id', (r ->> 'position')::integer, r ->> 'title', coalesce(r ->> 'description', ''),
-         (r ->> 'published_at')::timestamptz, (r ->> 'added_at')::timestamptz, r ->> 'thumbnail', r ->> 'poster', now()
-    from jsonb_array_elements(p_rows) r
+    (page, video_id, playlist_ids, position, title, description, published_at, added_at, thumbnail, poster, synced_at)
+  select distinct on (x.r ->> 'video_id')
+         p_page, x.r ->> 'video_id', coalesce(l.ids, '{}'),
+         (x.r ->> 'position')::integer, x.r ->> 'title',
+         coalesce(x.r ->> 'description', ''), (x.r ->> 'published_at')::timestamptz,
+         (x.r ->> 'added_at')::timestamptz, x.r ->> 'thumbnail', x.r ->> 'poster', now()
+    from jsonb_array_elements(p_rows) with ordinality as x (r, i)
+    left join (
+      select y ->> 'video_id' as video_id, array_agg(distinct y ->> 'playlist_id' order by y ->> 'playlist_id') as ids
+        from jsonb_array_elements(p_rows) y
+       where y ->> 'playlist_id' is not null
+       group by 1
+    ) l on l.video_id = x.r ->> 'video_id'
+   order by x.r ->> 'video_id', x.i
   on conflict (page, video_id) do update set
+    playlist_ids = case when cardinality(excluded.playlist_ids) = 0 then public.youtube_videos.playlist_ids
+                        else excluded.playlist_ids end,
     position     = excluded.position,
     title        = excluded.title,
     description  = excluded.description,
@@ -2075,9 +2350,48 @@ begin
     poster       = excluded.poster,
     synced_at    = excluded.synced_at;
   get diagnostics n = row_count;
-  insert into public.youtube_sync (page, synced_at) values (p_page, at)
-  on conflict (page) do update set synced_at = at, claimed_at = null;
+  insert into public.youtube_sync (page, synced_at, item_counts) values (p_page, at, coalesce(p_counts, '{}'))
+  on conflict (page) do update set synced_at = at, claimed_at = null, item_counts = coalesce(p_counts, '{}');
   return n;
+end
+$$;
+
+-- 교회 채널의 재생목록을 통째로 바꾼다(매일 받기 · 관리자 [새로 고침] — 서버 전용 키). 빈 목록이면 바꾸지 않는다(오류).
+-- p_rows = [{playlist_id, title, item_count, thumbnail}, …] 채널 순서대로.
+create function public.replace_channel_playlists(p_rows jsonb) returns integer
+language plpgsql security invoker
+set search_path = ''
+as $$
+declare
+  n integer;
+begin
+  if p_rows is null or jsonb_typeof(p_rows) <> 'array' or jsonb_array_length(p_rows) = 0 then
+    raise exception '받은 재생목록이 없어 바꾸지 않습니다';
+  end if;
+  delete from public.youtube_channel_playlists c
+   where not exists (select 1 from jsonb_array_elements(p_rows) r where r ->> 'playlist_id' = c.playlist_id);
+  insert into public.youtube_channel_playlists (playlist_id, title, item_count, thumbnail, position, synced_at)
+  select r ->> 'playlist_id', r ->> 'title', coalesce((r ->> 'item_count')::integer, 0), r ->> 'thumbnail',
+         (i - 1)::integer, now()
+    from jsonb_array_elements(p_rows) with ordinality as x (r, i)
+  on conflict (playlist_id) do update set
+    title = excluded.title, item_count = excluded.item_count, thumbnail = excluded.thumbnail,
+    position = excluded.position, synced_at = excluded.synced_at;
+  get diagnostics n = row_count;
+  return n;
+end
+$$;
+
+-- 옮겨 가는 동안만(ADR 0034, 2026-12-03) — 위 함수에 인자(p_counts)가 늘었다. 이 변경을 운영 DB 에 먼저 적용해도 아직 배포 전인
+-- 코드(인자 둘로 부른다)의 받기가 실패하지 않게 둔다. 영상 수는 비워 두므로 새 코드의 다음 받기는 모두 다시 받는다.
+-- 새 코드가 배포된 뒤 다음 DB 변경에서 지운다.
+-- plpgsql — 변경 파일에서 세 인자 함수보다 먼저 만들어져도(sql 함수는 만들 때 본문을 검사한다) 실패하지 않게.
+create function public.replace_youtube_videos(p_page text, p_rows jsonb) returns integer
+language plpgsql security invoker
+set search_path = ''
+as $$
+begin
+  return public.replace_youtube_videos(p_page, p_rows, '{}'::jsonb);
 end
 $$;
 
@@ -2137,6 +2451,8 @@ create trigger on_auth_user_changed
 create trigger stamp before insert or update on public.profiles          for each row execute function private.stamp();
 create trigger stamp before insert or update on public.groups            for each row execute function private.stamp();
 create trigger stamp before insert or update on public.menus             for each row execute function private.stamp();
+create trigger stamp before insert or update on public.video_categories  for each row execute function private.stamp();
+create trigger stamp before insert or update on public.video_playlists   for each row execute function private.stamp();
 create trigger stamp before insert or update on public.categories        for each row execute function private.stamp();
 create trigger stamp before insert or update on public.codes             for each row execute function private.stamp();
 create trigger stamp before insert or update on public.files             for each row execute function private.stamp();
@@ -2160,7 +2476,8 @@ create trigger guard before update on public.bulletins   for each row execute fu
 create trigger guard before update on public.news_videos for each row execute function private.guard_content('');
 create trigger guard before update on public.albums      for each row execute function private.guard_content('album');
 create trigger guard before update on public.resources   for each row execute function private.guard_content('resources');
-create trigger guard before update on public.menus       for each row execute function private.guard_menus();
+create trigger guard before insert or update or delete on public.menus for each row execute function private.guard_menus();
+create trigger forget_video_menu after delete on public.menus for each row execute function private.forget_video_menu();
 create trigger guard before update or delete on public.categories for each row execute function private.guard_categories();
 create trigger guard before insert or update or delete on public.codes for each row execute function private.guard_codes();
 create trigger guard_lists before insert or update on public.bulletins
@@ -2203,6 +2520,10 @@ create trigger audit after insert or delete on public.group_permissions
   for each row execute function private.audit_row('group_id', 'groups');
 create trigger audit after insert or update or delete on public.menus
   for each row execute function private.audit_row();
+create trigger audit after insert or update or delete on public.video_categories
+  for each row execute function private.audit_row('menu_id', 'menus');
+create trigger audit after insert or update or delete on public.video_playlists
+  for each row execute function private.audit_row('menu_id', 'menus');
 create trigger audit after insert or update or delete on public.categories
   for each row execute function private.audit_row();
 create trigger audit after insert or update or delete on public.codes
@@ -2262,7 +2583,10 @@ alter table public.worship_services    enable row level security;
 alter table public.newcomers           enable row level security;
 alter table public.submission_attempts enable row level security;
 alter table public.youtube_videos      enable row level security;
+alter table public.video_categories    enable row level security;
+alter table public.video_playlists     enable row level security;
 alter table public.youtube_sync        enable row level security;
+alter table public.youtube_channel_playlists enable row level security;
 alter table public.audit_log           enable row level security;
 
 -- 사용자 · 그룹 · 권한
@@ -2311,6 +2635,32 @@ create policy menus_select on public.menus for select to authenticated using (tr
 create policy menus_update on public.menus for update to authenticated
   using ((select private.has_permission('menus', 'UPDATE')))
   with check ((select private.has_permission('menus', 'UPDATE')));
+-- 홈페이지 분류 더하기 · 지우기(ADR 0034) — 메뉴 수정 권한, 화면에서 만드는 종류만(그 밖은 guard_menus 가 막는다)
+create policy menus_insert on public.menus for insert to authenticated
+  with check ((select private.has_permission('menus', 'UPDATE')) and area = 'SITE' and kind <> 'BUILTIN');
+create policy menus_delete on public.menus for delete to authenticated
+  using ((select private.has_permission('menus', 'UPDATE')) and kind <> 'BUILTIN' and not is_locked);
+-- 영상 분류의 카테고리 · 재생목록 연결 — 누구나 읽고(공개 영상 화면이 카테고리를 그린다), 고치기는 «예배 영상» 수정 권한
+-- (save_video_categories)
+create policy video_categories_select on public.video_categories for select to anon, authenticated using (true);
+create policy video_categories_insert on public.video_categories for insert to authenticated
+  with check ((select private.has_permission('worship-videos', 'UPDATE')));
+create policy video_categories_update on public.video_categories for update to authenticated
+  using ((select private.has_permission('worship-videos', 'UPDATE')))
+  with check ((select private.has_permission('worship-videos', 'UPDATE')));
+create policy video_categories_delete on public.video_categories for delete to authenticated
+  using ((select private.has_permission('worship-videos', 'UPDATE')));
+create policy video_playlists_select on public.video_playlists for select to anon, authenticated using (true);
+create policy video_playlists_insert on public.video_playlists for insert to authenticated
+  with check ((select private.has_permission('worship-videos', 'UPDATE')));
+create policy video_playlists_update on public.video_playlists for update to authenticated
+  using ((select private.has_permission('worship-videos', 'UPDATE')))
+  with check ((select private.has_permission('worship-videos', 'UPDATE')));
+create policy video_playlists_delete on public.video_playlists for delete to authenticated
+  using ((select private.has_permission('worship-videos', 'UPDATE')));
+-- 교회 채널의 재생목록 — «예배 영상» 을 볼 수 있는 사람만 읽는다. 쓰기는 서버 전용 키만(replace_channel_playlists)
+create policy youtube_channel_playlists_select on public.youtube_channel_playlists for select to authenticated
+  using ((select private.has_permission('worship-videos', 'READ')));
 
 -- 공통코드 — 분류 이름은 공개 화면에도 나온다.
 create policy category_groups_select on public.category_groups for select to anon, authenticated using (true);
@@ -2592,19 +2942,24 @@ grant execute on function public.save_department(public.department_slug, timesta
 grant execute on function public.save_worship(jsonb, jsonb, public.department_slug) to authenticated;
 grant execute on function public.set_home_hero_default(uuid) to authenticated;
 grant execute on function public.reorder_rows(text, uuid[]) to authenticated;
+grant execute on function public.save_video_menu(uuid, timestamptz, text, text, text) to authenticated;
+grant execute on function public.save_video_categories(uuid, jsonb, jsonb) to authenticated;
+grant execute on function private.video_categories_state(uuid) to authenticated;
 grant execute on function public.storage_usage() to authenticated;
 grant execute on function public.purge_expired() to service_role;
 grant execute on function public.orphan_storage_objects(integer) to service_role;
 grant execute on function public.newcomer_notify_emails() to service_role;
 grant execute on function public.claim_youtube_sync(text, interval) to service_role;
+grant execute on function public.replace_youtube_videos(text, jsonb, jsonb) to service_role;
 grant execute on function public.replace_youtube_videos(text, jsonb) to service_role;
+grant execute on function public.replace_channel_playlists(jsonb) to service_role;
 
 -- 방문자: 공개 화면이 읽는 표만 읽기
 grant select on public.menus, public.category_groups, public.categories, public.code_groups, public.codes,
                 public.file_lists, public.files,
                 public.bulletins, public.news_videos, public.albums, public.resources, public.resource_videos,
                 public.home_hero, public.site_brand, public.departments, public.department_staff,
-                public.worship_services, public.youtube_videos
+                public.worship_services, public.youtube_videos, public.video_categories, public.video_playlists
   to anon;
 -- 유튜브 영상은 로그인한 사람도 같은 공개 사본을 읽는다(관리자 미리보기 · 로그인한 채 보는 공개 화면)
 grant select on public.youtube_videos to authenticated;
@@ -2613,7 +2968,11 @@ grant select on public.youtube_videos to authenticated;
 grant select, update, delete on public.profiles to authenticated;
 grant select, insert, update, delete on public.groups to authenticated;
 grant select, insert, delete on public.user_groups, public.group_permissions to authenticated;
-grant select, update on public.menus to authenticated;
+grant select, update, delete on public.menus to authenticated;
+-- 분류를 더할 때 쓰는 칸만(나머지는 기본값 · 지키는 규칙)
+grant insert (area, key, parent_id, default_label, path, sort, kind) on public.menus to authenticated;
+grant select, insert, update, delete on public.video_categories, public.video_playlists to authenticated;
+grant select on public.youtube_channel_playlists to authenticated;
 grant select on public.category_groups to authenticated;
 grant select, insert, update, delete on public.categories to authenticated;
 grant select on public.code_groups to authenticated;

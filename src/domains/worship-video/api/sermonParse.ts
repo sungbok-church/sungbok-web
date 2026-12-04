@@ -26,10 +26,35 @@ const isPassage = (field: string) => PASSAGE.test(field) && PASSAGE_END.test(fie
 // 첫 칸 «시리즈 이름 N» — 회차는 세 자리까지, 이름은 글자로 끝난다. «송구영신예배 2026»(연도)·«2026.11.08»(날짜)은 회차가 아니다.
 const NUMBERED = /^(.*[^\d\s.·/-])\s*(\d{1,3})$/;
 
+// «|» 가 없는 두 형식(금요 · 월삭 · 수요 · 새벽 · 특별집회 재생목록, 2026-12-02 확인).
+// 둘 다 단편이고, 예배 이름 · 주제를 절기·주제 칸(occasion)에 둔다 — 주일예배에서는 «단편 설교» 칩 그대로,
+// 목록 줄에는 그 이름이 표시된다(«새벽예배 · 2026.12.02»).
+// 날짜형: «2026년 11월 25일 성복교회 수요예배 [설교자]»
+const DATED = /^(\d{4}년\s*\d{1,2}월\s*\d{1,2}일)\s+(?:성복교회\s+)?(.+?)\s*(?:\[([^\]]+)\])?$/;
+// 월삭형: «[주제] '제목' 「설교자」» — 닫는 따옴표가 빠진 제목도 있다
+const BRACKETED = /^\[(.+)\]\s+'(.+?)'?\s+「(.+)」$/;
+
 export const parseSermonTitle = (raw: string): ParsedTitle => {
   const whole = raw.trim();
   const fields = whole.split('|').map(f => f.trim());
-  if (fields.length < 2) return { series: SINGLES, title: whole };
+  if (fields.length < 2) {
+    const dated = DATED.exec(whole);
+    if (dated) {
+      const [, day, service, preacher] = dated;
+      return {
+        series: SINGLES,
+        occasion: service,
+        title: `${day} ${service}`,
+        ...(preacher && { preacher }),
+      };
+    }
+    const bracketed = BRACKETED.exec(whole);
+    if (bracketed) {
+      const [, occasion, title, preacher] = bracketed;
+      return { series: SINGLES, occasion, title: title.trim(), preacher };
+    }
+    return { series: SINGLES, title: whole };
+  }
 
   // 끝의 빈 칸은 버린다(«… | 본문 | » — 설교자 칸을 비워 둔 제목)
   while (fields.length > 1 && fields.at(-1) === '') fields.pop();

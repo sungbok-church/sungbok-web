@@ -4,7 +4,7 @@ import { requestPlay } from '@/domains/worship-video/api/playIntent';
 import { dateLabel, weekdayLabel } from '@/domains/worship-video/api/sermonList';
 import { rememberListScroll } from '@/domains/worship-video/api/sermonListState';
 import type { Sermon } from '@/domains/worship-video/api/worshipVideo.types';
-import { VIDEO_PAGE_PROFILE } from '@/domains/worship-video/config/videoPageProfile';
+import { videoPageProfile } from '@/domains/worship-video/config/videoPageProfile';
 import { sermonPath, type VideoPage } from '@/domains/worship-video/config/worshipPages';
 import { FOCUS } from '@/shared/components/ui/controlStyles';
 import { isPlainClick } from '@/shared/lib/isPlainClick';
@@ -33,7 +33,7 @@ export const SermonLatest = ({ page, sermon }: Props) => {
     rememberListScroll(page, window.scrollY); // «목록» 으로 돌아올 자리
   };
   const day = weekdayLabel(sermon.date);
-  const profile = VIDEO_PAGE_PROFILE[page];
+  const profile = videoPageProfile(page);
 
   return (
     <section

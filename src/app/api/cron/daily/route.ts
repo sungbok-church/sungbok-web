@@ -1,3 +1,5 @@
+import { videoPageTag } from '@/domains/worship-video/api/videoTags';
+import { revalidateTag } from 'next/cache';
 import { syncAllVideoPages } from '@/domains/worship-video/api/youtubeSync.server';
 import { runDailyCleanup } from '@/shared/api/dailyCleanup.server';
 import { mayWriteSharedDb } from '@/shared/api/sharedDbWrites.server';
@@ -32,6 +34,9 @@ export async function GET(request: Request) {
   const result = await runDailyCleanup(db);
   // 유튜브 재생목록 → DB(묶음 E) — 방문이 없던 날도 하루 한 번은 받는다(간격과 상관없이). 정리가 실패해도 받는다
   const videos = await syncAllVideoPages(db);
+  // 새로 받은 분류는 공개 영상 캐시를 바로 지운다 — 받기 전에 그려 둔(빈 · 옛) 목록이 10분 남지 않게
+  for (const [page, status] of Object.entries(videos))
+    if (status === 'synced') revalidateTag(videoPageTag(page), { expire: 0 });
   const videosOk = Object.values(videos).every(s => s !== 'failed');
   if (!result.ok) console.error('[cron daily]', result.error);
   console.info(

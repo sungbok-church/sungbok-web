@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadHistory } from './historyActions';
 
 const m = vi.hoisted(() => ({
-  permission: vi.fn(async () => ({ user: { id: 'actor' } }) as unknown),
+  permission: vi.fn<(menu?: string) => Promise<unknown>>(async () => ({ user: { id: 'actor' } })),
   orFilter: vi.fn(),
   eqFilter: vi.fn(),
   ltFilter: vi.fn(),
@@ -112,6 +112,20 @@ describe('loadHistory', () => {
       ok: false,
     });
     expect(m.orFilter).not.toHaveBeenCalled();
+  });
+
+  it('예배 영상의 분류 하나 — 그 분류와 딸린 카테고리 · 재생목록 연결의 이력, «예배 영상» 이나 «메뉴 관리» 이력조회 권한', async () => {
+    m.permission.mockImplementation(async (menu?: string) =>
+      menu === 'worship-videos' ? { user: { id: 'actor' } } : null
+    );
+    expect(await loadHistory({ table: 'menus', rowId: ID })).toMatchObject({ ok: true });
+    expect(m.permission).toHaveBeenCalledWith('worship-videos', 'HISTORY');
+    expect(m.orFilter).toHaveBeenCalledWith(
+      `and(table_name.eq.menus,row_id.eq.${ID}),and(parent_table.eq.menus,parent_id.eq.${ID})`
+    );
+    m.permission.mockImplementation(async () => null);
+    expect(await loadHistory({ table: 'menus', rowId: ID })).toMatchObject({ ok: false });
+    m.permission.mockImplementation(async () => ({ user: { id: 'actor' } }));
   });
 
   it('메뉴 · 분류 · 코드는 화면 전체의 이력(그 표의 모든 행) — 그 메뉴의 이력조회 권한', async () => {

@@ -372,6 +372,14 @@ describe('buildChips', () => {
     expect(buildChips(LIB, 'series')).toEqual(buildSeries(LIB));
   });
 
+  it('카테고리 순서를 주면 그 순서대로(관리자가 정한 순서 — ADR 0034). 순서에 없는 것은 뒤에 최근순', () => {
+    const names = buildSeries(LIB).map(x => x.name);
+    const order = [...names].reverse().slice(0, 2);
+    const got = buildChips(LIB, 'series', order).map(x => x.name);
+    expect(got.slice(0, 2)).toEqual(order);
+    expect(got.slice(2)).toEqual(names.filter(n => !order.includes(n)));
+  });
+
   it('year — 연도 칩, 최근 연도부터. 편수와 그 해의 가장 최근 편', () => {
     expect(buildChips(NEWS, 'year')).toEqual([
       { name: '2026년', count: 4, latest: '2026-10-25', thumbnail: 't/n1025' },
@@ -422,5 +430,71 @@ describe('neighbors — 묶음 없이 전체 날짜순(flat)', () => {
 
   it('flat 이 아니면 같은 분류 안에서만(기존 규칙)', () => {
     expect(neighbors(NEWS, 'g1')).toEqual({});
+  });
+});
+
+// 예배 분류의 카테고리(관리자가 정한 이름 · 재생목록 묶음) — 한 영상이 두 카테고리에 들 수 있다(두 재생목록에 같은 영상).
+// series 는 첫 카테고리, categories 는 속한 카테고리 모두(관리자 순서). 최신순
+const CAT: Sermon[] = sortSermons([
+  s({ id: 'w3', series: '수요·주일5부', categories: ['수요·주일5부'], date: '2026-11-25' }),
+  s({ id: 'd2', series: '새벽예배', categories: ['새벽예배'], date: '2026-11-24' }),
+  // 두 카테고리에 다 든 영상
+  s({
+    id: 'both',
+    series: '새벽예배',
+    categories: ['새벽예배', '수요·주일5부'],
+    date: '2026-11-20',
+  }),
+  s({ id: 'w1', series: '수요·주일5부', categories: ['수요·주일5부'], date: '2026-11-18' }),
+  s({ id: 'd1', series: '새벽예배', categories: ['새벽예배'], date: '2026-11-17' }),
+]);
+
+describe('카테고리 페이지 — 속한 카테고리로 묶는다', () => {
+  const q = { q: '', series: '', sort: 'new' as const };
+
+  it('칩으로 거르면 그 카테고리에 든 영상 모두 — 두 카테고리에 든 영상은 양쪽에, 전체에는 한 번', () => {
+    expect(ids(filterSermons(CAT, { ...q, series: '새벽예배' }))).toEqual(['d2', 'both', 'd1']);
+    expect(ids(filterSermons(CAT, { ...q, series: '수요·주일5부' }))).toEqual(['w3', 'both', 'w1']);
+    expect(ids(filterSermons(CAT, q))).toEqual(['w3', 'd2', 'both', 'w1', 'd1']);
+  });
+
+  it('칩은 카테고리마다 하나 — 편수는 든 영상 수, 가장 최근 편의 날짜 · 썸네일', () => {
+    expect(buildChips(CAT, 'series')).toEqual([
+      { name: '수요·주일5부', count: 3, latest: '2026-11-25', thumbnail: 't/w3' },
+      { name: '새벽예배', count: 3, latest: '2026-11-24', thumbnail: 't/d2' },
+    ]);
+  });
+
+  it('관리자 순서를 주면 그 순서대로(영상이 없는 카테고리는 칩이 없다)', () => {
+    expect(
+      buildChips(CAT, 'series', ['새벽예배', '빈 카테고리', '수요·주일5부']).map(x => x.name)
+    ).toEqual(['새벽예배', '수요·주일5부']);
+  });
+
+  it('옆 목록 · 이전/다음은 그 카테고리의 영상을 날짜순으로(여러 시리즈가 섞여 회차로 세우지 않는다)', () => {
+    const mixed = sortSermons([
+      s({
+        id: 'x2',
+        series: '금요',
+        categories: ['금요'],
+        date: '2026-11-20',
+        occasion: '강해 2편',
+      }),
+      s({ id: 'y9', series: '금요', categories: ['금요'], date: '2026-11-13' }),
+      s({
+        id: 'x1',
+        series: '금요',
+        categories: ['금요'],
+        date: '2026-11-06',
+        occasion: '강해 1편',
+      }),
+    ]);
+    expect(ids(seriesSermons(mixed, '금요'))).toEqual(['x2', 'y9', 'x1']);
+    expect(ids(seriesSermons(CAT, '수요·주일5부'))).toEqual(['w3', 'both', 'w1']);
+    // 두 카테고리에 든 영상의 이웃은 첫 카테고리(series) 안에서
+    expect(neighbors(CAT, 'both')).toEqual({
+      older: CAT.find(x => x.id === 'd1'),
+      newer: CAT.find(x => x.id === 'd2'),
+    });
   });
 });

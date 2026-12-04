@@ -41,7 +41,8 @@
 │   ├── 2026-11-25-admin-pc-site-plan.md
 │   ├── 2026-11-25-admin-pd-sitemenu-plan.md
 │   ├── 2026-11-25-videos-from-youtube-plan.md
-│   └── 2026-12-02-optimize-refactor-plan.md
+│   ├── 2026-12-02-optimize-refactor-plan.md
+│   └── 2026-12-02-menu-categories-plan.md
 └── decisions/                      # 의사결정 기록 (ADR — 불변)
     ├── 0001-sky-palette.md
     ├── 0002-home-ia-and-tone.md
@@ -75,7 +76,8 @@
     ├── 0030-reorder-handle-and-arrows.md
     ├── 0031-admin-date-picker.md
     ├── 0032-worship-schedule-db.md
-    └── 0033-home-hero-versions-and-site-brand.md
+    ├── 0033-home-hero-versions-and-site-brand.md
+    └── 0034-menu-categories-from-admin.md
 ```
 
 향후 추가될 카테고리(빈 폴더는 미리 만들지 않음):
@@ -136,6 +138,7 @@
 - [2026-11-12-worship-sermon-g-plan.md](specs/2026-11-12-worship-sermon-g-plan.md) — 주일예배 설교 영상 G안 구현 계획: 페이지 안 플레이어·유튜브식 설명란·「설교 목록」(제목의 시리즈로 자동 분류)·검색. 페이지↔재생목록은 코드 설정, 유튜브에 올리기만 하면 반영. 화면 배치는 2026-11-13 에 목록·설교 한 편 두 페이지로 바뀜(worship-video.md)
 - [2026-11-17-admin-design.md](specs/2026-11-17-admin-design.md) — 관리자(`/admin`) 설계: 그룹 + 메뉴·기능 권한(RLS 로 차단), 메뉴는 데이터(관리자·홈페이지 메뉴의 사용 여부·이름·순서, 추가만 배포), enum 과 공통코드 구분, 휴지통/비활성/완전 삭제 규칙, 칸 단위 변경 이력(DB 트리거), 브라우저 직접 올리기, 파일은 공통 표 둘(묶음 `file_lists` · 파일 `files`), 공개 화면은 저장소 `load` 만 교체, 새가족 자체 폼. 1차 = 주보·주일광고·성복의 뜰·교회앨범·설교 시트지·홈 히어로(사진·유튜브)·다음세대 부서(소개 글·담당자·사진 — 지금 값을 DB 로)·새가족. 작업 패키지는 2026-11-19 에 4개(A 기반 · B 콘텐츠 5종 · C 사이트 화면 + 새가족 · D 홈페이지 메뉴 + 정리)로 묶었다. **승인(2026-11-17), 패키지 A 구현(운영 적용 전)**. 패키지 1 계획: [-p1-setup-plan.md](specs/2026-11-17-admin-p1-setup-plan.md) (8 태스크 — `(site)` 묶음 분리 → Supabase 연결 → DB 변경 파일 체계 → 로그인 판정 → proxy·세션 → 로그인 화면·관리자 틀 → lint 경계 → 전체 검증. 개발은 로컬 Supabase(podman)). 패키지 A 계획: [-pa-foundation-plan.md](specs/2026-11-19-admin-pa-foundation-plan.md) (13 태스크 — 권한 맥락 · DB 메뉴 → 저장 결과 · 동시 수정 → 알림 · 확인 창 → 목록 틀 → 폼 틀 → CSP · 8시간 로그아웃 → 비밀번호 변경 → 사용자 → 그룹 · 권한 → 메뉴 · 코드 → 변경 이력 → 첫 화면 · ⌘K → 검증)
 - [2026-12-02-optimize-refactor-plan.md](specs/2026-12-02-optimize-refactor-plan.md) — 기능 개발 뒤 최적화 · 공통화 리팩토링 계획(동작은 그대로). 운영 빌드 기준선(공개 페이지 JS · 관리자 화면 JS · CSS) + R0 측정 도구 → R1 빠른 묶음(사진 크기표의 흐린 미리보기 · 첫 화면 사진 · 미리보기 어긋남 · 관리자 달력 늦게 · 권한/메뉴 쿼리 분리 · 죽은 코드) → R2 공통화(서울 날짜 · 유튜브 · 캐시 태그 · 파일 행 · 미리보기 변환 · 서버 액션 헬퍼 · 테스트 환경) → R3 홈페이지 성능 → R4 관리자 폼 저장 흐름 통합
+- [2026-12-02-menu-categories-plan.md](specs/2026-12-02-menu-categories-plan.md) — 메뉴 안 분류를 관리자에서 더하고 빼기, 예배(영상)부터. 분류마다 종류(BUILTIN · VIDEO), 예배 분류 = 유튜브 재생목록 연결(`worship/[분류]` 한 라우트), 기존 예배 게시판 4개 대조표, 쿼터는 «영상 수가 바뀐 재생목록만 받기». **승인 대기**
 
 ### Decisions
 
@@ -172,6 +175,7 @@
 - [0031-admin-date-picker.md](decisions/0031-admin-date-picker.md) — 2026-11-30 — 관리자 날짜 칸은 달력(shadcn calendar · popover · react-day-picker, 스타터 방식), 값은 «YYYY-MM-DD» 글자 그대로. 변환은 `calendarDate`, 표시는 Intl — 우리 코드에 date-fns · Temporal 없음(react-day-picker 내부 의존성만). 목록 기간도 달력, 반쯤 친 날짜 처리 없앰
 - [0032-worship-schedule-db.md](decisions/0032-worship-schedule-db.md) — 2026-11-30 — 예배 시간표를 DB(`worship_services`)로. 장년 · 부서 무리째 저장(충돌 막기), «예배 시간표» 화면 + 부서 수정 화면, 부서 담당자는 자기 부서 줄만. 홈 · 찾아오시는 길 · 부서 페이지가 같은 목록(캐시 태그 `worship`)
 - [0033-home-hero-versions-and-site-brand.md](decisions/0033-home-hero-versions-and-site-brand.md) — 2026-12-01 — 홈 히어로를 여러 모습으로(«기본» + 기간, LP 는 «기본» 의 것) · 로고 · 파비콘을 설정 한 줄(`site_brand`)로
+- [0034-menu-categories-from-admin.md](decisions/0034-menu-categories-from-admin.md) — 2026-12-02 — 메뉴(상위)는 코드 + 덮어쓰기 그대로, 메뉴 안의 분류는 DB 정본 · 종류를 갖는다. 관리자에서 새로 더하는 것은 화면이 있는 종류만(이번엔 예배 › 영상). ADR 0026 «코드에 없는 줄 무시» · 0028 «메뉴는 지우지 않는다» 를 바꿈. **제안(승인 대기)**
 
 ## 컨벤션
 
