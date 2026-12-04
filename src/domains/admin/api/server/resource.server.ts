@@ -38,7 +38,7 @@ export const loadResource = async (
   client: SupabaseClient<Database>,
   id: string
 ): Promise<AdminResource | null> => {
-  const files = 'files(path, kind, width, height, bytes, original_name, alt, sort)';
+  const files = 'files(path, kind, width, height, bytes, original_name, alt, sort, variants)';
   const { data } = await client
     .from('resources')
     .select(

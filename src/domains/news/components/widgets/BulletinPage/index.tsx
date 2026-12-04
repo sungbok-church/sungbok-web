@@ -34,6 +34,15 @@ interface Props {
   basePath: string;
 }
 
+// 주보 그림이 페이지에 그려지는 폭(next/image sizes) — 열람부는 왼쪽 목록(200 · 224px)과 여백을 뺀 폭(넓은 화면 1000px 안팎).
+// 한 면은 그림이 틀의 두 배이고, md 이상은 틀(단추)이 열람부의 65%
+const SPREAD_SIZES: Record<SpreadView, string> = {
+  spread:
+    '(min-width: 1500px) 1050px, (min-width: 1024px) calc(88vw - 274px), (min-width: 768px) calc(88vw - 250px), 92vw',
+  half: '(min-width: 1500px) 1365px, (min-width: 1024px) calc(115vw - 356px), (min-width: 768px) calc(115vw - 325px), 180vw',
+  auto: '(min-width: 1500px) 1050px, (min-width: 1024px) calc(88vw - 274px), (min-width: 768px) calc(88vw - 250px), 180vw',
+};
+
 // md(768) 미만 — «한 면» 이 기본인 폭. 모양은 CSS 가 가르고(SpreadImage auto), 이 값은 버튼의 눌림 상태에만 쓴다
 const NARROW = '(max-width: 767px)';
 
@@ -312,6 +321,8 @@ export const BulletinPage = ({ issues, issue, basePath }: Props) => {
               view={view}
               side={side}
               preload={page === 0}
+              // 페이지 안은 폭별 파일 — 그려지는 폭(한 면은 그림이 틀의 두 배). 큰 원본은 «크게 보기» 만 받는다
+              sizes={SPREAD_SIZES[view]}
             />
           </button>
           {/* 휴대폰은 바로 위에 «크게 보기» 가 보여 같은 안내를 되풀이하지 않는다 */}
@@ -341,7 +352,7 @@ export const BulletinPage = ({ issues, issue, basePath }: Props) => {
                     <Photo
                       src={img}
                       alt=""
-                      // 장 고르기 썸네일(92 · 112px) — 폭별 파일 중 작은 것(크게 보기 · 본문은 원본)
+                      // 장 고르기 썸네일(92 · 112px) — 폭별 파일 중 작은 것(본문은 그려지는 폭의 폭별 파일, 크게 보기만 원본)
                       sizes="112px"
                       className="bg-b1-surface h-auto w-full"
                     />

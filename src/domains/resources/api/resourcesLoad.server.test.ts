@@ -66,11 +66,13 @@ describe('toResources', () => {
             src: `${BASE}/storage/v1/object/public/media/resources/p/1.webp`,
             width: 1200,
             height: 1698,
+            variants: [],
           },
           {
             src: `${BASE}/storage/v1/object/public/media/resources/p/2.webp`,
             width: 1200,
             height: 1698,
+            variants: [],
           },
         ],
         videoIds: ['YYW0D6JNrGQ'],

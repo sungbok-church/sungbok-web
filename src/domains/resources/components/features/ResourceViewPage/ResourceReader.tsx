@@ -3,12 +3,14 @@
 import type { ResourcePage } from '@/domains/resources/api/resource.types';
 import { previewCaption } from '@/domains/resources/api/resourceViewer';
 import { ImageViewer } from '@/shared/components/features/ImageViewer';
+import { Photo } from '@/shared/components/features/Photo';
 import { PageStepper } from '@/shared/components/features/ViewerControls';
 import { FOCUS, OUTLINE_BTN } from '@/shared/components/ui/controlStyles';
 import { useDragPan } from '@/shared/lib/hooks/useDragPan';
+import { pickVariant } from '@/shared/lib/photoVariant';
 import { cn } from '@/shared/lib/utils';
 import { Maximize2 } from 'lucide-react';
-import Image from 'next/image';
+import { getImageProps } from 'next/image';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 interface Props {
@@ -23,11 +25,14 @@ interface Props {
   saveName?: (page: number) => string;
 }
 
+// 문서 칸에 종이가 그려지는 폭(next/image sizes) — 넓은 화면은 본문 상자(1050px)에서 테두리 · 여백을 뺀 1010px 안팎
+const READER_SIZES = '(min-width: 1200px) 1010px, 90vw';
+
 /**
  * 문서 열람기 — 쪽 넘김 · «크게 보기» · 스크롤되는 종이 창 · 설명 줄. 주보·교회앨범과 조작이 같다:
  * 페이지 안에서는 창 폭에 맞춘 크기로만 보여 주고, 확대(100~300%)는 «크게 보기»(공용 ImageViewer)에서 한다.
  * 종이를 눌러도 «크게 보기» 가 열린다. 뷰어에서 넘긴 쪽은 닫은 뒤에도 그대로다(쪽 번호를 부르는 쪽이 들고 있다).
- * 미리보기 쪽은 이미 줄여 둔 그림이라 그대로 싣는다(unoptimized) — 확대해서 읽어야 하므로 다시 줄이지 않는다.
+ * 문서 칸은 칸 폭에 맞는 폭별 파일을, «크게 보기» 는 원본을 받는다(2026-12-03 화질 계획 — 원본이 커져도 페이지는 가볍게).
  */
 export const ResourceReader = ({ title, pages, page, onPage, hasFile, saveName }: Props) => {
   const [viewerOpen, setViewerOpen] = useState(false);
@@ -42,11 +47,26 @@ export const ResourceReader = ({ title, pages, page, onPage, hasFile, saveName }
     windowRef.current?.scrollTo?.({ top: 0, left: 0, behavior: 'instant' });
   }, [page]);
 
-  // 다음 쪽 그림을 미리 받아 둔다 — 넘길 때 빈 종이가 잠깐 보이지 않게
-  const nextSrc = pages[page + 1]?.src;
+  // 다음 쪽 그림을 미리 받아 둔다 — 넘길 때 빈 종이가 잠깐 보이지 않게. 문서 칸이 그릴 것과 같은 파일(폭별 파일)을
+  // 같은 sizes 로 고르게 한다(원본을 받으면 넘길 때 쓰이지도 않고 큰 원본만 더 받는다)
+  const next = pages[page + 1];
   useEffect(() => {
-    if (nextSrc) new window.Image().src = nextSrc;
-  }, [nextSrc]);
+    if (!next) return;
+    const { props } = getImageProps({
+      src: next.src,
+      width: next.width,
+      height: next.height,
+      alt: '',
+      sizes: READER_SIZES,
+      ...(next.variants.length > 0
+        ? { loader: ({ src, width }) => pickVariant(next.variants, src, width) }
+        : { unoptimized: true }),
+    });
+    const img = new window.Image();
+    if (props.sizes) img.sizes = props.sizes;
+    if (props.srcSet) img.srcset = props.srcSet;
+    img.src = props.src;
+  }, [next]);
 
   if (!current) return null;
 
@@ -90,14 +110,13 @@ export const ResourceReader = ({ title, pages, page, onPage, hasFile, saveName }
             FOCUS
           )}
         >
-          <Image
+          {/* 문서 칸은 칸 폭에 맞는 폭별 파일 — 큰 원본은 «크게 보기» 만 받는다 */}
+          <Photo
             key={current.src}
-            src={current.src}
-            width={current.width}
-            height={current.height}
+            src={current}
             alt={`${title} ${page + 1}쪽`}
+            sizes={READER_SIZES}
             draggable={false}
-            unoptimized
             loading="eager"
             className="block h-auto w-full"
           />

@@ -413,6 +413,9 @@ export const ResourceForm = ({
                           disabled={life.submitting}
                           uploaderRef={pagesUploader}
                           invalid={!field.state.meta.isValid}
+                          // 확대해서 읽는 쪽 그림 — 큰 원본(«크게 보기») + 폭별 파일(페이지의 문서 칸)
+                          variants
+                          zoomable
                         />
                         <FieldError errors={field.state.meta.errors} />
                       </Field>

@@ -13,13 +13,21 @@ import {
 } from '@/shared/components/features/ViewerControls';
 import { FOCUS } from '@/shared/components/ui/controlStyles';
 import { useDragPan } from '@/shared/lib/hooks/useDragPan';
+import { placeholderOf } from '@/shared/lib/photoVariant';
 import { storageDownloadUrl } from '@/shared/lib/storageUrl';
 import { cn } from '@/shared/lib/utils';
 import { fitWidth, paperRatio, scrollToRatio, ZOOM_FIT } from '@/shared/lib/zoomSteps';
 import { Download, X } from 'lucide-react';
 import Image from 'next/image';
 import { Dialog } from '@base-ui/react/dialog';
-import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
 
 /** 주보의 보기 방식(한 면·양면, 왼쪽·오른쪽) — 주보를 열 때만 넘긴다. 뷰어에서 바꾼 것은 본문 화면에도 남는다. */
 export type ViewerSpread = {
@@ -166,6 +174,16 @@ export const ImageViewer = ({
     scrollRef.current?.scrollTo?.({ top: 0, left: 0, behavior: 'instant' });
   }, [at, side, half]);
 
+  // 원본을 받는 동안 깔아 둘 폭별 파일(앨범 · 시트지 — 주보는 SpreadImage 가 깐다)
+  const under = image && !spread ? placeholderOf(image.variants) : null;
+  // 열려 있는 동안 앞뒤 장의 원본을 미리 받는다 — 넘길 때 바로 보이게(페이지는 폭별 파일만 받아 원본은 여기서 처음 받는다)
+  const prevSrc = images[at - 1]?.src;
+  const nextSrc = images[at + 1]?.src;
+  useEffect(() => {
+    if (!open) return;
+    for (const src of [nextSrc, prevSrc]) if (src) new window.Image().src = src;
+  }, [open, nextSrc, prevSrc]);
+
   const go = (next: number) => {
     if (next >= 0 && next < images.length) onIndex(next);
   };
@@ -292,7 +310,7 @@ export const ImageViewer = ({
             <div className="flex min-h-full min-w-full">
               <div
                 ref={paperRef}
-                className="bg-b1-surface m-auto shrink-0 shadow-sm"
+                className="bg-b1-surface relative m-auto shrink-0 shadow-sm"
                 // 폭이 배율이다 — 100% 는 종이 전체가 칸에 들어가는 폭(재기 전에는 칸 폭)
                 style={{ width: fit > 0 ? `${fit * zoom}px` : `${zoom * 100}%` }}
                 // 끌어 옮긴 누름이 «두 번 누름» 으로 잡히면 무시한다
@@ -305,19 +323,33 @@ export const ImageViewer = ({
                     alt={alt(at)}
                     view={spread.half ? 'half' : 'spread'}
                     side={spread.side}
+                    placeholder
                   />
                 ) : (
-                  <Image
-                    key={image.src}
-                    src={image.src}
-                    width={image.width}
-                    height={image.height}
-                    alt={alt(at)}
-                    unoptimized
-                    loading="eager"
-                    draggable={false}
-                    className="block h-auto w-full"
-                  />
+                  <>
+                    {under && (
+                      // 깔개 — 원본을 받는 동안 페이지가 받아 둔 폭별 파일(빈 종이 대신)
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={under}
+                        alt=""
+                        aria-hidden
+                        draggable={false}
+                        className="absolute inset-0 h-full w-full"
+                      />
+                    )}
+                    <Image
+                      key={image.src}
+                      src={image.src}
+                      width={image.width}
+                      height={image.height}
+                      alt={alt(at)}
+                      unoptimized
+                      loading="eager"
+                      draggable={false}
+                      className="relative block h-auto w-full"
+                    />
+                  </>
                 )}
               </div>
             </div>

@@ -94,4 +94,10 @@ describe('loadResource', () => {
     expect(r).toMatchObject({ file: [], pages: [], episode: '', date: '2026-01-01', year: '' });
     expect(await loadResource(clientWith(null).client, ID)).toBeNull();
   });
+
+  it('쪽 그림의 폭별 파일도 읽는다 — 수정해 저장할 때 빠지지 않게(2026-12-03 화질 계획)', async () => {
+    const { client, cols } = clientWith(null);
+    await loadResource(client, ID);
+    expect(cols()).toMatch(/files\([^)]*variants/);
+  });
 });

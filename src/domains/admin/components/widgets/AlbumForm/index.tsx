@@ -155,6 +155,8 @@ export const AlbumForm = ({
                       kinds={['IMAGE']}
                       // 폭별 파일(640 · 960 · 1280 · 1920)도 만든다 — 공개 목록 · 썸네일이 작은 파일을 받게(2026-12-01 사용자)
                       variants
+                      // 확대해서 읽는 그림 — 긴 변 3000px · 화질 90%(2026-12-03 화질 계획)
+                      zoomable
                       itemLabel="번째 사진"
                       pickLabel="사진 올리기"
                       max={MAX_ALBUM_IMAGES}
