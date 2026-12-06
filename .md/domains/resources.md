@@ -82,7 +82,7 @@ DB(resourcesLoad.server) ──▶ api/resourceRepository ──┬─▶ widget
 |---|---|
 | DB | `resources`(자료) + `resource_videos`(자료 id · 영상 id, 다대다). `status` 로 공개 여부. 행 수준 권한: 공개 화면은 `published` 만 읽는다 |
 | 파일 | Supabase Storage. 원본과 미리보기 쪽 주소를 DB 에 적는다(`file.url` · `pages[].src`) |
-| 미리보기 | PDF 를 올릴 때 쪽 그림(WebP, 긴 변 1700px 안팎)을 만든다. 한글 파일은 미리보기를 따로 올리거나 없이 둔다 |
+| 미리보기 | PDF 를 올릴 때 쪽 그림(WebP, 긴 변 2600px 안팎 · 폭별 파일 — 페이지의 문서 칸은 폭별 파일, «크게 보기» 는 원본)을 만든다. 한글 파일은 미리보기를 따로 올리거나 없이 둔다 |
 | 저장소 | `resourceRepository` 의 `load` 를 DB 조회로 바꾼다. 화면 코드는 그대로 |
 | 갱신 | 등록·수정 뒤 `revalidateTag` 로 자료실과 그 영상 페이지를 다시 만든다(지금 열람 페이지는 연결된 영상 목록의 서버 캐시 — 10분마다 확인 — 를 따른다, ADR 0024) |
 | 영상 고르기 | 등록 화면의 영상 검색은 예배 페이지 목록(`fetchSermonLibrary`)을 쓴다 — 유튜브를 더 부르지 않는다 |

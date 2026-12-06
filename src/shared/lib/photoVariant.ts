@@ -22,6 +22,16 @@ export const pickVariant = (
   width: number
 ): string => ladder?.find(([w]) => w >= width)?.[1] ?? original;
 
+/** 페이지가 보통 받는 폭(1배 화면의 넓은 열람부) — «크게 보기» 의 깔개는 이 이상 가운데 가장 작은 폭별 파일 */
+const PLACEHOLDER_WIDTH = 1280;
+
+/**
+ * «크게 보기» 가 원본을 받는 동안 같은 자리에 깔아 둘 폭별 파일 — 페이지가 이미 받았을 법한 것(캐시에 있어 바로 보인다).
+ * 1280 이상 가운데 가장 작은 것, 없으면 가장 큰 것. 폭별 파일이 없으면 null(깔지 않는다)
+ */
+export const placeholderOf = (ladder: VariantLadder | undefined): string | null =>
+  ladder?.find(([w]) => w >= PLACEHOLDER_WIDTH)?.[1] ?? ladder?.at(-1)?.[1] ?? null;
+
 /**
  * 레포 사진(정적 import)의 크기표 키 — 빌드가 붙인 주소 `/_next/static/media/<이름>.<해시>.<확장자>` 에서
  * 해시를 뗀 `<이름>.<확장자>`. 크기표(photoVariants.generated)가 원본을 import 하지 않고도 찾게 한다

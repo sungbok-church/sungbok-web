@@ -273,6 +273,7 @@ describe('toPreviewResource', () => {
           src: 'https://x.supabase.co/storage/v1/object/public/media/resources/l/1.webp',
           width: 1200,
           height: 1698,
+          variants: [],
         },
       ],
       videoIds: ['YYW0D6JNrGQ'],

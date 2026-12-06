@@ -1,10 +1,18 @@
 // 설교 시트지 한 건의 화면 모델 — 공개 로더(resourcesLoad, DB 의 줄)와 관리자 미리보기(폼의 지금 값)가 같은 함수를 쓴다
 // (미리보기가 공개 화면과 어긋나지 않게). 순수 — 서버 전용이 아니어서 브라우저의 미리보기도 가져다 쓴다.
 import { MEDIA_BUCKET, storagePublicUrl } from '@/shared/lib/storageUrl';
+import { toUploadedPhoto } from '@/shared/lib/uploadedPhoto';
 
 import type { Resource, ResourceSection } from './resource.types';
 
-type ModelFile = { kind: string; path: string; width?: number | null; height?: number | null };
+type ModelFile = {
+  kind: string;
+  path: string;
+  width?: number | null;
+  height?: number | null;
+  /** 폭별 파일 [[가로, 경로], …] — 페이지의 문서 칸이 쓴다(«크게 보기» 는 원본) */
+  variants?: unknown;
+};
 
 export type ResourceModelInput = {
   id: string;
@@ -46,8 +54,11 @@ export const toResource = (r: ResourceModelInput, baseUrl: string): Resource => 
         }
       : {}),
     pages: r.pages
-      .filter(p => p.kind === 'IMAGE' && p.width && p.height)
-      .map(p => ({ src: url(p.path), width: p.width as number, height: p.height as number })),
+      .filter(p => p.kind === 'IMAGE')
+      .flatMap(
+        p =>
+          toUploadedPhoto(baseUrl, { ...p, width: p.width ?? null, height: p.height ?? null }) ?? []
+      ),
     videoIds: r.videoIds,
   };
 };
