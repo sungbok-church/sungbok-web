@@ -13,6 +13,10 @@ type Props = { params: Promise<{ page: string; videoId: string }> };
 export const generateStaticParams = ({ params }: { params: { page: string } }) =>
   oneBuildParam('videoId', async () => (await fetchSermonLibrary(params.page))[0]?.id);
 
+// 분류(page) · 영상(videoId) 둘 다 주소에서 오는 페이지라 빌드가 «아무 주소에나 쓰는 틀»(섹션 머리가 지금 주소를 읽는다 —
+// SectionShell 의 usePathname)을 미리 그릴 수 없다 — 그 틀 없이 요청 때 그린다(만든 페이지는 그대로 저장해 둔다)
+export const instant = false;
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { page, videoId } = await params;
   const label = menuLabel(await loadSiteNav(), `/worship/${page}`) ?? '예배';
