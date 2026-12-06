@@ -13,7 +13,8 @@ import { cn } from '@/shared/lib/utils';
 import { Badge } from '@/shared/components/ui/badge';
 import { Button } from '@/shared/components/ui/button';
 import { Switch } from '@/shared/components/ui/switch';
-import { ArrowDownIcon, ArrowUpIcon, LockIcon } from 'lucide-react';
+import { ArrowDownIcon, ArrowUpIcon, LockIcon, PlusIcon } from 'lucide-react';
+import { IntentLink } from '@/domains/admin/components/features/IntentLink';
 import { useRouter } from 'next/navigation';
 import { useOptimistic } from 'react';
 
@@ -23,6 +24,8 @@ export type MenuTop = {
   children: SortableRow[];
   /** 하위 중 그리지 않는 줄(분류 관리 · 코드 관리 — NAV_HIDDEN) — 순서 저장 때 맨 뒤에 붙인다 */
   hiddenIds: string[];
+  /** 이 메뉴 밑에 분류를 더하는 화면(예배 — 영상 분류, ADR 0034). 없으면 [분류 더하기] 를 그리지 않는다 */
+  addHref?: string;
 };
 
 const nameOf = (r: SortableRow) => r.label || r.defaultLabel || '';
@@ -142,6 +145,18 @@ export const MenuTree = ({
                     nameEditable={false}
                     headless
                   />
+                  {top.addHref && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="mt-3"
+                      nativeButton={false}
+                      render={<IntentLink href={top.addHref} />}
+                    >
+                      <PlusIcon data-icon="inline-start" />
+                      분류 더하기
+                    </Button>
+                  )}
                 </div>
               )}
             </SortableItem>

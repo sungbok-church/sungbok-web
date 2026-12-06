@@ -1,5 +1,6 @@
-// 유튜브 재생목록 전체 → DB 에 넣을 영상 줄(묶음 E). 서버 전용 — 동기화(youtubeSync.server)만 부른다.
-// 늘 새로 받는다(Data Cache 없음) — 동기화는 페이지마다 10분에 한 번까지라 쿼터는 재생목록 쪽 수만큼(주일예배 199편 = 4).
+// 유튜브 재생목록 → DB 에 넣을 영상 줄(묶음 E) · 재생목록마다의 영상 수. 서버 전용 — 동기화(youtubeSync.server) ·
+// 관리자 화면(채널 재생목록 고르기)이 부른다. 늘 새로 받는다(Data Cache 없음). 쿼터: 영상 줄은 재생목록 쪽 수만큼(50편 = 1),
+// 영상 수는 재생목록 50개까지 1.
 
 import 'server-only'; // 화면(클라이언트) 코드가 가져다 쓰면 빌드가 실패한다 — 키 · 쿼터는 서버에만
 
@@ -12,7 +13,7 @@ import {
   youtubeThumbnailsSchema,
 } from '@/shared/api/youtubeApi.server';
 
-import type { VideoRow } from './videoRows';
+import type { PlaylistRow, PlaylistVideo } from './videoRows';
 
 // 50개 × 100쪽 = 5000개까지 모은다(주 1회 설교 기준 수십 년). 무한 토큰에서 쿼터를 지키는 안전장치 — 넘으면 던진다.
 export const MAX_PLAYLIST_PAGES = 100;
@@ -50,12 +51,27 @@ const instant = (v: string | undefined): string | null => {
  * 재생목록들(앞에서부터)의 영상 전체 — 재생목록 순서대로, 같은 영상은 앞 목록 것 한 번. 삭제 · 비공개 영상(id 나 썸네일
  * 없음)은 뺀다. 한 쪽이라도 실패하면 던진다 — 반쪽 목록으로 DB 를 바꾸면 나머지가 지워진다.
  */
-export const fetchPlaylistRows = async (playlistIds: readonly string[]): Promise<VideoRow[]> => {
-  const rows: VideoRow[] = [];
+export const fetchPlaylistRows = (playlistIds: readonly string[]): Promise<PlaylistVideo[]> =>
+  collectRows(playlistIds, MAX_PLAYLIST_PAGES);
+
+/**
+ * 재생목록의 앞 한 쪽(최근 50편 안팎)만 — 관리자 화면 미리보기(넣기 전 · 저장 전에 어떤 영상이 보일지). 1단위.
+ * DB 에 넣지 않으므로 뒤가 남아도 던지지 않는다. 줄마다 그 재생목록 id 를 붙인다(카테고리를 가른다).
+ */
+export const fetchPlaylistHead = async (playlistId: string): Promise<PlaylistRow[]> =>
+  (await collectRows([playlistId], 1, false)).map(r => ({ ...r, playlist_id: playlistId }));
+
+const collectRows = async (
+  playlistIds: readonly string[],
+  maxPages: number,
+  /** 쪽 한도까지 받았는데 남았으면 던지기 — DB 에 넣을 전체 목록이면 참(잘린 목록으로 나머지를 지우지 않게) */
+  whole = true
+): Promise<PlaylistVideo[]> => {
+  const rows: PlaylistVideo[] = [];
   const seen = new Set<string>();
   for (const playlistId of playlistIds) {
     let pageToken: string | undefined;
-    for (let page = 0; page < MAX_PLAYLIST_PAGES; page++) {
+    for (let page = 0; page < maxPages; page++) {
       const r = await youtubeGet(
         'playlistItems',
         {
@@ -101,8 +117,88 @@ export const fetchPlaylistRows = async (playlistIds: readonly string[]): Promise
       if (!pageToken) break;
     }
     // 한도까지 받았는데 아직 남았으면 던진다 — 잘린 목록으로 바꾸면 나머지가 지워진다
-    if (pageToken)
+    if (pageToken && whole)
       throw new Error(`재생목록이 너무 깁니다(${playlistId} — ${MAX_PLAYLIST_PAGES}쪽 넘음)`);
   }
   return rows;
+};
+
+// 재생목록 정보 — 영상 수(contentDetails) · 이름(snippet). 없는 · 비공개 재생목록은 items 에 오지 않는다.
+const playlistsSchema = z.object({
+  items: validItems(
+    'playlists',
+    z.object({
+      id: z.string().optional(),
+      snippet: z
+        .object({
+          title: z.string().optional(),
+          thumbnails: youtubeThumbnailsSchema.optional(),
+        })
+        .optional(),
+      contentDetails: z.object({ itemCount: z.number().optional() }).optional(),
+    })
+  ),
+  nextPageToken: z.string().optional(),
+});
+
+/**
+ * 재생목록마다의 영상 수(삭제 · 비공개 영상도 센다 — 지난번 수와 비교만 한다). 50개씩 한 번(1단위).
+ * 유튜브가 답하지 않은 재생목록(없음 · 비공개)은 빠진다 — 동기화는 그 목록을 다시 받아 보고 실패를 알린다.
+ */
+export const fetchPlaylistCounts = async (
+  playlistIds: readonly string[]
+): Promise<Map<string, number>> => {
+  const counts = new Map<string, number>();
+  for (let i = 0; i < playlistIds.length; i += 50) {
+    const r = await youtubeGet(
+      'playlists',
+      { part: 'contentDetails', id: playlistIds.slice(i, i + 50).join(','), maxResults: '50' },
+      0,
+      playlistsSchema
+    );
+    for (const p of r.items) {
+      const n = p.contentDetails?.itemCount;
+      if (p.id && typeof n === 'number') counts.set(p.id, n);
+    }
+  }
+  return counts;
+};
+
+export type ChannelPlaylist = {
+  id: string;
+  title: string;
+  count: number;
+  /** 재생목록 대표 썸네일(첫 영상) — 없으면 빈 글자 */
+  thumbnail: string;
+};
+
+/** 채널의 재생목록(이름 · 영상 수) — 관리자 «재생목록 고르기». 50개씩(1단위), 최대 4쪽 */
+export const fetchChannelPlaylists = async (channelId: string): Promise<ChannelPlaylist[]> => {
+  const out: ChannelPlaylist[] = [];
+  let pageToken: string | undefined;
+  for (let page = 0; page < 4; page++) {
+    const r = await youtubeGet(
+      'playlists',
+      {
+        part: 'snippet,contentDetails',
+        channelId,
+        maxResults: '50',
+        ...(pageToken ? { pageToken } : {}),
+      },
+      0,
+      playlistsSchema
+    );
+    for (const p of r.items) {
+      if (p.id)
+        out.push({
+          id: p.id,
+          title: p.snippet?.title ?? p.id,
+          count: p.contentDetails?.itemCount ?? 0,
+          thumbnail: pickThumbnail(p.snippet?.thumbnails, ['medium', 'high', 'default']),
+        });
+    }
+    pageToken = r.nextPageToken;
+    if (!pageToken) break;
+  }
+  return out;
 };

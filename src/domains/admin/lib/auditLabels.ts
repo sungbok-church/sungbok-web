@@ -21,6 +21,8 @@ export const TABLE_LABELS: Record<string, string> = {
   department_staff: '부서 담당자',
   newcomers: '새가족',
   worship_services: '예배 시간표',
+  video_categories: '카테고리',
+  video_playlists: '카테고리의 재생목록',
 };
 
 /** 같은 칸 이름이 표마다 뜻이 다를 때(FIELD_LABELS 보다 먼저 본다) */
@@ -28,6 +30,9 @@ export const TABLE_FIELD_LABELS: Record<string, Record<string, string>> = {
   categories: { slug: '영문 이름' },
   // 예배의 반복 안내(«월~금»)
   worship_services: { note: '안내' },
+  // 예배 영상 — 카테고리 재생목록 줄의 category_id 는 공통 분류가 아니라 카테고리
+  video_playlists: { category_id: '카테고리', menu_id: '분류' },
+  video_categories: { menu_id: '분류' },
 };
 
 export const FIELD_LABELS: Record<string, string> = {
@@ -63,6 +68,7 @@ export const FIELD_LABELS: Record<string, string> = {
   poster: '표지',
   legacy_id: '기존 글번호',
   video_id: '영상',
+  playlist_id: '재생목록',
   category_id: '분류',
   series_id: '묶음',
   section: '분류',
@@ -142,6 +148,7 @@ export const REFERENCE_FIELDS = new Set([
   'parent_id',
   'category_id',
   'series_id',
+  'playlist_id',
   'handled_by',
   'deleted_by',
   'list_id',

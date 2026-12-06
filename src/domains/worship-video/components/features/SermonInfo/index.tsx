@@ -10,7 +10,7 @@ import { markListReturn } from '@/domains/worship-video/api/sermonListState';
 import { useSermonDescription } from '@/domains/worship-video/api/useSermonLibrary';
 import type { Sermon } from '@/domains/worship-video/api/worshipVideo.types';
 import { FOCUS, HIT_34, OUTLINE_BTN, PILL } from '@/shared/components/ui/controlStyles';
-import { VIDEO_PAGE_PROFILE } from '@/domains/worship-video/config/videoPageProfile';
+import { videoPageProfile } from '@/domains/worship-video/config/videoPageProfile';
 import { sermonPath, type VideoPage } from '@/domains/worship-video/config/worshipPages';
 import type { SheetLink } from '@/domains/resources/api/sheetLinks';
 import { YoutubeIcon } from '@/shared/components/brand/YoutubeIcon';
@@ -210,7 +210,7 @@ const Step = ({
         requestPlay(to.id);
         requestStepFocus(dir);
       }}
-      aria-label={`${word} ${to.no !== undefined ? `편: ${to.no}편` : `${VIDEO_PAGE_PROFILE[page].item}: ${to.title}`}`}
+      aria-label={`${word} ${to.no !== undefined ? `편: ${to.no}편` : `${videoPageProfile(page).item}: ${to.title}`}`}
       className={cn(shape, FOCUS, 'hover:border-b1-accent-soft hover:bg-b1-accent-soft')}
     >
       {body}
@@ -284,7 +284,7 @@ export const SermonInfo = ({ page, sermon, older, newer, navRef, sheets, descrip
         {/* 분류 표시와 같은 줄 오른쪽 — 자리가 모자라면(긴 분류 이름·좁은 화면) 다음 줄 오른쪽으로 내려간다 */}
         <nav
           ref={navRef}
-          aria-label={`${VIDEO_PAGE_PROFILE[page].item} 이동`}
+          aria-label={`${videoPageProfile(page).item} 이동`}
           className="ml-auto flex gap-1 md:gap-1.5"
         >
           <Step page={page} sermon={sermon} to={older} dir="older" />

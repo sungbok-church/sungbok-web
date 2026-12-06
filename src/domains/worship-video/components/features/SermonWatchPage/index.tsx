@@ -1,7 +1,7 @@
 'use client';
 
 import { clearPlay, wantsPlay } from '@/domains/worship-video/api/playIntent';
-import { buildSeries, neighbors } from '@/domains/worship-video/api/sermonList';
+import { buildChips, neighbors } from '@/domains/worship-video/api/sermonList';
 import { useSermonLibrary } from '@/domains/worship-video/api/useSermonLibrary';
 import { useYoutubePlayState } from '@/domains/worship-video/api/useYoutubePlayState';
 import type { Sermon } from '@/domains/worship-video/api/worshipVideo.types';
@@ -15,7 +15,7 @@ import {
   StatusRegion,
 } from '@/domains/worship-video/components/features/StatusText';
 import { VideoNotFound } from '@/domains/worship-video/components/features/VideoNotFound';
-import { VIDEO_PAGE_PROFILE } from '@/domains/worship-video/config/videoPageProfile';
+import { videoPageProfile } from '@/domains/worship-video/config/videoPageProfile';
 import type { VideoPage } from '@/domains/worship-video/config/worshipPages';
 import type { SheetLink } from '@/domains/resources/api/sheetLinks';
 import { useIsClient } from '@/shared/lib/hooks/useIsClient';
@@ -32,6 +32,8 @@ interface Props {
   sermons?: Sermon[];
   /** 서버가 받은 이 영상의 설명 — 없으면 화면이 /api 로 받는다 */
   description?: string;
+  /** 옆 목록 칩의 카테고리 순서(예배 분류 — 관리자 순서). 없으면 최근 편이 있는 것부터 */
+  chipOrder?: readonly string[];
 }
 
 const WatchView = ({
@@ -40,8 +42,12 @@ const WatchView = ({
   current,
   sheets,
   description,
-}: Pick<Props, 'page' | 'sheets' | 'description'> & { sermons: Sermon[]; current: Sermon }) => {
-  const profile = VIDEO_PAGE_PROFILE[page];
+  chipOrder,
+}: Pick<Props, 'page' | 'sheets' | 'description' | 'chipOrder'> & {
+  sermons: Sermon[];
+  current: Sermon;
+}) => {
+  const profile = videoPageProfile(page);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const playerRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -59,7 +65,8 @@ const WatchView = ({
   // 칩으로 둘러보는 시리즈 — 고르지 않았으면 보고 있는 설교의 시리즈. 다른 설교로 넘어가면 화면이 새로 만들어져 잊힌다
   const [browsing, setBrowsing] = useState<string>();
   const seriesName = browsing ?? current.series;
-  const series = useMemo(() => buildSeries(sermons), [sermons]);
+  // 옆 목록의 칩 — 시리즈(예배 분류는 카테고리, buildSeries). 연도 칩 페이지(주일광고)는 옆 목록을 묶지 않는다(flat)
+  const series = useMemo(() => buildChips(sermons, 'series', chipOrder), [sermons, chipOrder]);
   const { older, newer } = neighbors(sermons, current.id, profile.flat);
 
   // 눌러서 넘어왔으면 플레이어부터 «이전 · 목록 · 다음» 까지 한 화면에 들어오게 맞춘다 — 서브페이지 머리(제목·메뉴)가 커서
@@ -126,7 +133,14 @@ const WatchView = ({
  * 서버가 못 받았으면(빌드 중 실패 등) 화면이 /api 로 받는다. 목록에 없는 영상은 서버가 404 를 낸다 —
  * 화면이 받은 목록에 없을 때도 같은 «찾을 수 없습니다» 부품(VideoNotFound)을 보인다.
  */
-export const SermonWatchPage = ({ page, videoId, sheets, sermons, description }: Props) => {
+export const SermonWatchPage = ({
+  page,
+  videoId,
+  sheets,
+  sermons,
+  description,
+  chipOrder,
+}: Props) => {
   const isClient = useIsClient();
   if (sermons)
     return (
@@ -136,6 +150,7 @@ export const SermonWatchPage = ({ page, videoId, sheets, sermons, description }:
         sheets={sheets}
         sermons={sermons}
         description={description}
+        chipOrder={chipOrder}
       />
     );
   // 화면이 받는 경우는 브라우저에 붙은 뒤에만 — react-query 는 그리는 중에 지금 시각을 읽어 미리 그리기에 쓸 수 없다
@@ -154,6 +169,7 @@ const WatchOrMissing = ({
   sheets,
   sermons,
   description,
+  chipOrder,
 }: Props & { sermons: Sermon[] }) => {
   const current = sermons.find(s => s.id === videoId);
   if (!current) return <VideoNotFound page={page} />;
@@ -164,11 +180,16 @@ const WatchOrMissing = ({
       current={current}
       sheets={sheets}
       description={description}
+      chipOrder={chipOrder}
     />
   );
 };
 
-const FetchedWatch = ({ page, videoId, sheets }: Omit<Props, 'sermons' | 'description'>) => {
+const FetchedWatch = ({
+  page,
+  videoId,
+  sheets,
+}: Omit<Props, 'sermons' | 'description' | 'chipOrder'>) => {
   const q = useSermonLibrary(page);
   if (q.data?.length)
     return <WatchOrMissing page={page} videoId={videoId} sheets={sheets} sermons={q.data} />;
@@ -177,7 +198,7 @@ const FetchedWatch = ({ page, videoId, sheets }: Omit<Props, 'sermons' | 'descri
     <div data-focus-host tabIndex={-1} className={cn('rounded', FOCUS)}>
       <QueryStatus
         query={q}
-        empty={`아직 등록된 ${VIDEO_PAGE_PROFILE[page].videoNoun}이 없습니다.`}
+        empty={`아직 등록된 ${videoPageProfile(page).videoNoun}이 없습니다.`}
       />
     </div>
   );

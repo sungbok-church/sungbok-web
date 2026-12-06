@@ -30,6 +30,8 @@ type MenuRow = {
   path: string | null;
   is_active: boolean;
   is_locked: boolean;
+  kind: 'BUILTIN' | 'VIDEO';
+  child_kinds: ('BUILTIN' | 'VIDEO')[];
   updated_at: string;
 };
 
@@ -40,6 +42,8 @@ const toRow = (m: MenuRow): SortableRow => ({
   isActive: m.is_active,
   locked: m.is_locked,
   updatedAt: m.updated_at,
+  // 관리자에서 더한 영상 분류(ADR 0034) — 이름을 누르면 수정 화면(이름 · 지우기 — 카테고리는 «예배 영상»)
+  ...(m.kind === 'VIDEO' && { href: `/admin/menus/video/${m.id}/edit`, note: '영상' }),
   ...(m.area === 'SITE' && {
     lockedNote: '홈 화면이 가리키는 메뉴라 끌 수 없습니다.',
     // 대메뉴는 한 줄에 여섯 개가 로고와 함께 놓인다(DB check 와 같다)
@@ -48,7 +52,8 @@ const toRow = (m: MenuRow): SortableRow => ({
 });
 
 // 메뉴 관리(설계 6.5) — 관리자 메뉴 · 홈페이지 메뉴의 이름 · 사용 여부 · 순서(두 탭). 홈페이지 메뉴는 저장하면 공개 사이트의
-// 헤더 · 휴대폰 메뉴 · 페이지 제목에 바로 반영되고, 끈 메뉴의 주소는 없는 페이지가 된다.
+// 헤더 · 휴대폰 메뉴 · 페이지 제목에 바로 반영되고, 끈 메뉴의 주소는 없는 페이지가 된다. 예배 메뉴에는 영상 분류를 더하고
+// (재생목록 연결 — /admin/menus/video), 더한 분류는 이름을 눌러 고치거나 지운다(ADR 0034).
 export default function AdminMenusPage() {
   return (
     <>
@@ -78,7 +83,7 @@ const menuBody = async () => {
     supabase
       .from('menus')
       .select(
-        'id, area, key, parent_id, label, default_label, path, is_active, is_locked, updated_at'
+        'id, area, key, parent_id, label, default_label, path, is_active, is_locked, kind, child_kinds, updated_at'
       )
       .order('sort')
       .order('created_at'),
@@ -180,6 +185,11 @@ function AreaMenus({
             kids.filter(m => !hidden(area, m))
           ),
           hiddenIds: kids.filter(m => hidden(area, m)).map(m => m.id),
+          // 이 메뉴 밑에 화면에서 분류를 더할 수 있으면(예배 = 영상 분류) [분류 더하기]
+          ...(editable &&
+            top.child_kinds.includes('VIDEO') && {
+              addHref: `/admin/menus/video/new?parent=${encodeURIComponent(top.key)}`,
+            }),
         };
       })}
     />

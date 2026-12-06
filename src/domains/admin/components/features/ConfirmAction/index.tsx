@@ -21,6 +21,7 @@ export type ConfirmKind =
   | 'trash'
   | 'purge'
   | 'delete'
+  | 'deleteVideoMenu'
   | 'unpublish'
   | 'deactivate'
   | 'deactivateGroup'
@@ -47,6 +48,13 @@ const COPY: Record<ConfirmKind, { title: string; body: string; action: string; t
   delete: {
     title: '지울까요?',
     body: '되돌릴 수 없습니다.',
+    action: '삭제',
+    tone: 'danger',
+  },
+  // 영상 분류 지우기(ADR 0034) — 공개 메뉴 · 페이지가 사라지고 받아 둔 영상 줄도 지워진다(유튜브의 영상은 그대로)
+  deleteVideoMenu: {
+    title: '이 분류를 지울까요?',
+    body: '홈페이지 메뉴와 이 분류의 페이지가 없어지고, 받아 둔 영상 목록도 지워집니다. 유튜브의 영상은 그대로입니다. 되돌릴 수 없습니다.',
     action: '삭제',
     tone: 'danger',
   },

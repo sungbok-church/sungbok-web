@@ -1,5 +1,5 @@
 // 영상 페이지마다 다른 것 — 화면 문구와 묶는 방식. 화면 부품은 같고(예배와 통일) 이 값만 다르다.
-import type { VideoPage } from './worshipPages';
+import { isNewsVideoPage, type VideoPage } from './worshipPages';
 
 export type VideoPageProfile = {
   /** 영상 한 편을 부르는 말 — «설교 목록»·«설교 검색»·«설교 더보기»·«이전 설교» */
@@ -11,7 +11,7 @@ export type VideoPageProfile = {
   /** 그 한 편의 시청 버튼 */
   watch: string;
   searchPlaceholder: string;
-  /** 목록 페이지의 칩 — series: 시리즈·분류 이름, year: 연도 */
+  /** 목록 페이지의 칩 — series: 시리즈·분류 이름(예배 분류는 카테고리), year: 연도 */
   chips: 'series' | 'year';
   /** 칩 묶음의 이름(화면낭독기) */
   chipsLabel: string;
@@ -29,19 +29,21 @@ export type VideoPageProfile = {
   flat: boolean;
 };
 
-export const VIDEO_PAGE_PROFILE: Record<VideoPage, VideoPageProfile> = {
-  sunday: {
-    item: '설교',
-    videoNoun: '설교 영상',
-    latest: '최신 설교',
-    watch: '설교 시청하기',
-    searchPlaceholder: '제목·본문 검색',
-    chips: 'series',
-    chipsLabel: '시리즈',
-    searchDate: false,
-    dateInTitle: false,
-    flat: false,
-  },
+// 예배 분류는 모두 이 문구 — 칩은 관리자가 정한 카테고리(설교의 categories 칸 — 서버가 채운다, videoRows.rowsToLibrary)
+const WORSHIP: VideoPageProfile = {
+  item: '설교',
+  videoNoun: '설교 영상',
+  latest: '최신 설교',
+  watch: '설교 시청하기',
+  searchPlaceholder: '제목·본문 검색',
+  chips: 'series',
+  chipsLabel: '카테고리',
+  searchDate: false,
+  dateInTitle: false,
+  flat: false,
+};
+
+const NEWS: Record<'announcements' | 'garden', VideoPageProfile> = {
   announcements: {
     item: '주일광고',
     videoNoun: '주일광고 영상',
@@ -67,3 +69,7 @@ export const VIDEO_PAGE_PROFILE: Record<VideoPage, VideoPageProfile> = {
     flat: true,
   },
 };
+
+/** 영상 페이지의 문구 · 묶는 방식 — 교회소식 영상 메뉴는 각자, 예배 분류는 모두 같다 */
+export const videoPageProfile = (page: VideoPage): VideoPageProfile =>
+  isNewsVideoPage(page) ? NEWS[page] : WORSHIP;

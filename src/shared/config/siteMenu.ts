@@ -1,15 +1,20 @@
 import { findChild, findSection, type NavChild, type NavSection } from './siteNav';
 
 /**
- * 홈페이지 메뉴의 DB 덮어쓰기(설계 6.5) — 어떤 페이지가 있는지는 코드(siteNav)가 정본이고, DB `menus(area = 'SITE')` 는
+ * 홈페이지 메뉴의 DB 덮어쓰기(설계 6.5) — 코드로 만든 페이지는 코드(siteNav)가 정본이고, DB `menus(area = 'SITE')` 는
  * 이름 · 순서 · 사용 여부만 덮어쓴다. 주소로 짝을 짓는다(`/about` · `/about/staff`).
+ * 예외(ADR 0034): 관리자에서 더한 분류(영상 분류 등 — added)는 코드에 없어도 그 메뉴 밑에 넣는다.
  */
 export type SiteMenuOverride = {
   path: string;
-  /** 화면에서 바꾼 이름 — 없으면 코드 이름 */
+  /** 화면에서 바꾼 이름 — 없으면 코드 이름(더한 분류는 defaultLabel) */
   label: string | null;
   sort: number;
   active: boolean;
+  /** 관리자에서 더한 분류 — 코드에 없어도 메뉴에 넣는다 */
+  added?: boolean;
+  /** 더한 분류의 처음 이름(DB default_label) */
+  defaultLabel?: string;
 };
 
 type Ordered<T> = { item: T; sort: number; index: number };
@@ -39,13 +44,27 @@ export const mergeSiteNav = (
   const byPath = new Map(rows.map(r => [r.path, r]));
   return arrange(nav, s => `/${s.slug}`, byPath).flatMap(({ item: s, o }) => {
     const label = o?.label || s.label;
-    if (!s.children?.length) return [{ ...s, label }];
-    const children = arrange(s.children, c => `/${s.slug}/${c.slug}`, byPath).map(
+    const codeChildren = s.children ?? [];
+    const allChildren = [...codeChildren, ...addedChildren(s.slug, codeChildren, rows)];
+    if (!allChildren.length) return [{ ...s, label }];
+    const children = arrange(allChildren, c => `/${s.slug}/${c.slug}`, byPath).map(
       ({ item: c, o: co }): NavChild => ({ ...c, label: co?.label || c.label })
     );
     return children.length ? [{ ...s, label, children }] : [];
   });
 };
+
+/** 관리자에서 더한 분류 중 이 메뉴 바로 밑(«/메뉴/영문 주소»)이고 코드에 없는 것 — 이름은 처음 이름(바꾼 이름은 arrange 뒤에) */
+const addedChildren = (
+  section: string,
+  code: readonly NavChild[],
+  rows: readonly SiteMenuOverride[]
+): NavChild[] =>
+  rows.flatMap(r => {
+    const m = r.added ? /^\/([^/]+)\/([^/]+)$/.exec(r.path) : null;
+    if (!m || m[1] !== section || code.some(c => c.slug === m[2])) return [];
+    return [{ label: r.defaultLabel ?? m[2], slug: m[2] }];
+  });
 
 /** 공개 메뉴의 캐시 태그 — 공개 읽기(cacheTag)와 관리자 저장(updateTag)이 같은 이름을 쓴다 */
 export const SITE_MENU_TAG = 'site-menus';
