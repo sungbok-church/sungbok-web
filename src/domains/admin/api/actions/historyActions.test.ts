@@ -20,6 +20,7 @@ vi.mock('../server/auditRows.server', () => ({
   ),
   referenceNames: vi.fn(async () => ({ g1: '콘텐츠 담당' })),
   worshipRowNames: vi.fn(async () => ({ w1: '장년 수요예배' })),
+  menuRowNames: vi.fn(async () => ({ m1: '금요 생수의 강' })),
 }));
 vi.mock('@/shared/api/supabase/serverClient.server', () => ({
   createSupabaseServerClient: vi.fn(async () => ({
@@ -126,6 +127,12 @@ describe('loadHistory', () => {
     m.permission.mockImplementation(async () => null);
     expect(await loadHistory({ table: 'menus', rowId: ID })).toMatchObject({ ok: false });
     m.permission.mockImplementation(async () => ({ user: { id: 'actor' } }));
+  });
+
+  it('메뉴 관리 전체 이력은 줄 이름(어느 메뉴인지)을 함께 준다', async () => {
+    m.rows = [{ id: 1 }];
+    const res = await loadHistory({ table: 'menus' });
+    expect(res).toMatchObject({ ok: true, data: { rowNames: { m1: '금요 생수의 강' } } });
   });
 
   it('메뉴 · 분류 · 코드는 화면 전체의 이력(그 표의 모든 행) — 그 메뉴의 이력조회 권한', async () => {

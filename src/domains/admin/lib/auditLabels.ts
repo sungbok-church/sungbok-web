@@ -42,6 +42,7 @@ export const FIELD_LABELS: Record<string, string> = {
   is_active: '사용 여부',
   must_change_password: '비밀번호 변경 필요',
   label: '이름',
+  child_kinds: '더할 수 있는 분류',
   default_label: '기본 이름',
   sort: '순서',
   description: '설명',

@@ -218,3 +218,28 @@ export const worshipRowNames = async (
   }
   return names;
 };
+
+/**
+ * 메뉴 관리 전체 이력의 줄 이름(«금요 생수의 강 · 종류») — 수정 기록에는 바뀐 칸만 있어 어느 메뉴인지 알 수 없다. 지금 메뉴는
+ * 바꾼 이름(없으면 기본 이름), 지워진 메뉴는 그 등록 · 삭제 기록의 이름(기본 이름까지).
+ */
+export const menuRowNames = async (
+  client: SupabaseClient<Database>,
+  rows: { row_id?: string | null; action: string; changes: unknown }[]
+): Promise<Record<string, string>> => {
+  const names: Record<string, string> = {};
+  for (const r of rows) {
+    const c = r.changes as { label?: unknown; default_label?: unknown } | null;
+    if (!r.row_id || r.action === 'UPDATE') continue;
+    const name = typeof c?.label === 'string' ? c.label : c?.default_label;
+    if (typeof name === 'string' && name) names[r.row_id] = name;
+  }
+  const ids = [...new Set(rows.flatMap(r => (r.row_id ? [r.row_id] : [])))];
+  if (ids.length > 0) {
+    const { data } = await inChunks(ids, chunk =>
+      client.from('menus').select('id, label, default_label').in('id', chunk)
+    );
+    for (const m of data ?? []) names[m.id] = m.label ?? m.default_label;
+  }
+  return names;
+};
