@@ -1,6 +1,7 @@
 import { loadHomeHero } from '@/domains/home/api/homeHeroLoad.server';
 import { loadHomeNews } from '@/domains/home/api/homeNewsLoad.server';
 import { loadHomePage } from '@/domains/home/api/homePageLoad.server';
+import { loadNewcomerGuide } from '@/domains/home/api/newcomerGuideLoad.server';
 import { loadDepartmentCovers } from '@/domains/next-generation/api/departmentsLoad.server';
 import { loadWorshipServices } from '@/domains/home/api/worshipLoad.server';
 import { loadHomeVideoFeed } from '@/domains/home/api/homeVideoCache.server';
@@ -57,12 +58,14 @@ export default async function Home() {
   // 교회 소식(성복의 뜰 · 교회앨범 최신 글 — 서버 캐시, 저장하면 바로 반영)
   // 홈 화면(표어 · 사진 띠 · 청년 예배 LP — 관리자 «홈», 서버 캐시, 저장하면 바로 반영)
   // 다음세대 별자리 사진 = 부서마다 첫 사진(관리자 «다음세대 부서», 2026-12-07)
-  const [hero, page, worship, news, covers] = await Promise.all([
+  // 처음 오신 분께 · 등록 창의 안내(관리자 «새가족 › 안내», 2026-12-07)
+  const [hero, page, worship, news, covers, guide] = await Promise.all([
     loadHomeHero(),
     loadHomePage(),
     loadWorshipServices(),
     loadHomeNews(),
     loadDepartmentCovers(),
+    loadNewcomerGuide(),
   ]);
   return (
     <>
@@ -81,7 +84,7 @@ export default async function Home() {
         <ChurchNews news={news} />
         {/* 처음 오신 분께 (새신자) — 풀블리드 + 스크롤 고정 배경 + 등록·문의 플로팅 패널.
             지도 섹션은 찾아오시는 길 페이지로 옮겼다(ADR 0015) — 여기에는 주소 한 줄과 그 페이지 링크만 둔다. */}
-        <FirstVisit />
+        <FirstVisit guide={guide} />
       </div>
     </>
   );

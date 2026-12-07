@@ -23,6 +23,12 @@ describe('readPreviewMessage', () => {
         ORIGIN
       )
     ).toEqual({ type: PREVIEW_VALUES, menu: 'bulletin', values });
+    expect(
+      readPreviewMessage(
+        { origin: ORIGIN, data: { type: PREVIEW_VALUES, menu: 'newcomer-guide', values } },
+        ORIGIN
+      )
+    ).toMatchObject({ menu: 'newcomer-guide' });
     expect(readPreviewMessage({ origin: ORIGIN, data: { type: PREVIEW_READY } }, ORIGIN)).toEqual({
       type: PREVIEW_READY,
     });
@@ -35,8 +41,8 @@ describe('readPreviewMessage', () => {
 });
 
 describe('readPreviewMessage — 고치는 자리로 미리보기를 옮기기(수정 화면 C안의 탭)', () => {
-  it('정한 자리 이름만 받는다(맨 위 · 부서의 정보 · 사진 — LP 는 홈 화면으로 옮겨 없다)', () => {
-    for (const target of ['info', 'photos'])
+  it('정한 자리 이름만 받는다(맨 위 · 부서의 정보 · 사진 · 새가족 안내의 등록 절차 · 과정 — LP 는 홈 화면으로 옮겨 없다)', () => {
+    for (const target of ['info', 'photos', 'steps', 'course'])
       expect(
         readPreviewMessage({ origin: ORIGIN, data: { type: PREVIEW_SCROLL, target } }, ORIGIN)
       ).toEqual({ type: PREVIEW_SCROLL, target });

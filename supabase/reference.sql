@@ -120,6 +120,9 @@ with spec (key, parent_key, default_label, path, sort, is_locked, actions) as (
        '{READ,CREATE,UPDATE,DELETE,PURGE,HISTORY}'),
     ('newcomers',     'admin-newcomers',      '접수',          '/admin/newcomers',     10, false,
        '{READ,UPDATE,EXPORT,PURGE,HISTORY}'),
+    -- 새가족 안내(2026-12-07) — 홈 «처음 오신 분께» · 등록·문의 창 «새가족 과정 안내»
+    ('newcomer-guide', 'admin-newcomers',     '안내',          '/admin/newcomer-guide', 20, false,
+       '{READ,UPDATE,HISTORY}'),
     ('brand',         'admin-settings',       '로고 · 파비콘', '/admin/brand',         10, false,
        '{READ,UPDATE,HISTORY}'),
     ('menus',         'admin-settings',       '메뉴 관리',     '/admin/menus',         20, true,
@@ -242,6 +245,40 @@ select coalesce(h.youth_video_id, 'HYruCseVKZo'),
  where not exists (select 1 from public.home_page);
 
 -- ----------------------------------------------------------------------------
+-- 새가족 안내 한 줄(2026-12-07) — 없을 때만 만든다. 처음 값은 코드(FirstVisit/data.ts)에 있던 그대로.
+-- ----------------------------------------------------------------------------
+
+-- 새가족 안내가 처음 생길 때 한 번만 — 새가족 접수를 볼 수 있던 그룹에 안내도(조회 → 조회, 처리 → 수정 · 이력 → 이력).
+-- 안내는 새가족 담당자가 고치는 것이라(설계 3.4). 뒤에 화면에서 빼도 다음 마이그레이션이 되살리지 않는다.
+insert into public.group_permissions (group_id, menu_id, action)
+select gp.group_id, guide.id, gp.action
+  from public.group_permissions gp
+  join public.menus intake on intake.id = gp.menu_id and intake.area = 'ADMIN' and intake.key = 'newcomers'
+  join public.menus guide on guide.area = 'ADMIN' and guide.key = 'newcomer-guide'
+ where gp.action in ('READ', 'UPDATE', 'HISTORY')
+   and not exists (select 1 from public.newcomer_guide)
+on conflict do nothing;
+
+insert into public.newcomer_guide (lead, steps, weeks)
+select '등록부터 교구 편성까지, 새가족이 교회에 정착하는 과정을 안내합니다.',
+       $json$[
+         {"title": "등록카드", "desc": "교회에 소속되기 위한 등록카드를 작성합니다. 예배당 내 안내위원의 안내를 받으실 수 있습니다."},
+         {"title": "담당교역자 만남", "desc": "새가족 담당교역자와 만나 신앙상담과 교회에 대한 간략한 소개를 받습니다."},
+         {"title": "새가족 심방", "desc": "등록을 마친 후 이른 시일 내 가정을 심방합니다."},
+         {"title": "새가족 5주 과정", "desc": "5주 과정(새생명의 길·새생활의 길)을 통해 하나님과 교회, 이웃을 알아갑니다."},
+         {"title": "새가족 수료식", "desc": "5주 과정을 마친 분들은 수료식을 통해 각 교구로 편성됩니다."},
+         {"title": "교구 편성", "desc": "상황에 맞는 교구로 편성되어 새로운 가족들과 교제하며 신앙이 성장하도록 돕습니다."}
+       ]$json$::jsonb,
+       $json$[
+         {"title": "교회 소개", "desc": "성복교회의 목회자와 기관, 부서 등을 소개합니다."},
+         {"title": "우리가 믿는 하나님", "desc": "창조주 성부, 구원자 성자, 구원을 완성하시는 성령 하나님을 배웁니다."},
+         {"title": "우리가 믿는 성경", "desc": "성경이 무엇인지 배워 인생을 살아가는 기준을 세웁니다."},
+         {"title": "우리가 섬기는 교회", "desc": "공동체인 교회를 배우고 좋은 구성원이 되기 위해 훈련합니다."},
+         {"title": "우리의 신앙생활", "desc": "기독교인의 삶과 신앙생활의 어려움을 이기는 힘을 배웁니다."}
+       ]$json$::jsonb
+ where not exists (select 1 from public.newcomer_guide);
+
+-- ----------------------------------------------------------------------------
 -- 예배 시간표 처음 줄(2026-11-30 — 코드의 표를 옮긴다). 표가 비어 있을 때만 넣는다(화면에서 고친 값을 덮지 않는다).
 -- 부서가 비면 장년 예배. 순서(sort)는 무리(장년 · 부서) 안의 순서.
 -- ----------------------------------------------------------------------------
@@ -298,7 +335,7 @@ select c.id, m.id, a.action
 
 with created as (
   insert into public.groups (key, name, description)
-  values ('newcomer', '새가족 담당', '새가족 접수 처리 · 엑셀 다운로드')
+  values ('newcomer', '새가족 담당', '새가족 접수 처리 · 엑셀 다운로드 · 새가족 안내')
   on conflict (key) do nothing
   returning id
 )
@@ -307,7 +344,7 @@ select c.id, m.id, a.action
   from created c
   cross join public.menus m
   cross join lateral unnest(m.actions) as a (action)
- where m.area = 'ADMIN' and m.key = 'newcomers';
+ where m.area = 'ADMIN' and m.key in ('newcomers', 'newcomer-guide');
 
 -- «교역자»(2026-12-07, 설계 2026-12-07 3.7) — 지금은 목사님들이 거의 다 한다. 홈페이지 메뉴 전부 + 새가족, 사용자 · 권한 ·
 -- 사이트 설정(로고 · 메뉴 관리)은 뺀다. 분류는 쓰는 화면의 [편집] 창에서 더하기 · 이름 바꾸기까지(콘텐츠 담당과 같다).
@@ -329,7 +366,7 @@ select c.id, m.id, a.action
  where m.area = 'ADMIN'
    and (
      m.key in ('home', 'home-hero', 'worship', 'departments', 'announcements', 'bulletin', 'garden', 'album',
-               'resources', 'newcomers')
+               'resources', 'newcomers', 'newcomer-guide')
      or (m.key = 'categories' and a.action in ('READ', 'CREATE', 'UPDATE'))
    );
 

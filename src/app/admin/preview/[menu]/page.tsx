@@ -12,7 +12,7 @@ import { notFound } from 'next/navigation';
 // 부모 창(등록 · 수정)이 iframe 으로 여는 미리보기 틀 — 요청 때 그려도 된다(ADR 0027)
 export const instant = false;
 
-/** 메뉴마다 섹션 화면(공개 화면의 폭 · 여백 틀 안)인가 — 홈 히어로만 화면 전체 */
+/** 메뉴마다 섹션 화면(공개 화면의 폭 · 여백 틀 안)인가 — 홈 히어로 · 새가족 안내(홈 «처음 오신 분께»)는 화면 전체 */
 const MENUS = {
   bulletin: { section: true },
   announcements: { section: true },
@@ -21,6 +21,7 @@ const MENUS = {
   resources: { section: true },
   departments: { section: true },
   'home-hero': { section: false },
+  'newcomer-guide': { section: false },
 } as const;
 
 export default async function AdminPreviewPage({ params }: { params: Promise<{ menu: string }> }) {
@@ -33,7 +34,7 @@ export default async function AdminPreviewPage({ params }: { params: Promise<{ m
     loadSiteNav().catch(() => siteNav),
   ]);
   // 고치는 내용만 그린다(2026-12-01 사용자 — 위쪽 메뉴 헤더 · 꼬리말 · 섹션 제목 · 탭 줄은 필요 없다). 섹션 화면은 공개 화면과
-  // 같은 폭 · 여백의 틀 안에, 홈 히어로는 화면 전체로
+  // 같은 폭 · 여백의 틀 안에, 홈 히어로 · 새가족 안내는 화면 전체로
   return (
     <AppProvider>
       <SiteNavProvider nav={nav}>

@@ -18,6 +18,7 @@ export const TABLE_LABELS: Record<string, string> = {
   home_hero: '첫 화면(홈 히어로)',
   site_brand: '로고 · 파비콘',
   home_page: '홈 화면',
+  newcomer_guide: '새가족 안내',
   departments: '다음세대 부서',
   department_staff: '부서 담당자',
   newcomers: '새가족',
@@ -29,6 +30,13 @@ export const TABLE_FIELD_LABELS: Record<string, Record<string, string>> = {
   categories: { slug: '영문 이름' },
   // 예배의 반복 안내(«월~금»)
   worship_services: { note: '안내' },
+  newcomer_guide: {
+    eyebrow: '윗줄',
+    heading: '제목',
+    lead: '소개 글',
+    steps: '등록 절차',
+    weeks: '새가족 과정',
+  },
 };
 
 export const FIELD_LABELS: Record<string, string> = {
@@ -105,6 +113,7 @@ export const FIELD_LABELS: Record<string, string> = {
   motto_accent: '표어 색 낱말',
   motto_verse: '표어 성경 구절',
   strip_list_id: '사진 띠',
+  bg_list_id: '배경 사진',
   is_default: '기본',
   show_from: '보이기 시작일',
   show_until: '보이기 끝일',
@@ -160,4 +169,5 @@ export const REFERENCE_FIELDS = new Set([
   'logo_list_id',
   'favicon_list_id',
   'strip_list_id',
+  'bg_list_id',
 ]);

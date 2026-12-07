@@ -29,6 +29,8 @@ const ROW_HISTORY: Record<string, readonly string[]> = {
   newcomers: ['newcomers'],
   home_hero: ['home-hero'],
   site_brand: ['brand'],
+  home_page: ['home'],
+  newcomer_guide: ['newcomer-guide'],
 };
 const TABLE_HISTORY: Record<string, readonly string[]> = {
   menus: ['menus'],
@@ -56,6 +58,7 @@ const inputSchema = z.union([
       'home_hero',
       'site_brand',
       'home_page',
+      'newcomer_guide',
     ]),
     rowId: z.uuid(),
   }),

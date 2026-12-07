@@ -150,3 +150,12 @@ describe('referenceNames', () => {
     expect(client.from).not.toHaveBeenCalled();
   });
 });
+
+describe('LIST_FIELDS', () => {
+  it('이력에서 이름표로 바꾸는 묶음 칸(…_list_id)은 모두 «파일 n개» 로 읽는다 — 빠지면 uuid 가 그대로 보인다', async () => {
+    const { REFERENCE_FIELDS } = await import('../../lib/auditLabels');
+    const { LIST_FIELDS } = await import('./auditRows.server');
+    const lists = [...REFERENCE_FIELDS].filter(f => f.endsWith('_list_id'));
+    expect(lists.filter(f => !LIST_FIELDS.has(f))).toEqual([]);
+  });
+});

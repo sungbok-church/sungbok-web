@@ -26,12 +26,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/shared/components/ui/card';
-import {
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from '@/shared/components/ui/field';
+import { Field, FieldError, FieldGroup, FieldLabel } from '@/shared/components/ui/field';
 import { Input } from '@/shared/components/ui/input';
 import { Switch } from '@/shared/components/ui/switch';
 import { Textarea } from '@/shared/components/ui/textarea';
@@ -214,7 +209,10 @@ export const HomePageForm = ({
   heroes: HeroSummary[] | null;
   /** 다른 화면 주소(권한이 있을 때만) */
   links: Partial<
-    Record<'hero' | 'worship' | 'announcements' | 'departments' | 'garden' | 'album', string>
+    Record<
+      'hero' | 'worship' | 'announcements' | 'departments' | 'garden' | 'album' | 'newcomerGuide',
+      string
+    >
   >;
 }) => {
   const initial = fromPage(page);
@@ -485,8 +483,9 @@ export const HomePageForm = ({
             <GoLink href={links.album ?? null} label="교회앨범" />
           </div>
         );
-      case 'pastor':
       case 'firstvisit':
+        return <GoLink href={links.newcomerGuide ?? null} label="새가족 안내" />;
+      case 'pastor':
         return <p className="text-muted-foreground m-0 text-sm">고치는 화면을 준비 중입니다</p>;
       default:
         return null;

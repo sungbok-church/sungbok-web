@@ -153,6 +153,30 @@ describe('formatChanges', () => {
     ]);
   });
 
+  it('새가족 안내의 절차 · 과정(줄 목록)은 JSON 이 아니라 «제목 — 설명» 으로, 칸 이름은 그 표의 이름', () => {
+    expect(
+      formatChanges({
+        table_name: 'newcomer_guide',
+        action: 'UPDATE',
+        changes: {
+          steps: [
+            [{ title: '등록카드', desc: '' }],
+            [
+              { title: '등록카드', desc: '' },
+              { title: '심방', desc: '가정을 찾습니다.' },
+            ],
+          ],
+          weeks: [[{ title: '교회 소개', desc: '' }], [{ title: '소개', desc: '' }]],
+          heading: ['처음 오신 분께', '어서 오세요'],
+        },
+      })
+    ).toEqual([
+      { field: '등록 절차', before: '등록카드', after: '등록카드, 심방 — 가정을 찾습니다.' },
+      { field: '새가족 과정', before: '교회 소개', after: '소개' },
+      { field: '제목', before: '처음 오신 분께', after: '어서 오세요' },
+    ]);
+  });
+
   it('엑셀로 받기는 건수', () => {
     expect(
       formatChanges({ table_name: 'newcomers', action: 'EXPORT', changes: { count: 12 } })

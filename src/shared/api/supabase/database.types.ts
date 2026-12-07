@@ -326,6 +326,26 @@ isOneToOne: false
       referencedColumns: ["id","area"]
     }
                   ]
+                },"newcomer_guide": {
+                  Row: {
+                    "bg_list_id": string | null,"created_at": string,"created_by": string | null,"eyebrow": string,"heading": string,"id": string,"lead": string,"singleton": boolean,"steps": NonNullable<Json>,"updated_at": string,"updated_by": string | null,"weeks": NonNullable<Json>
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bg_list_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"eyebrow"?: string,"heading"?: string,"id"?: string,"lead": string,"singleton"?: boolean,"steps": NonNullable<Json>,"updated_at"?: string,"updated_by"?: string | null,"weeks": NonNullable<Json>
+                  }
+                  Update: {
+                    "bg_list_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"eyebrow"?: string,"heading"?: string,"id"?: string,"lead"?: string,"singleton"?: boolean,"steps"?: NonNullable<Json>,"updated_at"?: string,"updated_by"?: string | null,"weeks"?: NonNullable<Json>
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "newcomer_guide_bg_list_id_fkey"
+      columns: ["bg_list_id"]
+isOneToOne: true
+      referencedRelation: "file_lists"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"newcomers": {
                   Row: {
                     "consent_at": string,"consent_version": string,"created_at": string,"handled_at": string | null,"handled_by": string | null,"id": string,"intent": Database["public"]['Enums']["newcomer_intent"],"message": string | null,"name": string,"note": string | null,"phone": string,"status": Database["public"]['Enums']["newcomer_status"],"updated_at": string,"updated_by": string | null,"visit_date": string | null

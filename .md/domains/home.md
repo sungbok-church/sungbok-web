@@ -27,6 +27,7 @@
   - 공지 릴 썸네일의 `loading="eager"` 제거(~230KB) — 이전에는 우선순위만 낮춰 첫 로딩에 함께 받았다.
   - «처음 오신 분께» 카드는 넓은 화면에서 넓어진다(460px → md 560 · lg 640 · xl 740 · 2xl 820, 제목은 `text-h1`, xl 부터 `text-display` — 2026-12-01 사용자: «PC에서 카드 폭이 너무 좁다»).
   - «처음 오신 분께» CSS 배경 사진은 섹션이 두 화면 거리 안에 들어왔을 때 붙인다(`useNearViewport`, ~116KB). CSS 배경은 화면 밖이어도 즉시 받기 때문.
+  - «처음 오신 분께» 의 배경 사진 · 윗줄 · 제목 · 소개 글과 등록·문의 창 «새가족 과정 안내» 의 등록 절차 · 새가족 과정은 관리자 «새가족 › 안내»(DB `newcomer_guide` 한 줄 — [newcomerGuideLoad.server](../../src/domains/home/api/newcomerGuideLoad.server.ts), 태그 `newcomer-guide`, 저장하면 바로, 2026-12-07). 단계 번호 · 주 이름은 순서로(01 … · 1주 …), 과정 제목은 줄 수로(«새가족 N주 과정») — 줄을 빼거나 옮겨도 서로 맞는다. 윗줄은 영문이면 작은 고정폭 글꼴(«● NEW FAMILY» — 점은 코드), 한글이 들어오면 13px 아래로 내려가지 않게 본문 글꼴(`eyebrowIsLatin`). 구역 주소 `/#first-visit`(관리자 [사이트에서 보기]). 배경 사진이 비면 레포의 사진(`first-visit.webp`), 올린 사진은 1920px 폭별 파일. DB 를 처음부터 못 읽으면 기본값(`NEWCOMER_GUIDE_DEFAULTS`). 단추 이름 · 등록 칸 · 개인정보 동의 문구는 코드(`FirstVisit/data.ts`).
   - 히어로 전경은 `fetchPriority="high"`, 히어로에 가려진 사진 띠 타일은 `fetchPriority="low"` — 폰트·JS·띠와 회선을 다툴 때 히어로가 먼저 오게.
   - 결과(느린 4G·CPU 4배 에뮬레이션, 중앙값): 첫 로딩 1.55MB → 1.20MB, 첫 그림 1.81s → 1.56s. 단, DevTools 망 에뮬레이션은 HTTP/2 우선순위를 반영하지 못해 실기기 효과는 더 작을 수 있다.
   - 검토 후 보류: `experimental.inlineCss` — 에뮬레이션상 첫 그림이 크게 당겨졌지만 실제 빌드에선 CSS 가 `<style>` + RSC 페이로드에 중복돼 HTML 원본이 0.42MB → 1.1MB 로 커지고, 로컬 빌드 비교에서 차이가 없었다. 실사용 FCP 데이터를 본 뒤 다시 판단한다.

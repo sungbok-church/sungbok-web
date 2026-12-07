@@ -1,5 +1,6 @@
 // 콘텐츠 미리보기(설계 6.10 — 사용자 결정 2026-11-20) — 등록 · 수정 화면이 저장하지 않은 지금 값을 미리보기 틀(iframe)에 보낸다.
 // 서버에 아무것도 남기지 않는다. 틀은 같은 출처(관리자 주소 아래)이고, 같은 출처의 메시지만 받는다.
+import type { GuideStep, GuideWeek } from '@/domains/home/api/newcomerGuide';
 import type { WorshipDayCode } from '@/domains/home/api/worshipSchedule';
 import type { Album, BulletinIssue } from '@/domains/news/api/news.types';
 import type { DepartmentSlug } from '@/domains/next-generation/config/departmentSlug';
@@ -20,8 +21,10 @@ export const PREVIEW_READY = 'admin:preview-ready';
 export const PREVIEW_VALUES = 'admin:preview-values';
 /** 고치는 자리로 옮기기(화면 → 틀) — 수정 화면 C안에서 탭을 바꾸면 미리보기가 그 자리로 간다 */
 export const PREVIEW_SCROLL = 'admin:preview-scroll';
-/** 옮길 수 있는 자리 — 맨 위 · LP 턴테이블(홈 히어로) · 정보 · 사진(다음세대 부서). 공개 화면의 data-preview-target */
-export const PREVIEW_TARGETS = ['top', 'info', 'photos'] as const;
+/**
+ * 옮길 수 있는 자리 — 맨 위 · 정보 · 사진(다음세대 부서) · 등록 절차 · 새가족 과정(새가족 안내). 공개 화면의 data-preview-target
+ */
+export const PREVIEW_TARGETS = ['top', 'info', 'photos', 'steps', 'course'] as const;
 export type PreviewTarget = (typeof PREVIEW_TARGETS)[number];
 
 /** 미리보기 폭 — 실제 기기처럼 배치가 바뀌게 틀의 폭을 바꾼다 */
@@ -84,9 +87,20 @@ export type HomeHeroPreviewValues = {
   video: string;
 };
 
+/** 새가족 안내 — 배경 사진(없으면 레포의 사진) · 글 · 등록 절차 · 새가족 과정 */
+export type NewcomerGuidePreviewValues = {
+  bg: FileItem | null;
+  eyebrow: string;
+  heading: string;
+  lead: string;
+  steps: GuideStep[];
+  weeks: GuideWeek[];
+};
+
 /** 메뉴마다 보내는 값 */
 export type PreviewPayload =
   | { menu: 'home-hero'; values: HomeHeroPreviewValues }
+  | { menu: 'newcomer-guide'; values: NewcomerGuidePreviewValues }
   | { menu: 'departments'; values: DepartmentPreviewValues }
   | { menu: 'resources'; values: ResourcePreviewValues }
   | { menu: 'bulletin'; values: BulletinPreviewValues }
@@ -103,6 +117,7 @@ const PREVIEW_MENUS: readonly string[] = [
   'resources',
   'departments',
   'home-hero',
+  'newcomer-guide',
 ];
 
 export type PreviewMessage =

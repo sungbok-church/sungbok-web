@@ -61,7 +61,11 @@ export const EDIT_SCREENS: ReadonlySet<string> = new Set([
 ]);
 
 /** 글 하나뿐인 설정의 수정 화면(<메뉴 주소>/edit — 보기가 메뉴 화면 자체) — 화면을 더하면 여기에도(빠뜨리면 screenPrefill.test 가 실패한다) */
-export const SETTINGS_EDIT_SCREENS: ReadonlySet<string> = new Set(['brand', 'worship']);
+export const SETTINGS_EDIT_SCREENS: ReadonlySet<string> = new Set([
+  'brand',
+  'worship',
+  'newcomer-guide',
+]);
 
 /** 상세 · 수정을 받을 때 쓰는 없는 글의 주소(어느 글도 이 id 를 갖지 않는다 — uuid v7 은 시각으로 시작한다) */
 export const PREFILL_PLACEHOLDER = '00000000-0000-0000-0000-000000000000';

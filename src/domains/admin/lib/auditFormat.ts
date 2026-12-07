@@ -54,11 +54,17 @@ const EMPTY_ON_INSERT = new Set(['deleted_at', 'deleted_by']);
 /** 비어 있을 때의 뜻이 정해진 칸 — 부서 범위가 비면 «모든 부서»(설계 6.4) */
 const EMPTY_LABELS: Record<string, string> = { department: '모든 부서' };
 
+/** 줄 목록 칸(새가족 안내의 절차 · 과정 — jsonb)의 한 줄 — «제목 — 설명». 제목이 없는 모양은 JSON 그대로 */
+const listItem = (o: Record<string, unknown>): string => {
+  if (typeof o.title !== 'string') return JSON.stringify(o);
+  return typeof o.desc === 'string' && o.desc ? `${o.title} — ${o.desc}` : o.title;
+};
+
 const show = (value: unknown, field = '', names: NameLookup = {}): string => {
   if (value === null || value === undefined) return EMPTY_LABELS[field] ?? '(없음)';
   if (typeof value === 'boolean') return value ? '예' : '아니오';
   if (Array.isArray(value)) return value.map(v => show(v, field, names)).join(', ');
-  if (typeof value === 'object') return JSON.stringify(value);
+  if (typeof value === 'object') return listItem(value as Record<string, unknown>);
   const text = String(value);
   if (REFERENCE_FIELDS.has(field)) return names[text] ?? text;
   if (TIME_OF_DAY_FIELDS.has(field)) return text.slice(0, 5);

@@ -487,6 +487,29 @@ create table public.home_page (
   check ((youth_channel_label is null) = (youth_channel_href is null))
 );
 
+-- 새가족 안내 — 한 줄뿐(singleton, reference.sql 이 만든다. 2026-12-07 ADR 0034 · 설계 2026-12-07 3.4). 홈 «처음 오신 분께»
+-- (배경 사진 · 윗줄 · 제목 · 소개 글)와 등록·문의 창의 «새가족 과정 안내»(등록 절차 · 새가족 과정). 배경 사진이 비면 화면이
+-- 레포의 사진을 쓴다. 등록 · 문의 칸과 개인정보 동의 문구는 코드에 남는다(동의 문구는 CONSENT_VERSION 과 함께 바뀌어야 해서).
+-- 절차 · 과정은 줄 목록(jsonb 배열 — 순서 그대로) — 항목 모양 · 글자 수는 화면 입력(newcomerGuideInput)이 지키고 여기는 크기만.
+create table public.newcomer_guide (
+  id               uuid primary key default private.uuid_v7(),
+  singleton        boolean not null default true unique check (singleton),
+  bg_list_id       uuid unique references public.file_lists (id),
+  eyebrow          text not null default 'NEW FAMILY' check (char_length(eyebrow) <= 40),
+  heading          text not null default '처음 오신 분께' check (char_length(btrim(heading)) between 1 and 30),
+  lead             text not null check (char_length(btrim(lead)) between 1 and 200),
+  -- 등록 절차 [{ title, desc }] — 번호(01 …)는 순서로
+  steps            jsonb not null check (jsonb_typeof(steps) = 'array' and jsonb_array_length(steps) between 1 and 12
+                                         and octet_length(steps::text) <= 12000),
+  -- 새가족 과정 [{ wk, title, desc }]
+  weeks            jsonb not null check (jsonb_typeof(weeks) = 'array' and jsonb_array_length(weeks) between 1 and 12
+                                         and octet_length(weeks::text) <= 12000),
+  created_at       timestamptz not null default now(),
+  created_by       uuid,
+  updated_at       timestamptz not null default now(),
+  updated_by       uuid
+);
+
 -- 다음세대 부서 — 8줄 고정(가져오기 스크립트가 만든다. 화면에서 추가 · 삭제하지 않는다).
 -- 부서 이름은 코드에 남는다(설계 6.13). 예배 요일 · 시간 · 장소는 예배 시간표(worship_services)의 그 부서 줄.
 create table public.departments (
@@ -672,6 +695,9 @@ create view private.file_list_owners as
   union all
   select strip_list_id, 'home_page', id, true, null, null::uuid
     from public.home_page where strip_list_id is not null
+  union all
+  select bg_list_id, 'newcomer_guide', id, true, null, null::uuid
+    from public.newcomer_guide where bg_list_id is not null
   union all
   select photos_list_id, 'departments', id, true, slug, null::uuid
     from public.departments
@@ -1465,6 +1491,7 @@ begin
     when 'home_hero'         then 'home-hero'
     when 'site_brand'        then 'brand'
     when 'home_page'         then 'home'
+    when 'newcomer_guide'    then 'newcomer-guide'
     when 'departments'       then 'departments'
     when 'department_staff'  then 'departments'
     when 'worship_services'  then 'worship'
@@ -2180,6 +2207,7 @@ create trigger stamp before insert or update on public.resources         for eac
 create trigger stamp before insert or update on public.home_hero         for each row execute function private.stamp();
 create trigger stamp before insert or update on public.site_brand        for each row execute function private.stamp();
 create trigger stamp before insert or update on public.home_page         for each row execute function private.stamp();
+create trigger stamp before insert or update on public.newcomer_guide    for each row execute function private.stamp();
 create trigger stamp before insert or update on public.departments       for each row execute function private.stamp();
 create trigger stamp before insert or update on public.department_staff  for each row execute function private.stamp();
 create trigger stamp before insert or update on public.worship_services  for each row execute function private.stamp();
@@ -2209,6 +2237,8 @@ create trigger guard_lists before insert or update on public.site_brand
   for each row execute function private.guard_list_menu('brand', 'logo_list_id', 'favicon_list_id');
 create trigger guard_lists before insert or update on public.home_page
   for each row execute function private.guard_list_menu('home', 'strip_list_id');
+create trigger guard_lists before insert or update on public.newcomer_guide
+  for each row execute function private.guard_list_menu('newcomer-guide', 'bg_list_id');
 create trigger guard_lists before insert or update on public.departments
   for each row execute function private.guard_list_menu('departments', 'photos_list_id');
 create trigger guard_lists before insert or update on public.department_staff
@@ -2261,6 +2291,8 @@ create trigger audit after insert or update or delete on public.site_brand
   for each row execute function private.audit_row();
 create trigger audit after insert or update or delete on public.home_page
   for each row execute function private.audit_row();
+create trigger audit after insert or update or delete on public.newcomer_guide
+  for each row execute function private.audit_row();
 create trigger audit after insert or update or delete on public.departments
   for each row execute function private.audit_row();
 create trigger audit after insert or update or delete on public.department_staff
@@ -2295,6 +2327,7 @@ alter table public.resource_videos     enable row level security;
 alter table public.home_hero           enable row level security;
 alter table public.site_brand          enable row level security;
 alter table public.home_page           enable row level security;
+alter table public.newcomer_guide      enable row level security;
 alter table public.departments         enable row level security;
 alter table public.department_staff    enable row level security;
 alter table public.worship_services    enable row level security;
@@ -2528,6 +2561,10 @@ create policy home_page_select on public.home_page for select to anon, authentic
 create policy home_page_update on public.home_page for update to authenticated
   using ((select private.has_permission('home', 'UPDATE')))
   with check ((select private.has_permission('home', 'UPDATE')));
+create policy newcomer_guide_select on public.newcomer_guide for select to anon, authenticated using (true);
+create policy newcomer_guide_update on public.newcomer_guide for update to authenticated
+  using ((select private.has_permission('newcomer-guide', 'UPDATE')))
+  with check ((select private.has_permission('newcomer-guide', 'UPDATE')));
 create policy site_brand_select on public.site_brand for select to anon, authenticated using (true);
 create policy site_brand_update on public.site_brand for update to authenticated
   using ((select private.has_permission('brand', 'UPDATE')))
@@ -2646,7 +2683,8 @@ grant execute on function public.replace_youtube_videos(text, jsonb) to service_
 grant select on public.menus, public.category_groups, public.categories, public.code_groups, public.codes,
                 public.file_lists, public.files,
                 public.bulletins, public.news_videos, public.albums, public.resources, public.resource_videos,
-                public.home_hero, public.site_brand, public.home_page, public.departments, public.department_staff,
+                public.home_hero, public.site_brand, public.home_page, public.newcomer_guide, public.departments,
+                public.department_staff,
                 public.worship_services, public.youtube_videos
   to anon;
 -- 유튜브 영상은 로그인한 사람도 같은 공개 사본을 읽는다(관리자 미리보기 · 로그인한 채 보는 공개 화면)
@@ -2678,6 +2716,7 @@ grant select, update (logo_list_id, favicon_from, favicon_list_id) on public.sit
 grant select, update (motto_eyebrow, motto_text, motto_accent, motto_verse, strip_list_id, youth_video_id, youth_eyebrow,
                       youth_title, youth_channel_label, youth_channel_href, youth_when)
   on public.home_page to authenticated;
+grant select, update (bg_list_id, eyebrow, heading, lead, steps, weeks) on public.newcomer_guide to authenticated;
 -- 부서 slug 는 바꾸지 못한다(주소 · 부서 범위의 기준).
 grant select, update (ages, tagline, intro, extra, photos_list_id) on public.departments to authenticated;
 grant select, insert, update, delete on public.department_staff to authenticated;

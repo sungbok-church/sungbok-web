@@ -15,6 +15,8 @@ import {
 } from '@/domains/admin/lib/preview';
 import { HOME_HERO_DEFAULT_ALT, type HomeHeroData } from '@/domains/home/api/homeHero';
 import { HomeHero } from '@/domains/home/components/widgets/HomeHero';
+import { FirstVisitSection } from '@/domains/home/components/widgets/FirstVisit';
+import { GUIDE_TITLE, GuideLists } from '@/domains/home/components/widgets/FirstVisit/GuideLists';
 import { formatKoTime, WORSHIP_DAY_LABEL } from '@/domains/home/api/worshipSchedule';
 import { toDepartmentPage } from '@/domains/next-generation/api/departmentPage';
 import { parseYoutubeVideoId } from '@/shared/lib/youtube';
@@ -43,6 +45,26 @@ const Preview = ({ payload }: { payload: PreviewPayload }) => {
     };
     // 첫 화면만(LP 턴테이블은 홈 화면 home_page 로 옮겼다 — 2026-12-07)
     return <HomeHero hero={hero} />;
+  }
+  if (payload.menu === 'newcomer-guide') {
+    const v = payload.values;
+    const bg = v.bg ? toUploadedPhoto(readSupabaseEnv()?.url ?? '', v.bg) : null;
+    // 홈 «처음 오신 분께» 섹션 + 그 단추가 여는 창의 «새가족 과정 안내»(공개 홈에서는 떠 있는 창 — 여기서는 섹션 아래에 펼쳐 둔다)
+    return (
+      <>
+        <FirstVisitSection guide={{ ...v, bg }} onOpen={() => {}} />
+        <div className="bg-b1-bg px-[6vw] py-12">
+          <div className="bg-b1-surface mx-auto flex max-w-[390px] flex-col overflow-hidden rounded-2xl shadow-2xl">
+            <div className="border-b1-border text-b1-text text-body-sm flex min-h-[4.5rem] items-center border-b px-5 font-bold">
+              {GUIDE_TITLE}
+            </div>
+            <div className="flex flex-col gap-6 px-5 py-5">
+              <GuideLists steps={v.steps} weeks={v.weeks} />
+            </div>
+          </div>
+        </div>
+      </>
+    );
   }
   if (payload.menu === 'departments') {
     const v = payload.values;
@@ -138,6 +160,9 @@ export const PreviewFrame = ({ menu }: { menu: PreviewMenu }) => {
       if (!el || el.getClientRects().length === 0) return;
       const pageY = (r: DOMRect, edge: 'top' | 'bottom') => r[edge] + window.scrollY;
       if (target === 'photos') window.scrollTo({ top: pageY(el.getBoundingClientRect(), 'top') });
+      // 새가족 안내의 등록 절차 · 과정은 그 시작으로(목록 머리가 틀 끝에 붙지 않게 조금 위 여유)
+      else if (target === 'steps' || target === 'course')
+        window.scrollTo({ top: Math.max(0, pageY(el.getBoundingClientRect(), 'top') - 24) });
       else {
         const photos = target === 'info' ? at('photos') : null;
         const end = Math.min(

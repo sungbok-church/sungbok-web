@@ -11,3 +11,6 @@ export const HOME_VIDEO_TAG = 'home-video';
 
 /** 예배 시간표(홈 «이번 주 예배» · 찾아오시는 길 · 다음세대 부서 페이지의 예배 안내) */
 export const WORSHIP_TAG = 'worship';
+
+/** 새가족 안내(홈 «처음 오신 분께» · 등록·문의 창 «새가족 과정 안내» — 관리자 «새가족 › 안내») */
+export const NEWCOMER_GUIDE_TAG = 'newcomer-guide';
