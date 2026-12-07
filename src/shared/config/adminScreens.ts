@@ -16,6 +16,8 @@ export const ADMIN_SCREENS_READY: ReadonlySet<string> = new Set([
   'brand',
   'newcomers',
   'newcomer-guide',
+  'location',
+  'pastors',
   'users',
   'groups',
   'menus',
@@ -50,6 +52,8 @@ export const ADMIN_WARM_ORDER: readonly string[] = [
   'worship',
   'brand',
   'newcomer-guide',
+  'location',
+  'pastors',
 ];
 
 /** 이어서 불러 둘 화면 수 — 깨우기 한 번(공개 페이지, 관리자 브라우저만, 3분에 한 번)의 서버 요청을 첫 화면 포함 7건 안으로 */

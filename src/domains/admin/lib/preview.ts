@@ -1,5 +1,6 @@
 // 콘텐츠 미리보기(설계 6.10 — 사용자 결정 2026-11-20) — 등록 · 수정 화면이 저장하지 않은 지금 값을 미리보기 틀(iframe)에 보낸다.
 // 서버에 아무것도 남기지 않는다. 틀은 같은 출처(관리자 주소 아래)이고, 같은 출처의 메시지만 받는다.
+import type { PastorRole } from '@/domains/about/api/pastors';
 import type { GuideStep, GuideWeek } from '@/domains/home/api/newcomerGuide';
 import type { WorshipDayCode } from '@/domains/home/api/worshipSchedule';
 import type { Album, BulletinIssue } from '@/domains/news/api/news.types';
@@ -90,6 +91,8 @@ export type HomeHeroPreviewValues = {
 /** 새가족 안내 — 배경 사진(없으면 레포의 사진) · 글 · 등록 절차 · 새가족 과정 */
 export type NewcomerGuidePreviewValues = {
   bg: FileItem | null;
+  /** 카드 아래 주소 한 줄(«찾아오시는 길» 의 값 — 여기서 고치지 않는다) */
+  address: string;
   eyebrow: string;
   heading: string;
   lead: string;
@@ -97,10 +100,34 @@ export type NewcomerGuidePreviewValues = {
   weeks: GuideWeek[];
 };
 
+/** 찾아오시는 길 — 폼의 글자 그대로(여러 줄 칸은 줄바꿈 그대로 — 틀이 화면 값으로 바꾼다) */
+export type ChurchLocationPreviewValues = {
+  address: string;
+  addressDetail: string;
+  phone: string;
+  phoneHours: string;
+  email: string;
+  parking: string;
+  transit: string;
+};
+
+/** 원로 · 담임목사 — 글 · 사진 · 서명(없으면 null — 틀이 레포의 그림을 쓴다) */
+export type PastorPreviewValues = {
+  role: PastorRole;
+  name: string;
+  salutation: string;
+  headline: string;
+  greeting: string;
+  photo: FileItem | null;
+  sign: FileItem | null;
+};
+
 /** 메뉴마다 보내는 값 */
 export type PreviewPayload =
   | { menu: 'home-hero'; values: HomeHeroPreviewValues }
   | { menu: 'newcomer-guide'; values: NewcomerGuidePreviewValues }
+  | { menu: 'location'; values: ChurchLocationPreviewValues }
+  | { menu: 'pastors'; values: PastorPreviewValues }
   | { menu: 'departments'; values: DepartmentPreviewValues }
   | { menu: 'resources'; values: ResourcePreviewValues }
   | { menu: 'bulletin'; values: BulletinPreviewValues }
@@ -118,6 +145,8 @@ const PREVIEW_MENUS: readonly string[] = [
   'departments',
   'home-hero',
   'newcomer-guide',
+  'location',
+  'pastors',
 ];
 
 export type PreviewMessage =

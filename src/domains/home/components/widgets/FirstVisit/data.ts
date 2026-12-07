@@ -1,7 +1,6 @@
 // '처음 오신 분께'(새신자) 섹션 · 등록·문의 창의 코드에 남는 글(설계 2026-12-07 3.6 — 단추 이름 · 등록 칸 · 개인정보 동의).
-// 윗줄 · 제목 · 소개 글 · 배경 사진 · 등록 절차 · 새가족 과정은 관리자 «새가족 › 안내»(DB newcomer_guide — api/newcomerGuide).
-
-import { CHURCH_LOCATION } from '@/shared/config/church';
+// 윗줄 · 제목 · 소개 글 · 배경 사진 · 등록 절차 · 새가족 과정은 관리자 «새가족 › 안내»(DB newcomer_guide — api/newcomerGuide),
+// 주소 · 전화 · 메일은 «찾아오시는 길»(DB church_location — shared/api/churchLocation).
 
 export const SECTION = {
   ctaLabel: '새가족 등록·문의',
@@ -45,9 +44,4 @@ export const CONSENT = {
 export const DONE = {
   heading: '접수되었습니다',
   text: '남겨주신 내용을 담당자가 확인한 뒤 연락드립니다.',
-};
-
-export const CONTACT = {
-  phone: CHURCH_LOCATION.phone,
-  email: 'sungbok1979@naver.com',
 };

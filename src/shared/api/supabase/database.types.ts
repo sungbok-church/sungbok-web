@@ -100,6 +100,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"church_location": {
+                  Row: {
+                    "address": string,"address_detail": string | null,"created_at": string,"created_by": string | null,"email": string | null,"id": string,"parking": string | null,"phone": string,"phone_hours": string | null,"singleton": boolean,"transit": string | null,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "address"?: string,"address_detail"?: string | null,"created_at"?: string,"created_by"?: string | null,"email"?: string | null,"id"?: string,"parking"?: string | null,"phone"?: string,"phone_hours"?: string | null,"singleton"?: boolean,"transit"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "address"?: string,"address_detail"?: string | null,"created_at"?: string,"created_by"?: string | null,"email"?: string | null,"id"?: string,"parking"?: string | null,"phone"?: string,"phone_hours"?: string | null,"singleton"?: boolean,"transit"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"code_groups": {
                   Row: {
                     "description": string | null,"is_locked": boolean,"key": string,"name": string,"sort": number
@@ -378,6 +392,32 @@ isOneToOne: true
 isOneToOne: false
       referencedRelation: "categories"
       referencedColumns: ["group_key","id"]
+    }
+                  ]
+                },"pastors": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"greeting": string,"headline": string,"id": string,"name": string,"photo_list_id": string | null,"role": string,"salutation": string,"sign_list_id": string | null,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"greeting": string,"headline": string,"id"?: string,"name": string,"photo_list_id"?: string | null,"role": string,"salutation": string,"sign_list_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"greeting"?: string,"headline"?: string,"id"?: string,"name"?: string,"photo_list_id"?: string | null,"role"?: string,"salutation"?: string,"sign_list_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pastors_photo_list_id_fkey"
+      columns: ["photo_list_id"]
+isOneToOne: true
+      referencedRelation: "file_lists"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pastors_sign_list_id_fkey"
+      columns: ["sign_list_id"]
+isOneToOne: true
+      referencedRelation: "file_lists"
+      referencedColumns: ["id"]
     }
                   ]
                 },"profiles": {

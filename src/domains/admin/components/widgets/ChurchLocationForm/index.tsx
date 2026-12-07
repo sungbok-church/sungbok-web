@@ -1,0 +1,157 @@
+'use client';
+
+import { saveChurchLocation } from '@/domains/admin/api/actions/churchLocationActions';
+import type { ChurchLocationValues } from '@/domains/admin/api/server/churchLocation.server';
+import {
+  applyServerErrors,
+  DraftNotice,
+  FormActions,
+  serverFieldError,
+  TextField,
+  zodFormValidator,
+} from '@/domains/admin/components/features/AdminForm';
+import { EditWithPreview } from '@/domains/admin/components/features/EditWithPreview';
+import { PreviewDialog } from '@/domains/admin/components/features/PreviewDialog';
+import { useContentFormLifecycle } from '@/domains/admin/hooks/useContentFormLifecycle';
+import { churchLocationSaveSchema } from '@/domains/admin/lib/input/churchLocationInput';
+import { notifyResult } from '@/domains/admin/lib/notify';
+import type { PreviewPayload } from '@/domains/admin/lib/preview';
+import { Card, CardContent } from '@/shared/components/ui/card';
+import { FieldDescription, FieldGroup, FieldSeparator } from '@/shared/components/ui/field';
+import { useForm, useStore } from '@tanstack/react-form';
+
+const formSchema = churchLocationSaveSchema.omit({ updatedAt: true });
+
+/**
+ * 찾아오시는 길 고치기(2026-12-07 — ADR 0034 · 설계 2026-12-07 3.5, C안). 왼쪽은 고치는 값 그대로의 «오시는 길»(지도 · 주소 ·
+ * 주차 · 대중교통 · 전화), 오른쪽은 칸. 같은 값을 꼬리말 · 홈 «처음 오신 분께» · 새가족 등록 창도 쓴다. 설정이라 저장하면 바로
+ * 공개된다. 칸이 적어 탭 없이 한 패널(주소 / 주차 · 대중교통 / 전화).
+ */
+export const ChurchLocationForm = ({
+  userId,
+  updatedAt,
+  initial,
+  cancelHref,
+}: {
+  userId: string;
+  updatedAt: string;
+  initial: ChurchLocationValues;
+  cancelHref: string;
+}) => {
+  const form = useForm({
+    defaultValues: initial,
+    validators: { onSubmit: zodFormValidator(formSchema) },
+    onSubmit: async ({ value }) => {
+      const result = await saveChurchLocation({ ...value, updatedAt });
+      if (!result.ok) applyServerErrors(result, serverFieldError(form));
+      // 저장하면 보기 화면으로(보기 → [수정] → 저장 → 보기)
+      else life.finish(value, '/admin/location');
+      notifyResult(result);
+    },
+  });
+  // 저장 흐름(두 번 보내기 막기 · 나가기 확인 · 임시 보관 · Ctrl/⌘+S) — useContentFormLifecycle. 바뀐 것이 있을 때만 저장
+  const life = useContentFormLifecycle<ChurchLocationValues>({
+    form,
+    userId,
+    formKey: 'location',
+    editing: true,
+    draftEnabled: true,
+    requireChange: true,
+  });
+  const { canSave, saveAsIs, draft } = life;
+  const values = useStore(form.store, s => s.values);
+  const payload: PreviewPayload = { menu: 'location', values };
+  const KEYS = Object.keys(initial) as (keyof ChurchLocationValues)[];
+
+  return (
+    <form
+      noValidate
+      className="flex flex-col gap-6"
+      onSubmit={e => {
+        e.preventDefault();
+        saveAsIs();
+      }}
+    >
+      {draft.available && (
+        <DraftNotice
+          onDiscard={draft.discard}
+          onRestore={() =>
+            draft.restore(saved => {
+              for (const k of KEYS)
+                if (typeof saved[k] === 'string') form.setFieldValue(k, saved[k]);
+            })
+          }
+        />
+      )}
+      <EditWithPreview payload={payload} title="찾아오시는 길 미리보기">
+        <Card>
+          <CardContent>
+            <FieldGroup>
+              <form.Field name="address">
+                {field => (
+                  <TextField field={field} id="loc-address" label="주소" required max={100} />
+                )}
+              </form.Field>
+              <form.Field name="addressDetail">
+                {field => <TextField field={field} id="loc-detail" label="건물" max={60} />}
+              </form.Field>
+              <FieldSeparator />
+              {/* 여러 줄 칸(주차 · 대중교통 · 응대 시간) 모두에 해당 — 한 번만 */}
+              <FieldDescription>
+                주차 · 대중교통 · 응대 시간은 줄을 바꾸면 홈페이지에서도 줄이 바뀝니다.
+              </FieldDescription>
+              <form.Field name="parking">
+                {field => (
+                  <TextField field={field} id="loc-parking" label="주차" multiline max={200} />
+                )}
+              </form.Field>
+              <form.Field name="transit">
+                {field => (
+                  <TextField field={field} id="loc-transit" label="대중교통" multiline max={200} />
+                )}
+              </form.Field>
+              <FieldSeparator />
+              <form.Field name="phone">
+                {field => (
+                  <TextField
+                    field={field}
+                    id="loc-phone"
+                    label="전화"
+                    required
+                    max={20}
+                    type="tel"
+                    inputMode="tel"
+                  />
+                )}
+              </form.Field>
+              <form.Field name="phoneHours">
+                {field => (
+                  <TextField field={field} id="loc-hours" label="응대 시간" multiline max={100} />
+                )}
+              </form.Field>
+              <form.Field name="email">
+                {field => (
+                  <TextField
+                    field={field}
+                    id="loc-email"
+                    label="이메일"
+                    max={100}
+                    type="email"
+                    inputMode="email"
+                  />
+                )}
+              </form.Field>
+            </FieldGroup>
+          </CardContent>
+        </Card>
+      </EditWithPreview>
+
+      <FormActions
+        submitting={life.submitting}
+        canSubmit={canSave}
+        cancelHref={cancelHref}
+        extra={<PreviewDialog payload={payload} />}
+      />
+    </form>
+  );
+};

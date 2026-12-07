@@ -13,7 +13,7 @@ import { useRef } from 'react';
 
 import repoBg from '@/assets/images/main/first-visit.webp';
 import { eyebrowIsLatin, type NewcomerGuideData } from '@/domains/home/api/newcomerGuide';
-import { CHURCH_LOCATION } from '@/shared/config/church';
+import type { ChurchLocation } from '@/shared/api/churchLocation';
 import { pickVariant } from '@/shared/lib/photoVariant';
 import { useNearViewport } from '@/shared/lib/hooks/useNearViewport';
 import { cn } from '@/shared/lib/utils';
@@ -30,12 +30,18 @@ const BG_WIDTH = 1920;
 const bgUrl = (bg: NewcomerGuideData['bg']) =>
   bg ? pickVariant(bg.variants, bg.src, BG_WIDTH) : repoBg.src;
 
-export const FirstVisit = ({ guide }: { guide: NewcomerGuideData }) => {
+export const FirstVisit = ({
+  guide,
+  location,
+}: {
+  guide: NewcomerGuideData;
+  location: ChurchLocation;
+}) => {
   const flow = usePanelFlow();
   return (
     <>
-      <FirstVisitSection guide={guide} onOpen={flow.openPanel} />
-      <MorphPanel flow={flow} guide={guide} />
+      <FirstVisitSection guide={guide} address={location.address} onOpen={flow.openPanel} />
+      <MorphPanel flow={flow} guide={guide} contact={location} />
     </>
   );
 };
@@ -43,9 +49,12 @@ export const FirstVisit = ({ guide }: { guide: NewcomerGuideData }) => {
 /** 섹션 — 홈과 관리자 미리보기가 같이 쓴다(미리보기는 창 없이) */
 export const FirstVisitSection = ({
   guide,
+  address,
   onOpen,
 }: {
   guide: NewcomerGuideData;
+  /** 카드 아래 주소 한 줄(«찾아오시는 길» 의 값) */
+  address: string;
   onOpen: () => void;
 }) => {
   // CSS 배경은 화면 밖이어도 페이지를 열자마자 받는다 — 페이지 맨 아래 섹션이라 첫 화면과 회선을 다투지 않게
@@ -56,7 +65,7 @@ export const FirstVisitSection = ({
     <section
       ref={sectionRef}
       id="first-visit"
-      className="relative flex min-h-[80vh] scroll-mt-16 items-center overflow-hidden"
+      className="relative flex min-h-[80vh] items-center overflow-hidden"
     >
       <div
         aria-hidden
@@ -112,7 +121,7 @@ export const FirstVisitSection = ({
             </div>
             <p className="text-caption mt-6 flex items-start gap-1.5 border-t border-white/25 pt-5 text-white/90">
               <MapPin size={15} strokeWidth={1.8} aria-hidden className="mt-0.5 shrink-0" />
-              {CHURCH_LOCATION.address}
+              {address}
             </p>
           </div>
         </div>

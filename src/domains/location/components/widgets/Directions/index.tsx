@@ -5,7 +5,7 @@
 import { ArrowUpRight, Bus, Car, MapPin, Phone, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-import { CHURCH_LOCATION } from '@/shared/config/church';
+import type { ChurchLocation } from '@/shared/api/churchLocation';
 import { FOCUS, OUTLINE_BTN } from '@/shared/components/ui/controlStyles';
 import { cn } from '@/shared/lib/utils';
 
@@ -47,12 +47,25 @@ const InfoCard = ({
   </li>
 );
 
-const INFO_TEXT = 'text-b1-sub text-body-sm mt-1';
+// break-words — 관리자가 넣는 글(띄어쓰기 없는 긴 구절 · 주소)이 좁은 화면에서 옆으로 넘치지 않게(전역은 keep-all)
+const INFO_TEXT = 'text-b1-sub text-body-sm mt-1 break-words';
 
-export const Directions = () => (
+/** 여러 줄 칸 — 줄마다 한 줄(관리자가 줄바꿈으로 나눈 그대로) */
+const Lines = ({ lines, className }: { lines: string[]; className: string }) => (
+  <p className={className}>
+    {lines.map((line, i) => (
+      <span key={i} className="block">
+        {line}
+      </span>
+    ))}
+  </p>
+);
+
+/** 값은 관리자 «찾아오시는 길»(페이지가 읽어 넘긴다 — 관리자 미리보기는 고치는 중인 값) */
+export const Directions = ({ location }: { location: ChurchLocation }) => (
   <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-6">
     <div className={cn(CARD, 'overflow-hidden lg:col-span-8')}>
-      <MapEmbed query={CHURCH_LOCATION.mapQuery} title="성복교회 위치" />
+      <MapEmbed query={location.mapQuery} title="성복교회 위치" />
       <div className="flex flex-col gap-4 p-5 md:p-7 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex items-start justify-between gap-3 xl:justify-start xl:gap-5">
           <address className="flex items-start gap-2.5 not-italic">
@@ -63,17 +76,19 @@ export const Directions = () => (
               className="text-b1-accent mt-1 shrink-0"
             />
             <span>
-              <span className="text-b1-text text-title block">{CHURCH_LOCATION.address}</span>
-              <span className="text-b1-sub text-body-sm mt-0.5 block">
-                {CHURCH_LOCATION.addressDetail}
-              </span>
+              <span className="text-b1-text text-title block break-words">{location.address}</span>
+              {location.addressDetail && (
+                <span className="text-b1-sub text-body-sm mt-0.5 block break-words">
+                  {location.addressDetail}
+                </span>
+              )}
             </span>
           </address>
-          <CopyAddressButton address={CHURCH_LOCATION.address} />
+          <CopyAddressButton address={location.address} />
         </div>
         <div className="grid grid-cols-2 gap-2 sm:flex">
           <a
-            href={CHURCH_LOCATION.naverMap}
+            href={location.naverMap}
             target="_blank"
             rel="noopener noreferrer"
             className={cn(
@@ -86,7 +101,7 @@ export const Directions = () => (
             <NewTab />
           </a>
           <a
-            href={CHURCH_LOCATION.kakaoMap}
+            href={location.kakaoMap}
             target="_blank"
             rel="noopener noreferrer"
             className={cn(OUTLINE_BTN, FOCUS, MAP_LINK)}
@@ -100,32 +115,30 @@ export const Directions = () => (
 
     {/* lg 미만은 한 줄에 하나 — 세 칸으로 나누면 칸이 좁아(약 210px) 시간·역 이름이 단어 중간에서 끊긴다 */}
     <ul role="list" className="flex flex-col gap-3 lg:col-span-4">
-      <InfoCard icon={Car} title="주차">
-        <p className={INFO_TEXT}>
-          <span className="block">교회 주차장</span>
-          <span className="block">예배 시간 무료 이용</span>
-        </p>
-      </InfoCard>
-      <InfoCard icon={Bus} title="대중교통">
-        <p className={INFO_TEXT}>
-          <span className="block">지하철 5호선 장한평역 도보 7분</span>
-          <span className="block">버스 장안초교 정류장 하차</span>
-        </p>
-      </InfoCard>
+      {/* 비운 칸(주차 · 대중교통)은 카드를 그리지 않는다 */}
+      {location.parking.length > 0 && (
+        <InfoCard icon={Car} title="주차">
+          <Lines lines={location.parking} className={INFO_TEXT} />
+        </InfoCard>
+      )}
+      {location.transit.length > 0 && (
+        <InfoCard icon={Bus} title="대중교통">
+          <Lines lines={location.transit} className={INFO_TEXT} />
+        </InfoCard>
+      )}
       <InfoCard icon={Phone} title="전화">
         <a
-          href={CHURCH_LOCATION.phoneHref}
+          href={location.phoneHref}
           className={cn(
             FOCUS,
             'text-b1-text text-body hover:text-b1-accent duration-fast inline-flex min-h-11 items-center rounded-sm font-semibold tabular-nums transition-colors'
           )}
         >
-          {CHURCH_LOCATION.phone}
+          {location.phone}
         </a>
-        <p className="text-b1-sub text-body-sm">
-          <span className="block">평일 09:00 – 18:00</span>
-          <span className="block">주일 종일 응대</span>
-        </p>
+        {location.phoneHours.length > 0 && (
+          <Lines lines={location.phoneHours} className="text-b1-sub text-body-sm break-words" />
+        )}
       </InfoCard>
     </ul>
   </div>

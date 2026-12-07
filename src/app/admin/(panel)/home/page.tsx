@@ -98,6 +98,7 @@ const homeScreen = async () => {
           ...(allowed('garden') ? { garden: '/admin/garden' } : {}),
           ...(allowed('album') ? { album: '/admin/album' } : {}),
           ...(allowed('newcomer-guide') ? { newcomerGuide: '/admin/newcomer-guide' } : {}),
+          ...(allowed('pastors') ? { pastor: '/admin/pastors/lead' } : {}),
         }}
       />
     </>

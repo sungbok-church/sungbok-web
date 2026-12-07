@@ -246,7 +246,10 @@ export const NewcomerGuideForm = ({
   updatedAt,
   initial,
   cancelHref,
+  address,
 }: {
+  /** 미리보기 카드 아래 주소(«찾아오시는 길» 의 값) */
+  address: string;
   userId: string;
   updatedAt: string;
   initial: NewcomerGuideValues;
@@ -297,6 +300,7 @@ export const NewcomerGuideForm = ({
     menu: 'newcomer-guide',
     values: {
       bg: values.bg[0] ?? null,
+      address,
       eyebrow: values.eyebrow,
       heading: values.heading,
       lead: values.lead,

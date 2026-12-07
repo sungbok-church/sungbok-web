@@ -17,6 +17,8 @@ import { HomeVideoWarmup } from '@/domains/home/components/widgets/HomeVideoWarm
 import { Section } from '@/domains/home/components/features/Section';
 import { WorshipTimes } from '@/domains/home/components/widgets/WorshipTimes';
 import type { HomeVideoFeedData } from '@/domains/home/api/homeVideoFeed';
+import { loadChurchLocation } from '@/shared/api/churchLocationLoad.server';
+import { loadPastors } from '@/domains/about/api/pastorsLoad.server';
 import { loadForPage } from '@/shared/api/loadForPage.server';
 import { Suspense } from 'react';
 
@@ -59,18 +61,20 @@ export default async function Home() {
   // 홈 화면(표어 · 사진 띠 · 청년 예배 LP — 관리자 «홈», 서버 캐시, 저장하면 바로 반영)
   // 다음세대 별자리 사진 = 부서마다 첫 사진(관리자 «다음세대 부서», 2026-12-07)
   // 처음 오신 분께 · 등록 창의 안내(관리자 «새가족 › 안내», 2026-12-07)
-  const [hero, page, worship, news, covers, guide] = await Promise.all([
+  const [hero, page, worship, news, covers, guide, location, pastors] = await Promise.all([
     loadHomeHero(),
     loadHomePage(),
     loadWorshipServices(),
     loadHomeNews(),
     loadDepartmentCovers(),
     loadNewcomerGuide(),
+    loadChurchLocation(),
+    loadPastors(),
   ]);
   return (
     <>
       {/* 히어로 → 사진 띠 → 표어 → 담임 (HomeLead 가 HomeHero 를 품고 변형 무대로 잇는다) */}
-      <HomeLead hero={hero} motto={page.motto} strip={page.strip} />
+      <HomeLead hero={hero} motto={page.motto} strip={page.strip} pastor={pastors.LEAD} />
       <HomeVideoWarmup />
       <div className="bg-b1-bg relative z-0">
         <WorshipTimes services={worship} />
@@ -84,7 +88,7 @@ export default async function Home() {
         <ChurchNews news={news} />
         {/* 처음 오신 분께 (새신자) — 풀블리드 + 스크롤 고정 배경 + 등록·문의 플로팅 패널.
             지도 섹션은 찾아오시는 길 페이지로 옮겼다(ADR 0015) — 여기에는 주소 한 줄과 그 페이지 링크만 둔다. */}
-        <FirstVisit guide={guide} />
+        <FirstVisit guide={guide} location={location} />
       </div>
     </>
   );

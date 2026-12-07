@@ -210,7 +210,14 @@ export const HomePageForm = ({
   /** 다른 화면 주소(권한이 있을 때만) */
   links: Partial<
     Record<
-      'hero' | 'worship' | 'announcements' | 'departments' | 'garden' | 'album' | 'newcomerGuide',
+      | 'hero'
+      | 'worship'
+      | 'announcements'
+      | 'departments'
+      | 'garden'
+      | 'album'
+      | 'newcomerGuide'
+      | 'pastor',
       string
     >
   >;
@@ -486,7 +493,7 @@ export const HomePageForm = ({
       case 'firstvisit':
         return <GoLink href={links.newcomerGuide ?? null} label="새가족 안내" />;
       case 'pastor':
-        return <p className="text-muted-foreground m-0 text-sm">고치는 화면을 준비 중입니다</p>;
+        return <GoLink href={links.pastor ?? null} label="담임목사" />;
       default:
         return null;
     }

@@ -111,7 +111,7 @@
 - [architecture/api-response.md](architecture/api-response.md) — 요청 · 응답 모양(Server Action · Route Handler 공통)과 오류 코드 표(HTTP 상태 · 기본 문장 · 언제 · 사용자가 할 일). 정본은 `src/shared/api/result.ts` · `errorCodes.ts`
 - [admin.md](domains/admin.md) — 관리자(`/admin`)에 **지금 있는 것**: 로그인 흐름(proxy 는 `/admin/*` 만 · `getClaims()` · `next` 는 `/admin` 안 경로만), 관리자 틀, Supabase 연결(환경변수·서버 클라이언트·DB 타입·enum 일치 검사), 가입 차단, 공개 쪽과의 lint 경계. 전체 설계는 specs 의 admin-design
 - [home.md](domains/home.md) — 홈(`/`) 페이지의 섹션 IA·섹션별 사양·CTA·모바일 적응·미결 사항(지도는 홈에 없다 — location.md)
-- [location.md](domains/location.md) — 찾아오시는 길(`/location`): 오시는 길(지도·주소 복사·네이버/카카오 지도·주차·대중교통·전화) + 예배 시간표, 화면 규칙, 값의 위치(`shared/config/church.ts`), 교회 확인이 필요한 문구
+- [location.md](domains/location.md) — 찾아오시는 길(`/location`): 오시는 길(지도·주소 복사·네이버/카카오 지도·주차·대중교통·전화) + 예배 시간표, 화면 규칙, 값의 위치(관리자 «찾아오시는 길» — DB `church_location`), 교회 확인이 필요한 문구
 - [news.md](domains/news.md) — 교회소식(`/news/*`): 주일광고·성복의 뜰은 예배와 같은 영상 화면(등록한 게시글의 유튜브 영상 id), 주보 B안 «바로 읽기»(연도별 접이식 목록·휴대폰 바텀시트·한 면/양면), 교회앨범 C안 «목록 + 미리보기», 공용 «크게 보기» 뷰어, 관리자 연동 때 바꿀 곳
 - [resources.md](domains/resources.md) — 자료실 설교 시트지(`/resources/*`): A안 목록·문서 열람 화면 규칙(확장자·용량 표시 안 함, 자료 형태별 처리), 저장소 구조, **관리자 등록 → 유튜브 영상 id 연결 → 자료실·예배 시트지 공통 사용** 구조와 연동할 때 할 일
 - [worship-video.md](domains/worship-video.md) — 예배 설교 영상(`/worship/sunday` 목록 · `/worship/sunday/영상id` 설교 한 편): 유튜브에 올리는 규칙(재생목록·제목·설명 첫 줄 날짜), 서버 수집·캐시 구조, 두 페이지의 화면 규칙

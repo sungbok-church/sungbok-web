@@ -29,6 +29,18 @@ describe('readPreviewMessage', () => {
         ORIGIN
       )
     ).toMatchObject({ menu: 'newcomer-guide' });
+    expect(
+      readPreviewMessage(
+        { origin: ORIGIN, data: { type: PREVIEW_VALUES, menu: 'location', values } },
+        ORIGIN
+      )
+    ).toMatchObject({ menu: 'location' });
+    expect(
+      readPreviewMessage(
+        { origin: ORIGIN, data: { type: PREVIEW_VALUES, menu: 'pastors', values } },
+        ORIGIN
+      )
+    ).toMatchObject({ menu: 'pastors' });
     expect(readPreviewMessage({ origin: ORIGIN, data: { type: PREVIEW_READY } }, ORIGIN)).toEqual({
       type: PREVIEW_READY,
     });

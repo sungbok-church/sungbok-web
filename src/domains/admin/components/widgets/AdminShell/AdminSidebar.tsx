@@ -233,7 +233,7 @@ const NavGroup = ({
       </CollapsibleTrigger>
       <CollapsibleContent>
         <SidebarMenuSub>
-          {rows[0]?.link ? (
+          {rows.some(r => r.link) ? (
             // 링크가 켜졌는지는 주소의 조건(?section=…)까지 봐야 한다 — 그 값을 읽는 동안은 켜짐 없이 그린다
             <Suspense
               fallback={<SubRows rows={rows} activeHref={undefined} onNavigate={onNavigate} />}

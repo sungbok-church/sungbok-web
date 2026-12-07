@@ -166,7 +166,7 @@
 
 ### 7. 지도 — 홈에 두지 않는다
 
-지도·주소 복사·주차·대중교통은 `/location` 에만 있다([location.md](location.md), [ADR 0015](../decisions/0015-location-map-to-location-page.md)). 홈에는 «처음 오신 분께»(FirstVisit) 카드의 주소 한 줄과 «오시는 길» 링크, 히어로·«이번 주 예배» 의 링크가 있고 모두 `/location` 으로 간다. 주소 값은 `src/shared/config/church.ts`.
+지도·주소 복사·주차·대중교통은 `/location` 에만 있다([location.md](location.md), [ADR 0015](../decisions/0015-location-map-to-location-page.md)). 홈에는 «처음 오신 분께»(FirstVisit) 카드의 주소 한 줄과 «오시는 길» 링크, 히어로·«이번 주 예배» 의 링크가 있고 모두 `/location` 으로 간다. 주소 값은 관리자 «찾아오시는 길»(DB `church_location`). «담임목사 인사» 는 관리자 «교회소개 › 원로 · 담임목사» 의 담임목사(첫 줄 · 큰 글 · 인사말의 마지막 문단 — 세 줄까지 · 사진 · 서명 · 이름, DB `pastors`, 태그 `pastors`).
 
 ## 히어로 인터랙티브 — 종결
 

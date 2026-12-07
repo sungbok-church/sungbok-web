@@ -12,6 +12,7 @@ import { DetailScreenSkeleton } from '@/domains/admin/components/features/Screen
 import { actorLabel } from '@/domains/admin/lib/actorLabel';
 import { can } from '@/domains/admin/lib/adminNav';
 import { courseHeading } from '@/domains/home/api/newcomerGuide';
+import { loadChurchLocation } from '@/shared/api/churchLocationLoad.server';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
 import { Button } from '@/shared/components/ui/button';
 import { ExternalLinkIcon, PencilIcon } from 'lucide-react';
@@ -27,9 +28,10 @@ export default function AdminNewcomerGuidePage() {
 
 const guideView = async () => {
   const supabase = await createSupabaseServerClient();
-  const [ctx, guide] = await Promise.all([
+  const [ctx, guide, location] = await Promise.all([
     requirePermission('newcomer-guide', 'READ'),
     loadAdminNewcomerGuide(supabase),
+    loadChurchLocation(),
   ]);
   if (!guide) return <MissingItem back={{ href: '/admin', label: '대시보드로' }} />;
   const names = await actorNameMap(supabase, [guide.createdBy, guide.updatedBy]);
@@ -70,6 +72,7 @@ const guideView = async () => {
           menu: 'newcomer-guide',
           values: {
             bg: guide.bg[0] ?? null,
+            address: location.address,
             eyebrow: guide.eyebrow,
             heading: guide.heading,
             lead: guide.lead,

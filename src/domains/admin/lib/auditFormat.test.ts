@@ -177,6 +177,19 @@ describe('formatChanges', () => {
     ]);
   });
 
+  it('찾아오시는 길 — 전화 칸 이름은 «전화»(새가족의 «연락처» 와 다르다)', () => {
+    expect(
+      formatChanges({
+        table_name: 'church_location',
+        action: 'UPDATE',
+        changes: { phone: ['02-1', '02-2'], parking: [null, '교회 주차장'] },
+      })
+    ).toEqual([
+      { field: '전화', before: '02-1', after: '02-2' },
+      { field: '주차', before: '(없음)', after: '교회 주차장' },
+    ]);
+  });
+
   it('엑셀로 받기는 건수', () => {
     expect(
       formatChanges({ table_name: 'newcomers', action: 'EXPORT', changes: { count: 12 } })

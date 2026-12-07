@@ -6,6 +6,7 @@ import { PageHeader } from '@/domains/admin/components/features/PageHeader';
 import { FormScreenSkeleton } from '@/domains/admin/components/features/ScreenSkeleton';
 import { NewcomerGuideForm } from '@/domains/admin/components/widgets/NewcomerGuideForm';
 import { can } from '@/domains/admin/lib/adminNav';
+import { loadChurchLocation } from '@/shared/api/churchLocationLoad.server';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
 import { redirect } from 'next/navigation';
 
@@ -19,9 +20,10 @@ export default function AdminNewcomerGuideEditPage() {
 
 const guideScreen = async () => {
   const supabase = await createSupabaseServerClient();
-  const [ctx, guide] = await Promise.all([
+  const [ctx, guide, location] = await Promise.all([
     requirePermission('newcomer-guide', 'READ'),
     loadAdminNewcomerGuide(supabase),
+    loadChurchLocation(),
   ]);
   if (!can(ctx.permissions, 'newcomer-guide', 'UPDATE')) redirect('/admin/newcomer-guide');
   if (!guide) return <MissingItem back={{ href: '/admin', label: '대시보드로' }} />;
@@ -33,6 +35,7 @@ const guideScreen = async () => {
         userId={ctx.user.id}
         updatedAt={guide.updatedAt}
         cancelHref="/admin/newcomer-guide"
+        address={location.address}
         initial={{
           bg: guide.bg,
           eyebrow: guide.eyebrow,

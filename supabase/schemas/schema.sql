@@ -510,6 +510,47 @@ create table public.newcomer_guide (
   updated_by       uuid
 );
 
+-- 찾아오시는 길 — 한 줄뿐(singleton, reference.sql 이 만든다. 2026-12-07 ADR 0034 · 설계 2026-12-07 3.5). 주소 · 건물 · 주차 ·
+-- 대중교통 · 전화 · 응대 시간 · 이메일. 찾아오시는 길 페이지 · 꼬리말 · 홈 «처음 오신 분께» · 새가족 등록 창이 같은 값을 쓴다.
+-- 지도 검색어는 주소에서 만든다(화면). 여러 줄 칸(주차 · 대중교통 · 응대 시간)은 줄바꿈 그대로. 처음 값은 코드에 있던 그대로.
+create table public.church_location (
+  id               uuid primary key default private.uuid_v7(),
+  singleton        boolean not null default true unique check (singleton),
+  address          text not null default '서울특별시 동대문구 장안벚꽃로 139'
+                   check (char_length(btrim(address)) between 1 and 100),
+  address_detail   text default '성복교회 예루살렘성전' check (char_length(btrim(address_detail)) between 1 and 60),
+  phone            text not null default '02-2245-5840' check (phone ~ '^[0-9+()\- ]{3,20}$'),
+  phone_hours      text default E'평일 09:00 – 18:00\n주일 종일 응대'
+                   check (char_length(btrim(phone_hours)) between 1 and 100),
+  email            text default 'sungbok1979@naver.com'
+                   check (email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' and char_length(email) <= 100),
+  parking          text default E'교회 주차장\n예배 시간 무료 이용' check (char_length(btrim(parking)) between 1 and 200),
+  transit          text default E'지하철 5호선 장한평역 도보 7분\n버스 장안초교 정류장 하차'
+                   check (char_length(btrim(transit)) between 1 and 200),
+  created_at       timestamptz not null default now(),
+  created_by       uuid,
+  updated_at       timestamptz not null default now(),
+  updated_by       uuid
+);
+
+-- 원로 · 담임목사 — 두 줄 고정(role LEAD · EMERITUS, reference.sql 이 만든다. 2026-12-07 ADR 0034 · 설계 2026-12-07 3.5).
+-- 교회소개 › 담임목사 · 원로목사의 편지지(사진 · 첫 줄 · 큰 글 · 인사말 · 이름 · 서명). 담임목사 값은 홈 «담임목사 인사» ·
+-- 섬기는 이들 · 꼬리말도 쓴다. 인사말은 빈 줄 = 문단, 줄바꿈 = 줄. 사진 · 서명 묶음이 비면 화면이 레포의 그림을 쓴다.
+create table public.pastors (
+  id               uuid primary key default private.uuid_v7(),
+  role             text not null unique check (role in ('LEAD', 'EMERITUS')),
+  name             text not null check (char_length(btrim(name)) between 1 and 20),
+  photo_list_id    uuid unique references public.file_lists (id),
+  sign_list_id     uuid unique references public.file_lists (id),
+  salutation       text not null check (char_length(btrim(salutation)) between 1 and 20),
+  headline         text not null check (char_length(btrim(headline)) between 1 and 120),
+  greeting         text not null check (char_length(btrim(greeting)) between 1 and 3000),
+  created_at       timestamptz not null default now(),
+  created_by       uuid,
+  updated_at       timestamptz not null default now(),
+  updated_by       uuid
+);
+
 -- 다음세대 부서 — 8줄 고정(가져오기 스크립트가 만든다. 화면에서 추가 · 삭제하지 않는다).
 -- 부서 이름은 코드에 남는다(설계 6.13). 예배 요일 · 시간 · 장소는 예배 시간표(worship_services)의 그 부서 줄.
 create table public.departments (
@@ -698,6 +739,12 @@ create view private.file_list_owners as
   union all
   select bg_list_id, 'newcomer_guide', id, true, null, null::uuid
     from public.newcomer_guide where bg_list_id is not null
+  union all
+  select photo_list_id, 'pastors', id, true, null, null::uuid
+    from public.pastors where photo_list_id is not null
+  union all
+  select sign_list_id, 'pastors', id, true, null, null::uuid
+    from public.pastors where sign_list_id is not null
   union all
   select photos_list_id, 'departments', id, true, slug, null::uuid
     from public.departments
@@ -1492,6 +1539,8 @@ begin
     when 'site_brand'        then 'brand'
     when 'home_page'         then 'home'
     when 'newcomer_guide'    then 'newcomer-guide'
+    when 'church_location'   then 'location'
+    when 'pastors'           then 'pastors'
     when 'departments'       then 'departments'
     when 'department_staff'  then 'departments'
     when 'worship_services'  then 'worship'
@@ -2208,6 +2257,8 @@ create trigger stamp before insert or update on public.home_hero         for eac
 create trigger stamp before insert or update on public.site_brand        for each row execute function private.stamp();
 create trigger stamp before insert or update on public.home_page         for each row execute function private.stamp();
 create trigger stamp before insert or update on public.newcomer_guide    for each row execute function private.stamp();
+create trigger stamp before insert or update on public.church_location   for each row execute function private.stamp();
+create trigger stamp before insert or update on public.pastors           for each row execute function private.stamp();
 create trigger stamp before insert or update on public.departments       for each row execute function private.stamp();
 create trigger stamp before insert or update on public.department_staff  for each row execute function private.stamp();
 create trigger stamp before insert or update on public.worship_services  for each row execute function private.stamp();
@@ -2239,6 +2290,8 @@ create trigger guard_lists before insert or update on public.home_page
   for each row execute function private.guard_list_menu('home', 'strip_list_id');
 create trigger guard_lists before insert or update on public.newcomer_guide
   for each row execute function private.guard_list_menu('newcomer-guide', 'bg_list_id');
+create trigger guard_lists before insert or update on public.pastors
+  for each row execute function private.guard_list_menu('pastors', 'photo_list_id', 'sign_list_id');
 create trigger guard_lists before insert or update on public.departments
   for each row execute function private.guard_list_menu('departments', 'photos_list_id');
 create trigger guard_lists before insert or update on public.department_staff
@@ -2293,6 +2346,10 @@ create trigger audit after insert or update or delete on public.home_page
   for each row execute function private.audit_row();
 create trigger audit after insert or update or delete on public.newcomer_guide
   for each row execute function private.audit_row();
+create trigger audit after insert or update or delete on public.church_location
+  for each row execute function private.audit_row();
+create trigger audit after insert or update or delete on public.pastors
+  for each row execute function private.audit_row();
 create trigger audit after insert or update or delete on public.departments
   for each row execute function private.audit_row();
 create trigger audit after insert or update or delete on public.department_staff
@@ -2328,6 +2385,8 @@ alter table public.home_hero           enable row level security;
 alter table public.site_brand          enable row level security;
 alter table public.home_page           enable row level security;
 alter table public.newcomer_guide      enable row level security;
+alter table public.church_location     enable row level security;
+alter table public.pastors             enable row level security;
 alter table public.departments         enable row level security;
 alter table public.department_staff    enable row level security;
 alter table public.worship_services    enable row level security;
@@ -2565,6 +2624,14 @@ create policy newcomer_guide_select on public.newcomer_guide for select to anon,
 create policy newcomer_guide_update on public.newcomer_guide for update to authenticated
   using ((select private.has_permission('newcomer-guide', 'UPDATE')))
   with check ((select private.has_permission('newcomer-guide', 'UPDATE')));
+create policy church_location_select on public.church_location for select to anon, authenticated using (true);
+create policy church_location_update on public.church_location for update to authenticated
+  using ((select private.has_permission('location', 'UPDATE')))
+  with check ((select private.has_permission('location', 'UPDATE')));
+create policy pastors_select on public.pastors for select to anon, authenticated using (true);
+create policy pastors_update on public.pastors for update to authenticated
+  using ((select private.has_permission('pastors', 'UPDATE')))
+  with check ((select private.has_permission('pastors', 'UPDATE')));
 create policy site_brand_select on public.site_brand for select to anon, authenticated using (true);
 create policy site_brand_update on public.site_brand for update to authenticated
   using ((select private.has_permission('brand', 'UPDATE')))
@@ -2683,8 +2750,8 @@ grant execute on function public.replace_youtube_videos(text, jsonb) to service_
 grant select on public.menus, public.category_groups, public.categories, public.code_groups, public.codes,
                 public.file_lists, public.files,
                 public.bulletins, public.news_videos, public.albums, public.resources, public.resource_videos,
-                public.home_hero, public.site_brand, public.home_page, public.newcomer_guide, public.departments,
-                public.department_staff,
+                public.home_hero, public.site_brand, public.home_page, public.newcomer_guide, public.church_location,
+                public.pastors, public.departments, public.department_staff,
                 public.worship_services, public.youtube_videos
   to anon;
 -- 유튜브 영상은 로그인한 사람도 같은 공개 사본을 읽는다(관리자 미리보기 · 로그인한 채 보는 공개 화면)
@@ -2717,6 +2784,10 @@ grant select, update (motto_eyebrow, motto_text, motto_accent, motto_verse, stri
                       youth_title, youth_channel_label, youth_channel_href, youth_when)
   on public.home_page to authenticated;
 grant select, update (bg_list_id, eyebrow, heading, lead, steps, weeks) on public.newcomer_guide to authenticated;
+grant select, update (address, address_detail, phone, phone_hours, email, parking, transit)
+  on public.church_location to authenticated;
+-- 직분(role)은 바꾸지 못한다(주소 · 화면의 기준)
+grant select, update (name, photo_list_id, sign_list_id, salutation, headline, greeting) on public.pastors to authenticated;
 -- 부서 slug 는 바꾸지 못한다(주소 · 부서 범위의 기준).
 grant select, update (ages, tagline, intro, extra, photos_list_id) on public.departments to authenticated;
 grant select, insert, update, delete on public.department_staff to authenticated;

@@ -94,11 +94,15 @@ describe('loadHistory', () => {
     expect(await loadHistory({ table: 'news_videos', rowId: ID })).toMatchObject({ ok: false });
   });
 
-  it('홈 화면 · 새가족 안내(한 줄 설정)는 그 메뉴(«홈» · «새가족 › 안내»)의 이력조회 권한', async () => {
+  it('홈 화면 · 새가족 안내 · 찾아오시는 길(한 줄 설정)은 그 메뉴의 이력조회 권한', async () => {
     expect(await loadHistory({ table: 'home_page', rowId: ID })).toMatchObject({ ok: true });
     expect(m.permission).toHaveBeenCalledWith('home', 'HISTORY');
     expect(await loadHistory({ table: 'newcomer_guide', rowId: ID })).toMatchObject({ ok: true });
     expect(m.permission).toHaveBeenCalledWith('newcomer-guide', 'HISTORY');
+    expect(await loadHistory({ table: 'church_location', rowId: ID })).toMatchObject({ ok: true });
+    expect(m.permission).toHaveBeenCalledWith('location', 'HISTORY');
+    expect(await loadHistory({ table: 'pastors', rowId: ID })).toMatchObject({ ok: true });
+    expect(m.permission).toHaveBeenCalledWith('pastors', 'HISTORY');
   });
 
   it('주보 한 호의 이력은 «주보» 메뉴의 이력조회 권한', async () => {

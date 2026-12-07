@@ -28,6 +28,7 @@ import { FLOW_PHOTOS, THIRD_PHOTOS } from './flowPhotos';
 import { EXT_G, MorphFrame, type MorphFrameHandle } from './MorphFrame';
 import { fullRect, mixRect, seg, shortest, smooth, wrap } from './morphMath';
 import { PastorStatic } from './PastorStatic';
+import type { PastorData } from '@/domains/about/api/pastors';
 
 /** 줄별 높이(svh 비율)·흐름 방향·속도(px/s)·시작 오프셋(한 벌 너비 비율, 윗줄은 착지 칸 중앙이 우선). 간격·모서리(px), 가장자리 페이드(%), 히어로가 내려앉는 윗줄 칸 */
 const ROWS = [
@@ -68,7 +69,10 @@ export const HomeLead = ({
   hero,
   motto,
   strip,
+  pastor,
 }: {
+  /** 담임목사 인사 — 관리자 «원로 · 담임목사» */
+  pastor: PastorData;
   hero: HomeHeroData;
   /** 표어 — 관리자 «홈»(home_page) */
   motto: HomePageData['motto'];
@@ -288,7 +292,7 @@ export const HomeLead = ({
           <MorphFrame ref={frame} className="absolute inset-0 z-10" radius={RADIUS} hero={hero} />
         </div>
       </div>
-      <PastorStatic />
+      <PastorStatic pastor={pastor} />
     </>
   );
 };

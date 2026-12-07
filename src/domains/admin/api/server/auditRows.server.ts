@@ -49,6 +49,7 @@ export const LIST_FIELDS = new Set([
   'favicon_list_id',
   'strip_list_id',
   'bg_list_id',
+  'sign_list_id',
 ]);
 
 /** 한 번에 물을 묶음 수 — 앨범 한 묶음은 30장까지라 20묶음이면 600줄(서버가 한 번에 주는 1000줄 안), 주소도 짧게 */

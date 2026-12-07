@@ -82,10 +82,13 @@ with spec (key, parent_key, default_label, path, sort, is_locked, actions) as (
     ('home',                 null, '홈',            '/admin/home',      5,  false, '{READ,UPDATE,HISTORY}'),
     -- 첫 화면(홈 히어로의 여러 모습) — 왼쪽 메뉴에는 없다(adminNav 의 NAV_HIDDEN), 홈 화면 1번 구역에서 들어간다
     ('home-hero',            null, '첫 화면',       '/admin/home-hero', 10, false, '{READ,CREATE,UPDATE,DELETE,HISTORY}'),
+    ('site-about',           null, '교회소개',      null,               20, false, '{}'),
     ('site-worship',         null, '예배',          null,               30, false, '{}'),
     ('site-next-generation', null, '다음세대',      null,               40, false, '{}'),
     ('site-news',            null, '교회소식',      null,               50, false, '{}'),
     ('site-resources',       null, '자료실',        null,               60, false, '{}'),
+    -- 찾아오시는 길(2026-12-07) — 주소 · 주차 · 대중교통 · 전화(꼬리말 · 홈 «처음 오신 분께» 도 같은 값)
+    ('location',             null, '찾아오시는 길', '/admin/location',  65, false, '{READ,UPDATE,HISTORY}'),
     ('admin-newcomers',      null, '새가족',        null,               70, false, '{}'),
     ('admin-settings',       null, '사이트 설정',   null,               80, false, '{}'),
     ('admin-people',         null, '사용자 · 권한', null,               90, true,  '{}')
@@ -104,6 +107,9 @@ on conflict (area, key) do update set
 
 with spec (key, parent_key, default_label, path, sort, is_locked, actions) as (
   values
+    -- 원로 · 담임목사(2026-12-07) — 권한은 하나, 왼쪽 메뉴에는 «원로목사 · 담임목사» 두 줄(adminNavLinks)
+    ('pastors',       'site-about',           '원로 · 담임목사', '/admin/pastors',     10, false,
+       '{READ,UPDATE,HISTORY}'::public.permission_action[]),
     ('worship',       'site-worship',         '예배 시간표',   '/admin/worship',       10, false,
        '{READ,UPDATE,HISTORY}'::public.permission_action[]),
     ('departments',   'site-next-generation', '다음세대 부서', '/admin/departments',   10, false,
@@ -279,6 +285,50 @@ select '등록부터 교구 편성까지, 새가족이 교회에 정착하는 �
  where not exists (select 1 from public.newcomer_guide);
 
 -- ----------------------------------------------------------------------------
+-- 원로 · 담임목사 두 줄(2026-12-07) — 없을 때만 만든다. 처음 값은 코드(PastorIntro/pastors.ts)에 있던 그대로 — 인사말은 빈 줄이
+-- 문단, 줄바꿈이 줄. 사진 · 서명은 묶음 없이(화면이 레포의 그림). 처음 생길 때 한 번 «교역자» 에 이 메뉴의 권한을 준다.
+-- ----------------------------------------------------------------------------
+
+insert into public.group_permissions (group_id, menu_id, action)
+select g.id, m.id, a.action
+  from public.groups g
+  join public.menus m on m.area = 'ADMIN' and m.key = 'pastors'
+  cross join lateral unnest(m.actions) as a (action)
+ where g.key = 'pastors'
+   and not exists (select 1 from public.pastors)
+on conflict do nothing;
+
+insert into public.pastors (role, name, salutation, headline, greeting)
+select v.role, v.name, '할렐루야!', v.headline, v.greeting
+  from (values
+    ('LEAD', '이요셉', '예수님의 이름으로 환영합니다.',
+     E'성복교회의 모든 가족들은\n예배를 통해 예수님의 은혜를 전 인격적으로 경험하고\n말씀 교제를 통해 성령 안에서 삶의 소망을 회복하여\n진정한 자유를 누립니다.\n\n'
+     || E'전도와 선교를 통해 하늘의 기쁨과 행복을 세상에 나누고\n다음 세대를 거룩하게 세워 세상을 변화시켜 나갑니다.\n이러한 아름다운 공동체에 여러분들을 초대합니다.\n\n'
+     || E'언제나 하나님의 축복과 예수님의 은혜와 성령님의 평강이\n여러분들의 인생 가운데 온전히 임하시길 진심으로 기원합니다.'),
+    ('EMERITUS', '이태희', '성복교회 홈페이지에 방문하여 주신 여러분들을 주님의 이름으로 환영합니다.',
+     E'지금까지 하나님의 인도하심으로 부흥 성장해 온 저희 성복교회는\n지친 인생 속에서 잠시 쉬어갈 수 있는 쉼터가 되어드릴 것이며\n예수 그리스도로 말미암아 천국에 이르는 구원의 방주가 될 것입니다.\n\n'
+     || E'성복교회는 언제나 열려있습니다.\n성복교회는 여러분을 기다리고 있습니다.\n여러분을 환영합니다.\n여러분들의 심령과 가정과 일터 위에\n하나님의 크신 은혜와 축복이 충만하기를 축원합니다.')
+  ) as v (role, name, headline, greeting)
+ where not exists (select 1 from public.pastors);
+
+-- ----------------------------------------------------------------------------
+-- 찾아오시는 길 한 줄(2026-12-07) — 없을 때만 만든다(처음 값은 표의 기본값 = 코드에 있던 그대로).
+-- 처음 생길 때 한 번 «교역자» 그룹에 이 메뉴의 권한을 준다(설계 3.7 — 홈페이지 메뉴 전부). 이름만 같은 그룹은 건드리지 않는다.
+-- ----------------------------------------------------------------------------
+
+insert into public.group_permissions (group_id, menu_id, action)
+select g.id, m.id, a.action
+  from public.groups g
+  join public.menus m on m.area = 'ADMIN' and m.key = 'location'
+  cross join lateral unnest(m.actions) as a (action)
+ where g.key = 'pastors'
+   and not exists (select 1 from public.church_location)
+on conflict do nothing;
+
+insert into public.church_location (singleton)
+select true where not exists (select 1 from public.church_location);
+
+-- ----------------------------------------------------------------------------
 -- 예배 시간표 처음 줄(2026-11-30 — 코드의 표를 옮긴다). 표가 비어 있을 때만 넣는다(화면에서 고친 값을 덮지 않는다).
 -- 부서가 비면 장년 예배. 순서(sort)는 무리(장년 · 부서) 안의 순서.
 -- ----------------------------------------------------------------------------
@@ -366,7 +416,7 @@ select c.id, m.id, a.action
  where m.area = 'ADMIN'
    and (
      m.key in ('home', 'home-hero', 'worship', 'departments', 'announcements', 'bulletin', 'garden', 'album',
-               'resources', 'newcomers', 'newcomer-guide')
+               'resources', 'newcomers', 'newcomer-guide', 'location', 'pastors')
      or (m.key = 'categories' and a.action in ('READ', 'CREATE', 'UPDATE'))
    );
 

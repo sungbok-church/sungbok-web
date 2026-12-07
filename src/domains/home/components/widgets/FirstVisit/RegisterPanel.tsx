@@ -11,8 +11,11 @@ import { useIsClient } from '@/shared/lib/hooks/useIsClient';
 import { cn } from '@/shared/lib/utils';
 
 import { submitNewcomerForm } from '../../../api/newcomerActions';
-import { CONSENT, CONTACT, DONE, FORM_FIELDS, INTENTS, SECTION, type IntentKey } from './data';
+import { CONSENT, DONE, FORM_FIELDS, INTENTS, SECTION, type IntentKey } from './data';
 import { GUIDE_TITLE, GuideLists, type GuideListsProps } from './GuideLists';
+
+/** 창의 전화 · 메일(관리자 «찾아오시는 길» 의 값 — 메일이 없으면 메일 단추를 그리지 않는다) */
+export type PanelContact = { phone: string; phoneHref: string; email: string | null };
 
 export type Step = 'intent' | 'guide' | 'form' | 'done';
 
@@ -82,7 +85,15 @@ function Fab({
 }
 
 /* ── 채널톡식 모프 패널 ──────────────────────────────────────────── */
-export function MorphPanel({ flow, guide }: { flow: PanelFlow; guide: GuideListsProps }) {
+export function MorphPanel({
+  flow,
+  guide,
+  contact,
+}: {
+  flow: PanelFlow;
+  guide: GuideListsProps;
+  contact: PanelContact;
+}) {
   const fabRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const wasOpen = useRef(false);
@@ -127,7 +138,7 @@ export function MorphPanel({ flow, guide }: { flow: PanelFlow; guide: GuideLists
           flow.open ? 'scale-100 opacity-100' : 'pointer-events-none scale-50 opacity-0'
         )}
       >
-        <PanelContent flow={flow} guide={guide} />
+        <PanelContent flow={flow} guide={guide} contact={contact} />
       </div>
     </Portal>
   );
@@ -197,7 +208,15 @@ function IntentMenu({ onSelect }: { onSelect: (k: IntentKey) => void }) {
 }
 
 // 새가족 과정 전체 상세 — 홈 요약의 펼친 버전(등록 절차 + 새가족 과정).
-function GuidePanel({ guide, onRegister }: { guide: GuideListsProps; onRegister: () => void }) {
+function GuidePanel({
+  guide,
+  contact,
+  onRegister,
+}: {
+  guide: GuideListsProps;
+  contact: PanelContact;
+  onRegister: () => void;
+}) {
   return (
     <div className="flex flex-col gap-6">
       <GuideLists steps={guide.steps} weeks={guide.weeks} />
@@ -211,19 +230,21 @@ function GuidePanel({ guide, onRegister }: { guide: GuideListsProps; onRegister:
       </button>
       <div className="text-caption flex gap-2">
         <a
-          href={`tel:${CONTACT.phone}`}
+          href={contact.phoneHref}
           className="border-b1-border text-b1-sub flex flex-1 items-center justify-center gap-1.5 rounded-lg border py-2.5 no-underline"
         >
           <Phone size={14} />
           전화
         </a>
-        <a
-          href={`mailto:${CONTACT.email}`}
-          className="border-b1-border text-b1-sub flex flex-1 items-center justify-center gap-1.5 rounded-lg border py-2.5 no-underline"
-        >
-          <Mail size={14} />
-          메일
-        </a>
+        {contact.email && (
+          <a
+            href={`mailto:${contact.email}`}
+            className="border-b1-border text-b1-sub flex flex-1 items-center justify-center gap-1.5 rounded-lg border py-2.5 no-underline"
+          >
+            <Mail size={14} />
+            메일
+          </a>
+        )}
       </div>
     </div>
   );
@@ -244,7 +265,15 @@ const EMPTY: Values = { name: '', phone: '', visit: '', message: '' };
  * 등록 · 문의 폼(설계 6.11) — 서버(submitNewcomerForm)가 검증 · 횟수 제한 뒤 접수한다. 동의해야 보낼 수 있다.
  * 숨긴 칸(website)은 사람에게 보이지 않는다 — 채워지면 기계가 보낸 것으로 본다. 칸 오류는 칸 밑에, 그 밖의 실패는 폼 아래에.
  */
-function MiniForm({ intent, onSubmit }: { intent: IntentKey; onSubmit: () => void }) {
+function MiniForm({
+  intent,
+  onSubmit,
+  contact,
+}: {
+  intent: IntentKey;
+  onSubmit: () => void;
+  contact: PanelContact;
+}) {
   const fields = FORM_FIELDS.filter(f => !(intent === 'inquiry' && f.name === 'visit'));
   const [values, setValues] = useState<Values>(EMPTY);
   const [consent, setConsent] = useState(false);
@@ -390,8 +419,8 @@ function MiniForm({ intent, onSubmit }: { intent: IntentKey; onSubmit: () => voi
       {failure && (
         <p role="alert" className="text-b1-danger text-caption m-0">
           {failure} 급하시면 전화 주세요:{' '}
-          <a href={`tel:${CONTACT.phone}`} className="underline">
-            {CONTACT.phone}
+          <a href={contact.phoneHref} className="underline">
+            {contact.phone}
           </a>
         </p>
       )}
@@ -437,7 +466,15 @@ function DonePanel({ onClose }: { onClose: () => void }) {
   );
 }
 
-function PanelContent({ flow, guide }: { flow: PanelFlow; guide: GuideListsProps }) {
+function PanelContent({
+  flow,
+  guide,
+  contact,
+}: {
+  flow: PanelFlow;
+  guide: GuideListsProps;
+  contact: PanelContact;
+}) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PanelHeader flow={flow} />
@@ -448,9 +485,15 @@ function PanelContent({ flow, guide }: { flow: PanelFlow; guide: GuideListsProps
       >
         {flow.step === 'intent' && <IntentMenu onSelect={flow.selectIntent} />}
         {flow.step === 'guide' && (
-          <GuidePanel guide={guide} onRegister={() => flow.selectIntent('register')} />
+          <GuidePanel
+            guide={guide}
+            contact={contact}
+            onRegister={() => flow.selectIntent('register')}
+          />
         )}
-        {flow.step === 'form' && <MiniForm intent={flow.intent} onSubmit={flow.submit} />}
+        {flow.step === 'form' && (
+          <MiniForm intent={flow.intent} onSubmit={flow.submit} contact={contact} />
+        )}
         {flow.step === 'done' && <DonePanel onClose={flow.close} />}
       </div>
     </div>

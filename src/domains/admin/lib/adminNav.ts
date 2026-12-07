@@ -132,18 +132,21 @@ export type NavRow = { key: string; label: string; href: string; badge?: number;
  * 묶음 안의 줄 — 묶음에 메뉴 하나뿐이고 그 메뉴에 링크가 있으면 링크를(다음세대 8부서 · 시트지 3종), 아니면 메뉴를.
  * 왼쪽 메뉴와 대시보드 지도가 같은 줄을 쓴다.
  */
-export const navRows = (group: AdminNavGroup): NavRow[] => {
-  const [only] = group.items;
-  return group.items.length === 1 && only.links?.length
-    ? only.links.map(l => ({ key: l.href, label: l.label, href: l.href, link: true }))
-    : group.items.map(i => ({
-        key: i.key,
-        label: i.label,
-        href: i.href,
-        ...(i.badge ? { badge: i.badge } : {}),
-        link: false,
-      }));
-};
+export const navRows = (group: AdminNavGroup): NavRow[] =>
+  // 링크가 있는 메뉴는 링크로 펼친다(다음세대 8부서 · 시트지 3종 · 원로목사 · 담임목사) — 묶음의 다른 메뉴는 메뉴 그대로
+  group.items.flatMap((i): NavRow[] =>
+    i.links?.length
+      ? i.links.map(l => ({ key: l.href, label: l.label, href: l.href, link: true }))
+      : [
+          {
+            key: i.key,
+            label: i.label,
+            href: i.href,
+            ...(i.badge ? { badge: i.badge } : {}),
+            link: false,
+          },
+        ]
+  );
 
 /** 자료실 하위 페이지(홈페이지 주소 «<공개 이름>-sermon») → 관리자 시트지 목록의 종류 거르기(section) */
 const RESOURCE_SECTION_OF: Readonly<Record<string, string>> = Object.fromEntries(
@@ -154,11 +157,22 @@ const siteChildren = (slug: string) => siteSections.find(s => s.slug === slug)?.
 
 /**
  * 메뉴 아래 링크 — 홈페이지 메뉴(siteNav)와 같은 이름 · 순서. 다음세대는 8부서(담당 부서가 정해진 사람은 그 부서만 — 부서
- * 화면도 그 부서만 연다), 자료실은 시트지 3종(목록을 그 종류로 거른 주소).
+ * 화면도 그 부서만 연다), 자료실은 시트지 3종(목록을 그 종류로 거른 주소), 교회소개는 원로목사 · 담임목사(메뉴 하나 · 권한 하나).
  */
+/** 교회소개 하위 페이지(홈페이지 주소) → 관리자 원로 · 담임목사 화면의 직분 주소 */
+const PASTOR_ROLE_OF: Readonly<Record<string, string>> = {
+  'pastor-emeritus': 'emeritus',
+  pastor: 'lead',
+};
+
 export const adminNavLinks = (
   departmentLimit: string | null
-): { departments: NavLink[]; resources: NavLink[] } => ({
+): { departments: NavLink[]; resources: NavLink[]; pastors: NavLink[] } => ({
+  pastors: siteChildren('about').flatMap(c =>
+    PASTOR_ROLE_OF[c.slug]
+      ? [{ label: c.label, href: `${ROOT}/pastors/${PASTOR_ROLE_OF[c.slug]}` }]
+      : []
+  ),
   departments: siteChildren('next-generation')
     .filter(c => !departmentLimit || c.slug === departmentLimit)
     .map(c => ({ label: c.label, href: `${ROOT}/departments/${c.slug}` })),
@@ -223,6 +237,13 @@ export const buildBreadcrumbs = (pathname: string, nav: readonly AdminNavGroup[]
   if (!group || !item) return [{ label: '관리자' }];
   const crumbs: Crumb[] = [];
   if (group.label) crumbs.push({ label: group.label });
+  // 메뉴 아래 링크의 화면(담임목사 · 다음세대 부서) — 메뉴 이름 · «상세» 대신 링크 이름(왼쪽 메뉴에 보이는 그 줄), edit 는 수정
+  const link = item.links && activeNavLink(pathname, '', item.links);
+  if (link) {
+    crumbs.push({ label: link.label, href: link.href });
+    if (pathname.slice(link.href.length) === '/edit') crumbs.push({ label: '수정' });
+    return crumbs;
+  }
   crumbs.push({ label: item.label, href: item.href });
   // 왼쪽 메뉴에 없는 화면(첫 화면) — 그 화면의 칸을 하나 더 두고, 그 아래를 센다
   // 첫 화면이 왼쪽 메뉴에 그대로 있으면(«홈» 권한 없이 첫 화면 권한만) 그 칸이 이미 있다 — 한 번만

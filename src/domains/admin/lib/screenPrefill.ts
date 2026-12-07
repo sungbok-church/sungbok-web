@@ -42,6 +42,7 @@ export const DETAIL_SCREENS: ReadonlySet<string> = new Set([
   'garden',
   'groups',
   'home-hero',
+  'pastors',
   'newcomers',
   'resources',
   'users',
@@ -56,6 +57,7 @@ export const EDIT_SCREENS: ReadonlySet<string> = new Set([
   'garden',
   'groups',
   'home-hero',
+  'pastors',
   'resources',
   'users',
 ]);
@@ -65,6 +67,7 @@ export const SETTINGS_EDIT_SCREENS: ReadonlySet<string> = new Set([
   'brand',
   'worship',
   'newcomer-guide',
+  'location',
 ]);
 
 /** 상세 · 수정을 받을 때 쓰는 없는 글의 주소(어느 글도 이 id 를 갖지 않는다 — uuid v7 은 시각으로 시작한다) */

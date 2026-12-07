@@ -208,6 +208,21 @@ describe('buildBreadcrumbs', () => {
     ]);
   });
 
+  it('메뉴 아래 링크의 화면(담임목사 · 부서)은 링크 이름 — «원로 · 담임목사 › 상세» 대신 «담임목사», 그 아래 edit 는 수정', () => {
+    const links = { users: [{ label: '담임목사', href: '/admin/users/lead' }] };
+    const nav = buildAdminNav(MENUS, read('users'), undefined, links);
+    expect(buildBreadcrumbs('/admin/users/lead', nav)).toEqual([
+      { label: '시스템' },
+      { label: '담임목사', href: '/admin/users/lead' },
+    ]);
+    expect(buildBreadcrumbs('/admin/users/lead/edit', nav).slice(1)).toEqual([
+      { label: '담임목사', href: '/admin/users/lead' },
+      { label: '수정' },
+    ]);
+    // 링크가 아닌 주소(메뉴 주소 · 다른 글)는 그대로
+    expect(buildBreadcrumbs('/admin/users/other', nav).at(-1)).toEqual({ label: '상세' });
+  });
+
   it('대시보드 · 모르는 주소', () => {
     expect(buildBreadcrumbs('/admin', NAV)).toEqual([{ label: '대시보드', href: '/admin' }]);
     expect(buildBreadcrumbs('/admin/nope', NAV)).toEqual([{ label: '관리자' }]);
@@ -277,6 +292,38 @@ describe('메뉴 아래 링크(다음세대 8부서 · 자료실 시트지 3종)
     ]);
   });
 
+  it('다음세대 부서 화면의 경로 표시는 «다음세대 › 고등부 › 수정»(메뉴 아래 링크 이름)', () => {
+    const menus = [
+      menu({ id: 'g', key: 'site-next-generation', defaultLabel: '다음세대', sort: 40 }),
+      menu({
+        id: 'd',
+        key: 'departments',
+        defaultLabel: '다음세대 부서',
+        path: '/admin/departments',
+        parentId: 'g',
+        sort: 10,
+      }),
+    ];
+    const nav = buildAdminNav(menus, read('departments'), undefined, {
+      departments: adminNavLinks(null).departments,
+    });
+    expect(buildBreadcrumbs('/admin/departments/high/edit', nav)).toEqual([
+      { label: '다음세대' },
+      { label: '고등부', href: '/admin/departments/high' },
+      { label: '수정' },
+    ]);
+  });
+
+  it('adminNavLinks — 원로 · 담임목사는 홈페이지와 같은 이름 · 순서로 두 줄', () => {
+    expect(adminNavLinks(null).pastors).toEqual([
+      { label: '원로목사', href: '/admin/pastors/emeritus' },
+      { label: '담임목사', href: '/admin/pastors/lead' },
+    ]);
+    expect(activeNavLink('/admin/pastors/lead/edit', '', adminNavLinks(null).pastors)?.label).toBe(
+      '담임목사'
+    );
+  });
+
   it('activeNavLink — 주소와 걸러 둔 조건이 맞는 링크, 하위 화면(상세 · 수정)도 그 링크', () => {
     const { departments, resources } = adminNavLinks(null);
     expect(activeNavLink('/admin/departments/high/edit', '', departments)?.label).toBe('고등부');
@@ -315,6 +362,31 @@ describe('navRows', () => {
       })
     ).toEqual([
       { key: 'newcomers', label: '접수', href: '/admin/newcomers', badge: 3, link: false },
+    ]);
+  });
+
+  it('묶음에 메뉴가 여럿이어도 링크가 있는 메뉴는 링크로 펼친다(교회소개 — 원로목사 · 담임목사 + 다른 메뉴)', () => {
+    expect(
+      navRows({
+        key: 'site-about',
+        label: '교회소개',
+        items: [
+          {
+            key: 'pastors',
+            href: '/admin/pastors',
+            label: '원로 · 담임목사',
+            links: [
+              { label: '원로목사', href: '/admin/pastors/emeritus' },
+              { label: '담임목사', href: '/admin/pastors/lead' },
+            ],
+          },
+          { key: 'staff', href: '/admin/staff', label: '섬기는 이들' },
+        ],
+      }).map(r => [r.label, r.link])
+    ).toEqual([
+      ['원로목사', true],
+      ['담임목사', true],
+      ['섬기는 이들', false],
     ]);
   });
 

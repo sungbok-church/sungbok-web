@@ -27,6 +27,10 @@ import { AlbumPage } from '@/domains/news/components/widgets/AlbumPage';
 import { BulletinPage } from '@/domains/news/components/widgets/BulletinPage';
 import { SermonWatchPage } from '@/domains/worship-video/components/features/SermonWatchPage';
 import { readSupabaseEnv } from '@/shared/api/supabase/env';
+import { toChurchLocation } from '@/shared/api/churchLocation';
+import { Directions } from '@/domains/location/components/widgets/Directions';
+import { toPastor } from '@/domains/about/api/pastors';
+import { PastorIntro } from '@/domains/about/components/widgets/PastorIntro';
 import { useEffect, useState } from 'react';
 import { toAlbumRef, toIssueRef } from '@/domains/news/api/newsModel';
 
@@ -46,13 +50,30 @@ const Preview = ({ payload }: { payload: PreviewPayload }) => {
     // 첫 화면만(LP 턴테이블은 홈 화면 home_page 로 옮겼다 — 2026-12-07)
     return <HomeHero hero={hero} />;
   }
+  if (payload.menu === 'pastors') {
+    const v = payload.values;
+    const base = readSupabaseEnv()?.url ?? '';
+    // 교회소개 › 원로목사 · 담임목사의 편지지(사진 · 서명을 올리지 않았으면 레포의 그림)
+    return (
+      <PastorIntro
+        pastor={toPastor({
+          ...v,
+          photo: v.photo ? toUploadedPhoto(base, v.photo) : null,
+          sign: v.sign ? toUploadedPhoto(base, v.sign) : null,
+        })}
+      />
+    );
+  }
+  if (payload.menu === 'location')
+    // 찾아오시는 길 › 오시는 길 본문(지도 · 주소 · 주차 · 대중교통 · 전화)
+    return <Directions location={toChurchLocation(payload.values)} />;
   if (payload.menu === 'newcomer-guide') {
     const v = payload.values;
     const bg = v.bg ? toUploadedPhoto(readSupabaseEnv()?.url ?? '', v.bg) : null;
     // 홈 «처음 오신 분께» 섹션 + 그 단추가 여는 창의 «새가족 과정 안내»(공개 홈에서는 떠 있는 창 — 여기서는 섹션 아래에 펼쳐 둔다)
     return (
       <>
-        <FirstVisitSection guide={{ ...v, bg }} onOpen={() => {}} />
+        <FirstVisitSection guide={{ ...v, bg }} address={v.address} onOpen={() => {}} />
         <div className="bg-b1-bg px-[6vw] py-12">
           <div className="bg-b1-surface mx-auto flex max-w-[390px] flex-col overflow-hidden rounded-2xl shadow-2xl">
             <div className="border-b1-border text-b1-text text-body-sm flex min-h-[4.5rem] items-center border-b px-5 font-bold">
