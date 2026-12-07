@@ -6,7 +6,12 @@ import { z } from 'zod';
 
 import { type ActionResult, parseInput, toActionError } from '../../lib/actionResult';
 import { actionPermission, NO_PERMISSION } from '../server/adminContext.server';
-import { referenceNames, withActorNames, worshipRowNames } from '../server/auditRows.server';
+import {
+  menuRowNames,
+  referenceNames,
+  withActorNames,
+  worshipRowNames,
+} from '../server/auditRows.server';
 
 // 한 번에 다 읽어 창이 거르고 쪽을 나눈다(글 하나의 이력은 많지 않다) — 넘으면 최근 것까지만
 const LIMIT = 500;
@@ -129,7 +134,10 @@ export const loadHistory = async (
     referenceNames(supabase, rows),
     target.table === 'worship_services' && !target.rowId
       ? worshipRowNames(supabase, rows)
-      : Promise.resolve({}),
+      : // 메뉴 관리 전체 이력 — 어느 메뉴의 수정인지(«금요 생수의 강 · 종류»)
+        target.table === 'menus' && !target.rowId
+        ? menuRowNames(supabase, rows)
+        : Promise.resolve({}),
   ]);
   return {
     ok: true,

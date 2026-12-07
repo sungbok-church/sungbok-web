@@ -43,6 +43,10 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   date_from: { EVENT: '행사 날짜', UPLOAD: '유튜브 업로드' },
   favicon_from: { LOGO: '로고와 같게', OWN: '따로 올리기' },
   day: WORSHIP_DAY_LABEL,
+  // 메뉴(ADR 0034) — 분류 종류 · 영역
+  kind: { BUILTIN: '기본 페이지', VIDEO: '영상' },
+  child_kinds: { BUILTIN: '기본 페이지', VIDEO: '영상' },
+  area: { ADMIN: '관리자', SITE: '홈페이지' },
 };
 
 /** 이름이 _at 으로 끝나도 날짜 없는 시각인 칸(예배 시각 «11:00:00») — «시:분» 으로 */
@@ -52,7 +56,11 @@ const TIME_OF_DAY_FIELDS = new Set(['starts_at']);
 const EMPTY_ON_INSERT = new Set(['deleted_at', 'deleted_by']);
 
 /** 비어 있을 때의 뜻이 정해진 칸 — 부서 범위가 비면 «모든 부서»(설계 6.4) */
-const EMPTY_LABELS: Record<string, string> = { department: '모든 부서' };
+const EMPTY_LABELS: Record<string, string> = {
+  department: '모든 부서',
+  // 메뉴 이름을 비우면 기본 이름(default_label)을 쓴다
+  label: '(기본 이름)',
+};
 
 const show = (value: unknown, field = '', names: NameLookup = {}): string => {
   if (value === null || value === undefined) return EMPTY_LABELS[field] ?? '(없음)';

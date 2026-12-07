@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { referenceNames, withActorNames } from './auditRows.server';
+import { menuRowNames, referenceNames, withActorNames } from './auditRows.server';
 
 const row = (id: number, actor_id: string | null) => ({
   id,
@@ -168,5 +168,30 @@ describe('referenceNames', () => {
     const client = { from: vi.fn(), rpc: vi.fn() };
     expect(await referenceNames(client as never, [{ changes: { name: '가' } }])).toEqual({});
     expect(client.from).not.toHaveBeenCalled();
+  });
+});
+
+describe('menuRowNames — 메뉴 관리 전체 이력에서 줄 id → 메뉴 이름', () => {
+  it('지금 메뉴는 바꾼 이름(없으면 기본 이름), 지워진 메뉴는 그 기록의 기본 이름', async () => {
+    const client = {
+      from: () => ({
+        select: () => ({
+          in: async () => ({
+            data: [
+              { id: 'm1', label: null, default_label: '주일예배' },
+              { id: 'm2', label: '금요예배', default_label: '금요 생수의 강' },
+            ],
+            error: null,
+          }),
+        }),
+      }),
+    };
+    const names = await menuRowNames(client as never, [
+      { row_id: 'm1', action: 'UPDATE', changes: { sort: [10, 20] } },
+      { row_id: 'm2', action: 'UPDATE', changes: { is_active: [true, false] } },
+      { row_id: 'gone', action: 'DELETE', changes: { default_label: '지울분류', label: null } },
+      { row_id: 'gone', action: 'UPDATE', changes: { sort: [50, 51] } },
+    ]);
+    expect(names).toEqual({ m1: '주일예배', m2: '금요예배', gone: '지울분류' });
   });
 });

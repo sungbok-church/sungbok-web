@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { filterHistoryRows, historyOptions, toHistoryRows } from './historyRows';
+import { filterHistoryRows, historyOptions, rowLabel, toHistoryRows } from './historyRows';
 
 const item = (
   id: number,
@@ -109,6 +109,24 @@ describe('toHistoryRows — 이력 한 건을 고정 칸 표의 줄로(바뀐 �
     ]);
   });
 
+  it('딸린 줄의 등록 · 삭제는 실제 기록(부모 id · 내부 칸까지)이어도 한 줄 — 항목 = 그 표 이름, 값 = 그 줄의 이름', () => {
+    const rows = toHistoryRows(
+      [
+        item(5, '2026-11-28T01:00:00Z', '김재원', 'department_staff', 'INSERT', {
+          department_id: '0190a0b0-0000-7000-8000-000000000001',
+          name: '이사랑',
+          role_group: 'STAFF_ROLE',
+          role_id: '0190a0b0-0000-7000-8000-000000000002',
+          greeting: '반갑습니다',
+          sort: 1,
+        }),
+      ],
+      {},
+      'departments'
+    );
+    expect(rows.map(r => [rowLabel(r), r.after])).toEqual([['부서 담당자', '이사랑']]);
+  });
+
   it('이름 칸이 없는 딸린 줄(그룹 권한 · 소속 · 영상 연결)은 그 줄의 값을 이어 적는다', () => {
     const rows = toHistoryRows(
       [
@@ -127,6 +145,21 @@ describe('toHistoryRows — 이력 한 건을 고정 칸 표의 줄로(바뀐 �
       ['등록', '그룹 권한', '', '주보 · 수정'],
       ['삭제', '시트지 영상 연결', 'YYW0D6JNrGQ', ''],
     ]);
+  });
+
+  it('그룹 권한(실제 기록 — 기능 · 메뉴 · 그룹 순) — 지금 보는 그룹은 빼고 «메뉴 · 기능» 으로', () => {
+    const rows = toHistoryRows(
+      [
+        item(7, '2026-12-04T13:01:00Z', '시스템', 'group_permissions', 'INSERT', {
+          action: 'HISTORY',
+          menu_id: 'm1',
+          group_id: 'g1',
+        }),
+      ],
+      { m1: '설교 시트지', g1: '콘텐츠 담당' },
+      'groups'
+    );
+    expect(rows.map(r => [r.field, r.after])).toEqual([['그룹 권한', '설교 시트지 · 변경 이력 보기']]);
   });
 
   it('홈 히어로가 «기본» 이 될 때 앞 «기본» 에서 이어받은 LP 칸은 뺀다 — 사이트의 LP 는 그대로다(거짓 «LP 바뀜» 막기)', () => {
@@ -171,7 +204,9 @@ describe('toHistoryRows — 이력 한 건을 고정 칸 표의 줄로(바뀐 �
       null,
       { w1: '장년 수요예배' }
     );
-    expect(rows.map(r => r.field)).toEqual(['장년 수요예배 · 시각', '장소']);
+    expect(rows.map(rowLabel)).toEqual(['장년 수요예배 · 시각', '장소']);
+    // 거르기 «항목» 은 칸만(어느 줄인지 빼고) — 줄 이름마다 갈리지 않게
+    expect(historyOptions(rows).fields).toEqual(['시각', '장소']);
   });
 
   it('표 전체의 이력(메뉴 · 분류)은 등록 · 삭제에도 그 줄의 이름을 적는다', () => {
@@ -181,6 +216,82 @@ describe('toHistoryRows — 이력 한 건을 고정 칸 표의 줄로(바뀐 �
       null
     );
     expect(rows[0]).toMatchObject({ field: '분류', after: '수련회' });
+  });
+
+  it('메뉴 등록 · 삭제 — 칸마다 한 줄, 앞에 메뉴 이름(기본 이름), 빈 칸 · 내부 칸(키 · 영역)은 빼고 값은 한글로', () => {
+    const rows = toHistoryRows(
+      [
+        // 실제 기록 모양(감사 트리거는 줄 전체를 남긴다)
+        item(9, '2026-12-07T01:00:00Z', '김재원', 'menus', 'DELETE', {
+          key: 'worship-v1',
+          area: 'SITE',
+          kind: 'VIDEO',
+          path: '/worship/v1',
+          sort: 50,
+          label: null,
+          actions: [],
+          is_active: true,
+          is_locked: false,
+          parent_id: 'w0',
+          child_kinds: [],
+          default_label: '지울분류',
+        }),
+      ],
+      { w0: '예배' },
+      null
+    );
+    // 늘 같은 값(종류 · 순서 · 사용 여부 · 잠김)은 빼고 뜻 있는 칸만, 상위 메뉴부터
+    expect(rows.map(r => [rowLabel(r), r.before])).toEqual([
+      ['지울분류 · 상위 메뉴', '예배'],
+      ['지울분류 · 주소', '/worship/v1'],
+    ]);
+  });
+
+  it('예배 영상 분류의 이력 — 카테고리 재생목록 줄은 앞에 카테고리 이름, 분류 · 순서 칸은 빼고 재생목록 이름만', () => {
+    const rows = toHistoryRows(
+      [
+        item(7, '2026-12-04T13:01:00Z', '시스템', 'video_playlists', 'INSERT', {
+          menu_id: 'm1',
+          category_id: 'c1',
+          playlist_id: 'PL1',
+          sort: 10,
+        }),
+        item(6, '2026-12-04T13:01:00Z', '시스템', 'video_categories', 'INSERT', {
+          menu_id: 'm1',
+          name: '월삭예배',
+          sort: 20,
+        }),
+      ],
+      { m1: '금요 생수의 강·월삭예배', c1: '월삭예배', PL1: '월삭 새벽예배' },
+      'menus'
+    );
+    expect(rows.map(r => [rowLabel(r), r.after])).toEqual([
+      ['월삭예배 · 재생목록', '월삭 새벽예배'],
+      ['카테고리', '월삭예배'],
+    ]);
+  });
+
+  it('메뉴 수정 — 앞에 메뉴 이름(rowNames), 이름을 비우면 «(기본 이름)», 종류는 한글', () => {
+    const rows = toHistoryRows(
+      [
+        {
+          ...item(8, '2026-12-07T01:00:00Z', '김재원', 'menus', 'UPDATE', {
+            label: ['특별집회·행사2', null],
+            kind: ['BUILTIN', 'VIDEO'],
+            child_kinds: [[], ['VIDEO']],
+          }),
+          rowId: 'm1',
+        },
+      ],
+      {},
+      null,
+      { m1: '특별집회·행사' }
+    );
+    expect(rows.map(r => [rowLabel(r), r.before, r.after])).toEqual([
+      ['특별집회·행사 · 이름', '특별집회·행사2', '(기본 이름)'],
+      ['특별집회·행사 · 종류', '기본 페이지', '영상'],
+      ['특별집회·행사 · 더할 수 있는 분류', '', '영상'],
+    ]);
   });
 });
 
