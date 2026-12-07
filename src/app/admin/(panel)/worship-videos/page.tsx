@@ -1,14 +1,19 @@
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
-import { loadVideoSections } from '@/domains/admin/api/server/worshipVideos.server';
+import {
+  loadChannelPlaylists,
+  loadVideoSections,
+} from '@/domains/admin/api/server/worshipVideos.server';
 import { IfCan, ScreenHeader } from '@/domains/admin/components/features/AdminSession';
+import { ChannelRefreshButton } from '@/domains/admin/components/features/PlaylistPicker/ChannelRefreshButton';
 import { VideoMenuRowActions } from '@/domains/admin/components/features/VideoMenuRowActions';
 import { can } from '@/domains/admin/lib/adminNav';
 import { Button } from '@/shared/components/ui/button';
 import { PlusIcon } from 'lucide-react';
+import { Suspense } from 'react';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
 import { IntentLink as Link } from '@/domains/admin/components/features/IntentLink';
 import { ListBodySkeleton } from '@/domains/admin/components/features/ScreenSkeleton';
-import { formatAdminTime } from '@/domains/admin/lib/adminTime';
+import { formatAdminTime, formatShortTime } from '@/domains/admin/lib/adminTime';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import {
@@ -32,16 +37,24 @@ export default function AdminWorshipVideosPage() {
         menuKey="worship-videos"
         fallback="예배 영상"
         actions={
-          // 분류는 메뉴 관리의 분류 화면에서 만든다(한 곳) — 만들면 바로 그 분류의 카테고리 화면으로 돌아온다
-          <IfCan menuKey="menus" action="UPDATE">
-            <Button
-              nativeButton={false}
-              render={<Link href="/admin/menus/video/new?parent=worship&from=worship-videos" />}
-            >
-              <PlusIcon data-icon="inline-start" />
-              분류 더하기
-            </Button>
-          </IfCan>
+          <>
+            {/* 채널 재생목록 — 받은 시각과 [새로 고침](카테고리에 넣을 재생목록 고르기가 쓰는 DB 사본) */}
+            <IfCan menuKey="worship-videos" action="UPDATE">
+              <Suspense fallback={null}>
+                <ChannelSync />
+              </Suspense>
+            </IfCan>
+            {/* 분류는 메뉴 관리의 분류 화면에서 만든다(한 곳) — 만들면 바로 그 분류의 카테고리 화면으로 돌아온다 */}
+            <IfCan menuKey="menus" action="UPDATE">
+              <Button
+                nativeButton={false}
+                render={<Link href="/admin/menus/video/new?parent=worship&from=worship-videos" />}
+              >
+                <PlusIcon data-icon="inline-start" />
+                분류 더하기
+              </Button>
+            </IfCan>
+          </>
         }
       />
       <Deferred content={sectionTable()} fallback={<ListBodySkeleton />} />
@@ -118,5 +131,21 @@ const sectionTable = async () => {
         </Table>
       </CardContent>
     </Card>
+  );
+};
+
+/** 머리의 «재생목록 12-07 09:11 받음 [재생목록 새로 고침]» — 매일 새벽 받고, 유튜브에 방금 만든 재생목록이 없을 때 누른다 */
+const ChannelSync = async () => {
+  const supabase = await createSupabaseServerClient();
+  const { syncedAt } = await loadChannelPlaylists(supabase).catch(() => ({ syncedAt: null }));
+  return (
+    <>
+      <span className="text-muted-foreground hidden self-center text-sm sm:inline">
+        {syncedAt
+          ? `재생목록 ${formatShortTime(syncedAt, new Date().toISOString())} 받음`
+          : '재생목록 받기 전'}
+      </span>
+      <ChannelRefreshButton variant="outline" label="재생목록 새로 고침" />
+    </>
   );
 };
