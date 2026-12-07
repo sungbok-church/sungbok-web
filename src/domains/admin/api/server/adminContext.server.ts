@@ -5,8 +5,11 @@ import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.s
 import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 
+import { fromDbSlug } from '@/domains/next-generation/config/departmentSlug';
+
 import {
   type AdminNavGroup,
+  adminNavLinks,
   buildAdminNav,
   can,
   type MenuRow,
@@ -68,7 +71,7 @@ export const loadAdminAccess = cache(async (): Promise<AdminAccess> => {
 export const loadAdminNav = cache(async (): Promise<AdminNavGroup[]> => {
   // 로그인 확인은 loadAdminAccess 가 한다(아니면 로그인 화면으로) — 그동안 메뉴 · 숫자는 RLS 가 비워 준다
   const supabase = await createSupabaseServerClient();
-  const [{ permissions }, menuRes, newcomersRes] = await Promise.all([
+  const [{ permissions }, menuRes, newcomersRes, limitRes] = await Promise.all([
     loadAdminAccess(),
     supabase
       .from('menus')
@@ -77,6 +80,8 @@ export const loadAdminNav = cache(async (): Promise<AdminNavGroup[]> => {
       .order('sort'),
     // 왼쪽 메뉴의 «새가족» 숫자 — 아직 연락하지 않은 접수(조회 권한이 없으면 RLS 가 0 으로 준다)
     supabase.from('newcomers').select('id', { count: 'exact', head: true }).eq('status', 'NEW'),
+    // 다음세대 링크(8부서) — 담당 부서가 정해진 사람은 그 부서만
+    supabase.rpc('my_department_limit'),
   ]);
   const menus: MenuRow[] = menuRes.error
     ? []
@@ -92,7 +97,8 @@ export const loadAdminNav = cache(async (): Promise<AdminNavGroup[]> => {
       }));
 
   const badges: Record<string, number> = { newcomers: newcomersRes.count ?? 0 };
-  return buildAdminNav(menus, permissions, SCREENS_READY).map(group => ({
+  const limit = !limitRes.error && limitRes.data ? fromDbSlug(limitRes.data) : null;
+  return buildAdminNav(menus, permissions, SCREENS_READY, adminNavLinks(limit)).map(group => ({
     ...group,
     items: group.items.map(item =>
       badges[item.key] ? { ...item, badge: badges[item.key] } : item

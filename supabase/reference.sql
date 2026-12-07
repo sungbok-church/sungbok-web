@@ -69,20 +69,30 @@ insert into public.codes (group_key, code, label, sort) values
 on conflict do nothing;
 
 -- ----------------------------------------------------------------------------
--- 관리자 메뉴 — 설계 6.4 의 표와 같다. 묶음 머리(주소 없음) → 그 아래 화면 순서로 넣는다.
+-- 관리자 메뉴 — 홈페이지 구조를 따른다(2026-12-07, ADR 0034 · 설계 2026-12-07-admin-site-content-design 3.1).
+-- 위쪽 줄(묶음 머리 · 묶음 밖 화면) → 그 아래 화면 순서로 넣는다. 묶음 머리 key 는 화면 key 와 겹치지 않게 site- · admin- 로 시작한다.
+-- «홈페이지» 묶음(site-*) 다음에 «관리» 묶음(admin-*) — 왼쪽 메뉴의 구역 이름은 화면 코드(adminNav)가 key 로 정한다.
+-- 순서(sort)는 처음 넣을 때 · 다른 묶음으로 옮길 때만 이 값으로 — 그 밖에는 메뉴 관리에서 바꾼 순서를 지킨다.
 -- ----------------------------------------------------------------------------
 
 with spec (key, parent_key, default_label, path, sort, is_locked, actions) as (
   values
-    ('dashboard',     null,       '대시보드',     '/admin',               0,  true,  '{}'::public.permission_action[]),
-    ('content',       null,       '콘텐츠',       null,                   10, false, '{}'),
-    ('site-screens',  null,       '사이트 화면',  null,                   20, false, '{}'),
-    ('intake',        null,       '접수',         null,                   30, false, '{}'),
-    ('system',        null,       '시스템',       null,                   40, true,  '{}')
+    ('dashboard',            null, '대시보드',      '/admin',           0,  true,  '{}'::public.permission_action[]),
+    -- «홈» — 지금은 홈 히어로 화면(4단계에서 홈 화면으로 바뀐다)
+    ('home-hero',            null, '홈 히어로',     '/admin/home-hero', 10, false, '{READ,CREATE,UPDATE,DELETE,HISTORY}'),
+    ('site-worship',         null, '예배',          null,               30, false, '{}'),
+    ('site-next-generation', null, '다음세대',      null,               40, false, '{}'),
+    ('site-news',            null, '교회소식',      null,               50, false, '{}'),
+    ('site-resources',       null, '자료실',        null,               60, false, '{}'),
+    ('admin-newcomers',      null, '새가족',        null,               70, false, '{}'),
+    ('admin-settings',       null, '사이트 설정',   null,               80, false, '{}'),
+    ('admin-people',         null, '사용자 · 권한', null,               90, true,  '{}')
 )
 insert into public.menus (area, key, parent_id, default_label, path, sort, is_locked, actions)
 select 'ADMIN', s.key, null, s.default_label, s.path, s.sort, s.is_locked, s.actions from spec s
 on conflict (area, key) do update set
+  sort          = case when public.menus.parent_id is distinct from excluded.parent_id
+                       then excluded.sort else public.menus.sort end,
   parent_id     = excluded.parent_id,
   default_label = excluded.default_label,
   path          = excluded.path,
@@ -92,35 +102,34 @@ on conflict (area, key) do update set
 
 with spec (key, parent_key, default_label, path, sort, is_locked, actions) as (
   values
-    ('bulletin',      'content',      '주보',         '/admin/bulletin',      10, false,
-       '{READ,CREATE,UPDATE,DELETE,PURGE,HISTORY}'::public.permission_action[]),
-    ('announcements', 'content',      '주일광고',     '/admin/announcements', 20, false,
-       '{READ,CREATE,UPDATE,DELETE,PURGE,HISTORY}'),
-    ('garden',        'content',      '성복의 뜰',    '/admin/garden',        30, false,
-       '{READ,CREATE,UPDATE,DELETE,PURGE,HISTORY}'),
-    ('album',         'content',      '교회앨범',     '/admin/album',         40, false,
-       '{READ,CREATE,UPDATE,DELETE,PURGE,HISTORY}'),
-    ('resources',     'content',      '설교 시트지',  '/admin/resources',     50, false,
-       '{READ,CREATE,UPDATE,DELETE,PURGE,HISTORY}'),
-    ('categories',    'content',      '분류 관리',    '/admin/categories',    60, false,
-       '{READ,CREATE,UPDATE,DELETE,HISTORY}'),
-    ('home-hero',     'site-screens', '홈 히어로',    '/admin/home-hero',     10, false,
-       '{READ,CREATE,UPDATE,DELETE,HISTORY}'),
-    ('departments',   'site-screens', '다음세대 부서', '/admin/departments',  20, false,
+    ('worship',       'site-worship',         '예배 시간표',   '/admin/worship',       10, false,
+       '{READ,UPDATE,HISTORY}'::public.permission_action[]),
+    ('departments',   'site-next-generation', '다음세대 부서', '/admin/departments',   10, false,
        '{READ,UPDATE,HISTORY}'),
-    ('worship',       'site-screens', '예배 시간표',  '/admin/worship',       30, false,
-       '{READ,UPDATE,HISTORY}'),
-    ('brand',         'site-screens', '로고 · 파비콘', '/admin/brand',        40, false,
-       '{READ,UPDATE,HISTORY}'),
-    ('newcomers',     'intake',       '새가족',       '/admin/newcomers',     10, false,
+    ('announcements', 'site-news',            '주일광고',      '/admin/announcements', 10, false,
+       '{READ,CREATE,UPDATE,DELETE,PURGE,HISTORY}'),
+    ('bulletin',      'site-news',            '주보',          '/admin/bulletin',      20, false,
+       '{READ,CREATE,UPDATE,DELETE,PURGE,HISTORY}'),
+    ('garden',        'site-news',            '성복의 뜰',     '/admin/garden',        30, false,
+       '{READ,CREATE,UPDATE,DELETE,PURGE,HISTORY}'),
+    ('album',         'site-news',            '교회앨범',      '/admin/album',         40, false,
+       '{READ,CREATE,UPDATE,DELETE,PURGE,HISTORY}'),
+    ('resources',     'site-resources',       '설교 시트지',   '/admin/resources',     10, false,
+       '{READ,CREATE,UPDATE,DELETE,PURGE,HISTORY}'),
+    ('newcomers',     'admin-newcomers',      '접수',          '/admin/newcomers',     10, false,
        '{READ,UPDATE,EXPORT,PURGE,HISTORY}'),
-    ('users',         'system',       '사용자',       '/admin/users',         10, true,
-       '{READ,CREATE,UPDATE,DELETE,HISTORY}'),
-    ('groups',        'system',       '그룹 · 권한',  '/admin/groups',        20, true,
-       '{READ,CREATE,UPDATE,DELETE,HISTORY}'),
-    ('menus',         'system',       '메뉴 관리',    '/admin/menus',         30, true,
+    ('brand',         'admin-settings',       '로고 · 파비콘', '/admin/brand',         10, false,
        '{READ,UPDATE,HISTORY}'),
-    ('codes',         'system',       '코드 관리',    '/admin/codes',         40, false,
+    ('menus',         'admin-settings',       '메뉴 관리',     '/admin/menus',         20, true,
+       '{READ,UPDATE,HISTORY}'),
+    -- 분류 · 코드 관리는 왼쪽 메뉴에 그리지 않는다(adminNav 의 NAV_HIDDEN) — 행은 권한 규칙이 본다
+    ('categories',    'admin-settings',       '분류 관리',     '/admin/categories',    30, false,
+       '{READ,CREATE,UPDATE,DELETE,HISTORY}'),
+    ('codes',         'admin-settings',       '코드 관리',     '/admin/codes',         40, false,
+       '{READ,CREATE,UPDATE,DELETE,HISTORY}'),
+    ('users',         'admin-people',         '사용자',        '/admin/users',         10, true,
+       '{READ,CREATE,UPDATE,DELETE,HISTORY}'),
+    ('groups',        'admin-people',         '그룹 · 권한',   '/admin/groups',        20, true,
        '{READ,CREATE,UPDATE,DELETE,HISTORY}')
 )
 insert into public.menus (area, key, parent_id, default_label, path, sort, is_locked, actions)
@@ -128,12 +137,18 @@ select 'ADMIN', s.key, p.id, s.default_label, s.path, s.sort, s.is_locked, s.act
   from spec s
   join public.menus p on p.area = 'ADMIN' and p.key = s.parent_key
 on conflict (area, key) do update set
+  sort          = case when public.menus.parent_id is distinct from excluded.parent_id
+                       then excluded.sort else public.menus.sort end,
   parent_id     = excluded.parent_id,
   default_label = excluded.default_label,
   path          = excluded.path,
   is_locked     = excluded.is_locked,
   is_active     = public.menus.is_active or excluded.is_locked,
   actions       = excluded.actions;
+
+-- 예전 묶음 머리(하는 일 종류 — 콘텐츠 · 사이트 화면 · 접수 · 시스템)는 지운다(2026-12-07). 화면은 위에서 새 묶음으로 옮겼고,
+-- 묶음 머리에는 권한이 없다(actions 가 비어 권한 줄이 없다).
+delete from public.menus where area = 'ADMIN' and key in ('content', 'site-screens', 'intake', 'system');
 
 -- 전체 «변경 이력» 화면은 없앴다(2026-11-26, 사용자 결정 — 이력은 각 화면의 «변경 이력» 창에서 그 글만). 메뉴와 그 권한을 지운다.
 delete from public.menus where area = 'ADMIN' and key = 'audit';
@@ -266,6 +281,30 @@ select c.id, m.id, a.action
   cross join public.menus m
   cross join lateral unnest(m.actions) as a (action)
  where m.area = 'ADMIN' and m.key = 'newcomers';
+
+-- «교역자»(2026-12-07, 설계 2026-12-07 3.7) — 지금은 목사님들이 거의 다 한다. 홈페이지 메뉴 전부 + 새가족, 사용자 · 권한 ·
+-- 사이트 설정(로고 · 메뉴 관리)은 뺀다. 분류는 쓰는 화면의 [편집] 창에서 더하기 · 이름 바꾸기까지(콘텐츠 담당과 같다).
+-- 새로 만들 때만 처음 권한을 준다 — 홈페이지 화면이 늘면(홈 화면 · 교회소개 …) 그 단계에서 이 그룹에 붙인다.
+-- 이름도 겹치지 않을 때만 — 화면에서 같은 이름의 그룹을 이미 만들었으면(key 없음) 건드리지 않는다(이름은 unique).
+-- 분류는 «일부»(조회 · 더하기 · 이름 바꾸기 — 지우기 · 이력 없음, 콘텐츠 담당과 같다)로 보인다 — 의도한 것.
+with created as (
+  insert into public.groups (key, name, description)
+  select 'pastors', '교역자', '홈페이지 메뉴 전부와 새가족. 사용자 · 권한 · 사이트 설정은 빼고'
+   where not exists (select 1 from public.groups where key = 'pastors' or name = '교역자')
+  on conflict do nothing
+  returning id
+)
+insert into public.group_permissions (group_id, menu_id, action)
+select c.id, m.id, a.action
+  from created c
+  cross join public.menus m
+  cross join lateral unnest(m.actions) as a (action)
+ where m.area = 'ADMIN'
+   and (
+     m.key in ('home-hero', 'worship', 'departments', 'announcements', 'bulletin', 'garden', 'album',
+               'resources', 'newcomers')
+     or (m.key = 'categories' and a.action in ('READ', 'CREATE', 'UPDATE'))
+   );
 
 -- ----------------------------------------------------------------------------
 -- Storage 버킷 — 공개 읽기 하나. 영상 파일은 받지 않는다(설계 6.12). 한 파일 50MB(무료 요금제 한도).

@@ -1,3 +1,4 @@
+import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { readListDefaults } from '@/domains/admin/api/server/listDefaults.server';
@@ -293,7 +294,7 @@ const newsVideoDetail = async (feed: NewsFeedKey, params: Promise<{ id: string }
     requirePermission(cfg.menuKey, 'READ'),
     loadNewsVideo(supabase, feed, id),
   ]);
-  if (!video) notFound();
+  if (!video) return <MissingItem back={{ href: `/admin/${cfg.menuKey}`, label: '목록으로' }} />;
   const names = await actorNameMap(supabase, [video.createdBy, video.updatedBy]);
   const live = video.status === 'PUBLISHED' && !video.trashed && video.videoId;
 
@@ -427,7 +428,14 @@ const newsVideoEdit = async (feed: NewsFeedKey, params: Promise<{ id: string }>)
     loadNewsVideo(supabase, feed, id),
     getCategoryBook(),
   ]);
-  if (!video || video.trashed) notFound();
+  if (!video) return <MissingItem back={{ href: `/admin/${cfg.menuKey}`, label: '목록으로' }} />;
+  if (video.trashed)
+    return (
+      <MissingItem
+        reason="trashed"
+        back={{ href: `/admin/${cfg.menuKey}/${id}`, label: '상세로' }}
+      />
+    );
   return (
     <>
       <PageHeader title={video.title} />

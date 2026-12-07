@@ -69,33 +69,15 @@ export const keysToPermissions = (keys: Iterable<string>): Permission[] =>
     return [{ menuKey, action: action as PermissionAction }];
   });
 
-// 한꺼번에 고르기 — 줄(메뉴) · 칸(기능) 머리의 체크.
+// 칸 켜고 끄기(새 그룹의 임시 보관 되살리기가 쓴다).
 // 조회가 있어야 다른 기능을 쓴다(2026-11-23) — 다른 기능을 켜면 그 줄의 조회도 켜고, 조회를 끄면 그 줄의 다른 기능도 끈다
 // (toggleCells). 화면에서만 맞춘다 — DB 는 막지 않는다.
 
 /** 메뉴 한 줄의 칸 key */
 export const rowKeys = (row: MatrixRow) => row.cells.map(c => permissionKey(row.menuKey, c.action));
 
-/** 기능 한 칸(세로)의 칸 key — 그 기능이 없는 메뉴는 빠진다 */
-export const columnKeys = (rows: readonly MatrixRow[], action: PermissionAction) =>
-  rows.flatMap(r =>
-    r.cells.filter(c => c.action === action).map(() => permissionKey(r.menuKey, action))
-  );
-
-export type BulkState = { checked: boolean; indeterminate: boolean };
-
-/** 머리 체크의 모양 — 모두 켜짐 · 일부 · 없음. 칸이 하나도 없으면 null(머리 체크를 그리지 않는다) */
-export const bulkState = (
-  keys: readonly string[],
-  checked: ReadonlySet<string>
-): BulkState | null => {
-  if (keys.length === 0) return null;
-  const on = keys.filter(k => checked.has(k)).length;
-  return { checked: on === keys.length, indeterminate: on > 0 && on < keys.length };
-};
-
 /**
- * 준 key 를 켜거나 끈 새 집합 — 칸 하나 · 줄 · 기능 칸 모두 이것으로. 표에 없는 칸 key 는 버린다.
+ * 준 key 를 켜거나 끈 새 집합 — 새 그룹의 임시 보관을 되살릴 때 쓴다. 표에 없는 칸 key 는 버린다.
  * 조회가 아닌 칸을 켜면 그 줄의 조회도 켜고(그 메뉴에 조회가 있을 때), 조회를 끄면 그 줄의 다른 칸도 끈다.
  */
 export const toggleCells = (
@@ -122,5 +104,86 @@ export const toggleCells = (
   return next;
 };
 
-/** 그 메뉴에 없는 기능(«–») 칸의 설명 */
-export const NO_ACTION = '이 메뉴에는 없는 기능입니다';
+// ---------------------------------------------------------------------------
+// 권한 3단계(2026-12-07 ADR 0034) — 화면에서만 «없음 / 보기 / 관리» 로 묶는다. DB 의 기능 7개(permission_action)는 그대로.
+// 보기 = 조회 · 이력, 관리 = 보기 + 등록 · 수정 · 삭제 · 영구 삭제(그 메뉴에 있는 것만). 엑셀은 개인정보라 따로 체크한다.
+// ---------------------------------------------------------------------------
+
+export type Level = 'none' | 'view' | 'manage';
+/** 칸마다 따로 고른 예전 그룹 — 단계를 고르면 맞춰진다 */
+export type RowLevel = Level | 'partial';
+
+export const LEVEL_LABELS: Record<Level, string> = { none: '없음', view: '보기', manage: '관리' };
+
+const VIEW: readonly PermissionAction[] = ['READ', 'HISTORY'];
+const MANAGE: readonly PermissionAction[] = ['CREATE', 'UPDATE', 'DELETE', 'PURGE'];
+
+const actionKeys = (row: MatrixRow, actions: readonly PermissionAction[]) =>
+  row.cells.filter(c => actions.includes(c.action)).map(c => permissionKey(row.menuKey, c.action));
+
+/** 그 메뉴에서 고를 수 있는 단계 — 등록 · 수정 같은 기능이 없는 메뉴는 «관리» 가 없다 */
+export const rowLevels = (row: MatrixRow): Level[] =>
+  actionKeys(row, MANAGE).length > 0 ? ['none', 'view', 'manage'] : ['none', 'view'];
+
+/** 엑셀로 받기가 있는 메뉴인가 */
+export const hasExport = (row: MatrixRow) => row.cells.some(c => c.action === 'EXPORT');
+
+/** 그 줄의 지금 단계 — 엑셀은 보지 않는다 */
+export const rowLevel = (row: MatrixRow, checked: ReadonlySet<string>): RowLevel => {
+  const view = actionKeys(row, VIEW);
+  const manage = actionKeys(row, MANAGE);
+  const on = (keys: string[]) => keys.filter(k => checked.has(k)).length;
+  if (on(view) + on(manage) === 0) return 'none';
+  if (on(view) === view.length && on(manage) === 0) return 'view';
+  if (on(view) === view.length && on(manage) === manage.length && manage.length > 0)
+    return 'manage';
+  return 'partial';
+};
+
+/** 그 줄을 한 단계로 — 엑셀은 그대로 두되 «없음» 이면 함께 끈다. 다른 줄은 건드리지 않는다 */
+export const setRowLevel = (
+  rows: readonly MatrixRow[],
+  checked: ReadonlySet<string>,
+  menuKey: string,
+  level: Level
+): Set<string> => {
+  const row = rows.find(r => r.menuKey === menuKey);
+  const next = new Set(checked);
+  if (!row) return next;
+  [...actionKeys(row, VIEW), ...actionKeys(row, MANAGE)].forEach(k => next.delete(k));
+  if (level === 'none') actionKeys(row, ['EXPORT']).forEach(k => next.delete(k));
+  if (level !== 'none') actionKeys(row, VIEW).forEach(k => next.add(k));
+  if (level === 'manage') actionKeys(row, MANAGE).forEach(k => next.add(k));
+  return next;
+};
+
+/** 모든 줄을 같은 단계로(«관리» 가 없는 메뉴는 «보기») */
+export const setAllLevels = (
+  rows: readonly MatrixRow[],
+  checked: ReadonlySet<string>,
+  level: Level
+): Set<string> =>
+  rows.reduce<Set<string>>(
+    (acc, row) =>
+      setRowLevel(rows, acc, row.menuKey, rowLevels(row).includes(level) ? level : 'view'),
+    new Set(checked)
+  );
+
+/** 엑셀 켜고 끄기 — 켜면 볼 수도 있어야 하므로 «없음» 줄은 «보기» 로 */
+export const setExport = (
+  rows: readonly MatrixRow[],
+  checked: ReadonlySet<string>,
+  menuKey: string,
+  on: boolean
+): Set<string> => {
+  const row = rows.find(r => r.menuKey === menuKey);
+  if (!row || !hasExport(row)) return new Set(checked);
+  const next =
+    on && rowLevel(row, checked) === 'none'
+      ? setRowLevel(rows, checked, menuKey, 'view')
+      : new Set(checked);
+  const key = permissionKey(menuKey, 'EXPORT');
+  if (on) next.add(key);
+  else next.delete(key);
+  return next;
+};

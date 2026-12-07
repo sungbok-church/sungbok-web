@@ -2,6 +2,9 @@
 // 메뉴 행과 권한 목록은 서버(adminContext.server.ts)가 읽어 넘기고, 여기서는 «무엇을 보일지» 만 정한다.
 import type { Database } from '@/shared/api/supabase/database.types';
 import { ADMIN_SCREENS_READY } from '@/shared/config/adminScreens';
+import { sections as siteSections } from '@/shared/config/siteNav';
+
+import { SECTION_CONFIG } from './resourceSection';
 
 export type PermissionAction = Database['public']['Enums']['permission_action'];
 
@@ -20,11 +23,16 @@ export type MenuRow = {
   isActive: boolean;
 };
 
+/** 메뉴 아래 링크 — 화면 · 권한은 메뉴 하나 그대로, 왼쪽 메뉴에서 바로 가는 길만(다음세대 8부서 · 자료실 시트지 3종) */
+export type NavLink = { label: string; href: string };
+
 export type AdminNavItem = {
   /** 메뉴 key(DB 의 menus.key) — 화면은 이 값으로 아이콘을 고른다 */
   key: string;
   href: string;
   label: string;
+  /** 메뉴 아래 링크(adminNavLinks) — 묶음에 이 메뉴 하나뿐이면 왼쪽 메뉴는 메뉴 대신 링크를 늘어놓는다 */
+  links?: readonly NavLink[];
   /** 처리할 건수(예: 처리 안 된 새가족) — 0 보다 크면 왼쪽 메뉴에 숫자로 보인다. 값은 loadAdminContext 가 채운다 */
   badge?: number;
 };
@@ -61,7 +69,9 @@ export const buildAdminNav = (
    * 화면이 만들어진 메뉴 key — 주면 그 밖의 메뉴는 뺀다. DB 메뉴는 먼저 들어가고 화면은 패키지마다 생긴다 —
    * 아직 없는 화면을 «준비 중» 으로 늘어놓으면 메뉴가 길고 어지러워서(2026-11-23 사용자) 생기는 대로 보인다.
    */
-  ready?: ReadonlySet<string>
+  ready?: ReadonlySet<string>,
+  /** 메뉴 key → 메뉴 아래 링크(adminNavLinks) */
+  links?: Readonly<Record<string, readonly NavLink[]>>
 ): AdminNavGroup[] => {
   const visible = (m: MenuRow): m is MenuRow & { path: string } =>
     m.isActive &&
@@ -73,6 +83,7 @@ export const buildAdminNav = (
     key: m.key,
     href: m.path,
     label: m.label ?? m.defaultLabel,
+    ...(links?.[m.key]?.length ? { links: links[m.key] } : {}),
   });
 
   return menus
@@ -90,6 +101,81 @@ export const buildAdminNav = (
       return { key: top.key, label: top.label ?? top.defaultLabel, items };
     })
     .filter(group => group.items.length > 0);
+};
+
+/**
+ * 왼쪽 메뉴의 구역 — «관리»(홈페이지에 없는 것: 새가족 · 사이트 설정 · 사용자 · 권한)는 admin- 묶음, 나머지는 «홈페이지»
+ * (홈페이지 메뉴와 같은 이름 · 순서, 2026-12-07 ADR 0034). 묶음 key 는 reference.sql 이 정한다.
+ */
+export const isManageGroup = (groupKey: string): boolean => groupKey.startsWith('admin-');
+
+/** 왼쪽 메뉴 · 대시보드 지도의 구역 — 대시보드(맨 위) · «홈페이지» · «관리» */
+export type NavSection = 'top' | 'site' | 'manage';
+export const navSection = (group: AdminNavGroup): NavSection =>
+  group.key === 'dashboard' ? 'top' : isManageGroup(group.key) ? 'manage' : 'site';
+
+/** 묶음 안의 줄 하나 — link: 메뉴 아래 링크(다음세대 부서 · 시트지 종류)인가 */
+export type NavRow = { key: string; label: string; href: string; badge?: number; link: boolean };
+
+/**
+ * 묶음 안의 줄 — 묶음에 메뉴 하나뿐이고 그 메뉴에 링크가 있으면 링크를(다음세대 8부서 · 시트지 3종), 아니면 메뉴를.
+ * 왼쪽 메뉴와 대시보드 지도가 같은 줄을 쓴다.
+ */
+export const navRows = (group: AdminNavGroup): NavRow[] => {
+  const [only] = group.items;
+  return group.items.length === 1 && only.links?.length
+    ? only.links.map(l => ({ key: l.href, label: l.label, href: l.href, link: true }))
+    : group.items.map(i => ({
+        key: i.key,
+        label: i.label,
+        href: i.href,
+        ...(i.badge ? { badge: i.badge } : {}),
+        link: false,
+      }));
+};
+
+/** 자료실 하위 페이지(홈페이지 주소 «<공개 이름>-sermon») → 관리자 시트지 목록의 종류 거르기(section) */
+const RESOURCE_SECTION_OF: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(SECTION_CONFIG).map(([key, c]) => [`${c.publicSection}-sermon`, key])
+);
+
+const siteChildren = (slug: string) => siteSections.find(s => s.slug === slug)?.children ?? [];
+
+/**
+ * 메뉴 아래 링크 — 홈페이지 메뉴(siteNav)와 같은 이름 · 순서. 다음세대는 8부서(담당 부서가 정해진 사람은 그 부서만 — 부서
+ * 화면도 그 부서만 연다), 자료실은 시트지 3종(목록을 그 종류로 거른 주소).
+ */
+export const adminNavLinks = (
+  departmentLimit: string | null
+): { departments: NavLink[]; resources: NavLink[] } => ({
+  departments: siteChildren('next-generation')
+    .filter(c => !departmentLimit || c.slug === departmentLimit)
+    .map(c => ({ label: c.label, href: `${ROOT}/departments/${c.slug}` })),
+  resources: siteChildren('resources').flatMap(c =>
+    RESOURCE_SECTION_OF[c.slug]
+      ? [{ label: c.label, href: `${ROOT}/resources?section=${RESOURCE_SECTION_OF[c.slug]}` }]
+      : []
+  ),
+});
+
+/**
+ * 지금 화면에 맞는 링크 — 주소가 같거나 그 아래(상세 · 수정)이고, 링크에 걸어 둔 조건(?section=…)이 지금 주소에도 있을 때.
+ * 걸러 두지 않은 목록 · 글 하나의 화면은 링크를 고를 수 없다(undefined — 메뉴만 켜진다).
+ */
+export const activeNavLink = (
+  pathname: string,
+  search: string,
+  links: readonly NavLink[]
+): NavLink | undefined => {
+  const now = new URLSearchParams(search);
+  return links.find(link => {
+    const url = new URL(link.href, 'http://x');
+    const underPath = pathname === url.pathname || pathname.startsWith(`${url.pathname}/`);
+    const params = [...url.searchParams];
+    return params.length > 0
+      ? pathname === url.pathname && params.every(([k, v]) => now.get(k) === v)
+      : underPath;
+  });
 };
 
 /** 펼친 메뉴 목록(지금 메뉴 판정 · 메뉴 찾기 · 첫 화면 바로 가기) */

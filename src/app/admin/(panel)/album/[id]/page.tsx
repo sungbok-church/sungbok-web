@@ -1,3 +1,4 @@
+import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { loadAlbum } from '@/domains/admin/api/server/album.server';
@@ -39,7 +40,7 @@ const albumDetail = async (params: Params) => {
     requirePermission('album', 'READ'),
     loadAlbum(supabase, id),
   ]);
-  if (!album) notFound();
+  if (!album) return <MissingItem back={{ href: PATH, label: '목록으로' }} />;
   const names = await actorNameMap(supabase, [album.createdBy, album.updatedBy]);
   const live = album.status === 'PUBLISHED' && !album.trashed;
 

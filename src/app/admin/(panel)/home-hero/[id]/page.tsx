@@ -1,3 +1,4 @@
+import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { loadAdminHomeHero, loadAdminHomeHeroes } from '@/domains/admin/api/server/homeHero.server';
@@ -36,7 +37,7 @@ const homeHeroView = async (params: Params) => {
     loadAdminHomeHero(supabase, id),
     loadAdminHomeHeroes(supabase),
   ]);
-  if (!hero) notFound();
+  if (!hero) return <MissingItem back={{ href: '/admin/home-hero', label: '목록으로' }} />;
   // LP 영상은 사이트에 하나(«기본» 줄) — 미리보기 · 기록은 «기본» 의 LP
   const base = hero.isDefault ? hero : (heroes.find(h => h.isDefault) ?? hero);
   const names = await actorNameMap(supabase, [hero.createdBy, hero.updatedBy]);

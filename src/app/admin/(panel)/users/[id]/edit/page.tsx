@@ -1,3 +1,4 @@
+import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { loadMyGroups } from '@/domains/admin/api/server/myGroups.server';
 import { groupChoices } from '@/domains/admin/lib/groupScope';
@@ -47,7 +48,7 @@ const userEdit = async (params: Params) => {
     supabase.rpc('my_department_limit'),
     supabase.rpc('can_manage_user', { p_target: id }),
   ]);
-  if (!profile) notFound();
+  if (!profile) return <MissingItem back={{ href: '/admin/users', label: '목록으로' }} />;
   // 다른 사람은 관리할 수 있을 때만(남의 그룹 사람 · 내 부서 범위 밖은 DB 가 막는다) — 상세도 [수정] 을 숨긴다
   if (
     !canEditUser({ canUpdate: true, isSelf: profile.id === user.id, canManage: canManage === true })

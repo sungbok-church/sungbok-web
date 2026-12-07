@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -58,7 +58,12 @@ describe('GroupForm — 그룹 수정(«전체 관리»)', () => {
   it('권한을 고쳐 저장하면 지금 표와 열었을 때의 표를 함께 보내고 상세로 간다(확인 창 없이)', async () => {
     const user = userEvent.setup();
     renderForm();
-    await user.click(screen.getByRole('checkbox', { name: '그룹 수정' }));
+    // 관리 → 보기: 그 메뉴의 수정이 꺼진다
+    await user.click(
+      within(screen.getByRole('radiogroup', { name: '그룹 권한' })).getByRole('radio', {
+        name: '보기',
+      })
+    );
     await user.click(screen.getByRole('button', { name: '저장' }));
 
     await waitFor(() => expect(m.saveGroup).toHaveBeenCalledTimes(1));
@@ -73,17 +78,25 @@ describe('GroupForm — 그룹 수정(«전체 관리»)', () => {
     await waitFor(() => expect(m.navigate).toHaveBeenCalledWith(`/admin/groups/${GROUP_ID}`));
   });
 
-  it('조회를 끄면 그 메뉴의 다른 기능도 꺼지고, 다른 기능을 켜면 조회도 켜진다', async () => {
+  it('줄마다 없음 / 보기 / 관리 — 고른 단계가 켜진다(2026-12-07)', async () => {
     const user = userEvent.setup();
     renderForm();
-    const read = screen.getByRole('checkbox', { name: '그룹 조회' });
-    const update = screen.getByRole('checkbox', { name: '그룹 수정' });
-    await user.click(read);
-    expect(read).not.toBeChecked();
-    expect(update).not.toBeChecked();
-    await user.click(update);
-    expect(update).toBeChecked();
-    expect(read).toBeChecked();
+    const manage = within(screen.getByRole('radiogroup', { name: '그룹 권한' })).getByRole(
+      'radio',
+      { name: '관리' }
+    );
+    expect(manage).toHaveAttribute('aria-checked', 'true');
+    await user.click(
+      within(screen.getByRole('radiogroup', { name: '그룹 권한' })).getByRole('radio', {
+        name: '없음',
+      })
+    );
+    expect(
+      within(screen.getByRole('radiogroup', { name: '그룹 권한' })).getByRole('radio', {
+        name: '없음',
+      })
+    ).toHaveAttribute('aria-checked', 'true');
+    expect(manage).toHaveAttribute('aria-checked', 'false');
   });
 
   it('글자 수는 한도의 80% 를 넘겨 쓸 때만 보인다', async () => {

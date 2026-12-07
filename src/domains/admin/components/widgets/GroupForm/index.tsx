@@ -8,7 +8,6 @@ import {
   checkedKeys,
   keysToPermissions,
   type MatrixRow,
-  toggleCells,
 } from '@/domains/admin/lib/permissionMatrix';
 import {
   applySetChanges,
@@ -194,11 +193,7 @@ export const GroupForm = ({ userId, initial, editing, matrix }: Props) => {
               <CardTitle>권한</CardTitle>
             </CardHeader>
             <CardContent>
-              <PermissionMatrix
-                rows={matrix}
-                checked={keys}
-                onToggle={(toggled, on) => setKeys(prev => toggleCells(matrix, prev, toggled, on))}
-              />
+              <PermissionMatrix rows={matrix} checked={keys} onChange={setKeys} />
             </CardContent>
           </Card>
         )}

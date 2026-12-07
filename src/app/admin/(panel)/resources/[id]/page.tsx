@@ -1,3 +1,4 @@
+import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { loadResource } from '@/domains/admin/api/server/resource.server';
@@ -45,7 +46,7 @@ const resourceDetail = async (params: Params) => {
     requirePermission('resources', 'READ'),
     loadResource(supabase, id),
   ]);
-  if (!r) notFound();
+  if (!r) return <MissingItem back={{ href: PATH, label: '목록으로' }} />;
   const names = await actorNameMap(supabase, [r.createdBy, r.updatedBy]);
   const live = r.status === 'PUBLISHED' && !r.trashed;
   const baseUrl = readSupabaseEnv()?.url ?? '';

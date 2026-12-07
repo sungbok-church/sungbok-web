@@ -1,3 +1,4 @@
+import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { loadAdminNav, requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { loadAdminBrand } from '@/domains/admin/api/server/brand.server';
@@ -17,7 +18,6 @@ import { Button } from '@/shared/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card';
 import { storagePublicUrl } from '@/shared/lib/storageUrl';
 import { PencilIcon } from 'lucide-react';
-import { notFound } from 'next/navigation';
 import { actorLabel } from '@/domains/admin/lib/actorLabel';
 
 // 머리 · 미리보기 · 기록이 그 줄을 알아야 해 화면 전체가 서버에서 오는 대로(Deferred — ADR 0027)
@@ -35,7 +35,7 @@ const brandView = async () => {
     loadAdminNav(),
     loadAdminBrand(supabase),
   ]);
-  if (!brand) notFound();
+  if (!brand) return <MissingItem back={{ href: '/admin', label: '대시보드로' }} />;
   const names = await actorNameMap(supabase, [brand.createdBy, brand.updatedBy]);
   const title = screenLabel(nav, 'brand', '로고 · 파비콘');
   const baseUrl = readSupabaseEnv()?.url ?? '';

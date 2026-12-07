@@ -1,3 +1,4 @@
+import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { loadAlbum, loadOtherAlbumTitles } from '@/domains/admin/api/server/album.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
@@ -32,7 +33,9 @@ const albumEdit = async (params: Params) => {
     getCategoryBook(),
     loadOtherAlbumTitles(supabase, id),
   ]);
-  if (!album || album.trashed) notFound();
+  if (!album) return <MissingItem back={{ href: '/admin/album', label: '목록으로' }} />;
+  if (album.trashed)
+    return <MissingItem reason="trashed" back={{ href: `/admin/album/${id}`, label: '상세로' }} />;
   return (
     <>
       <PageHeader title={album.title} />
