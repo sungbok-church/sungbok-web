@@ -97,7 +97,7 @@ export const FIELD_LABELS: Record<string, string> = {
   youth_video_id: 'LP 영상',
   youth_eyebrow: 'LP 윗줄',
   youth_title: 'LP 제목',
-  youth_channel_label: 'LP 채널 칩 글자',
+  youth_channel_label: 'LP 채널 이름',
   youth_channel_href: 'LP 채널 주소',
   youth_when: 'LP 모이는 때 · 곳',
   motto_eyebrow: '표어 윗줄',

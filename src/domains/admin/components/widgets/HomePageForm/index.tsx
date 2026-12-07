@@ -28,7 +28,6 @@ import {
 } from '@/shared/components/ui/card';
 import {
   Field,
-  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -40,7 +39,7 @@ import { storagePublicUrl } from '@/shared/lib/storageUrl';
 import { cn } from '@/shared/lib/utils';
 import { parseYoutubeVideoId } from '@/shared/lib/youtube';
 import { ArrowRightIcon } from 'lucide-react';
-import { type ReactNode, useState, useTransition } from 'react';
+import { type ReactNode, useRef, useState, useTransition } from 'react';
 
 type Values = {
   mottoEyebrow: string;
@@ -146,6 +145,7 @@ const TextInput = ({
   placeholder,
   required,
   max,
+  inputMode,
 }: {
   id: string;
   label: string;
@@ -158,6 +158,8 @@ const TextInput = ({
   required?: boolean;
   /** 글자 수 한도(DB check 와 같다) — 한도 가까이 쓰면 «45 / 50» */
   max: number;
+  /** 주소 칸 — 휴대폰 자판에 / · .com */
+  inputMode?: 'url';
 }) => (
   <Field data-invalid={error ? true : undefined}>
     <div className="flex items-center gap-2">
@@ -187,6 +189,7 @@ const TextInput = ({
         aria-invalid={error ? true : undefined}
         disabled={disabled}
         placeholder={placeholder}
+        inputMode={inputMode}
       />
     )}
     {error && <FieldError>{error}</FieldError>}
@@ -210,7 +213,9 @@ export const HomePageForm = ({
   /** 첫 화면의 모습들 — 홈 히어로 조회 권한이 없으면 null */
   heroes: HeroSummary[] | null;
   /** 다른 화면 주소(권한이 있을 때만) */
-  links: Partial<Record<'hero' | 'worship' | 'announcements' | 'departments' | 'news', string>>;
+  links: Partial<
+    Record<'hero' | 'worship' | 'announcements' | 'departments' | 'garden' | 'album', string>
+  >;
 }) => {
   const initial = fromPage(page);
   const [values, setValues] = useState(initial);
@@ -218,6 +223,7 @@ export const HomePageForm = ({
   const [sel, setSel] = useState('strip');
   const [uploading, setUploading] = useState(false);
   const [pending, startTransition] = useTransition();
+  const panelTitle = useRef<HTMLDivElement>(null);
   const dirty = !same(values, initial);
   useUnsavedGuard(dirty || uploading);
   const set = (patch: Partial<Values>) => {
@@ -271,7 +277,9 @@ export const HomePageForm = ({
         return (
           <div className="flex flex-col gap-4">
             {heroes === null ? (
-              <p className="text-muted-foreground m-0 text-sm">첫 화면을 볼 권한이 없습니다</p>
+              <p className="text-muted-foreground m-0 text-sm">첫 화면을 볼 권한이 없습니다.</p>
+            ) : heroes.length === 0 ? (
+              <p className="text-muted-foreground m-0 text-sm">모습이 없습니다.</p>
             ) : (
               <ul className="m-0 flex list-none flex-col gap-1 p-0">
                 {heroes.map(h => (
@@ -291,8 +299,8 @@ export const HomePageForm = ({
                         <span className="text-muted-foreground truncate text-xs">{h.meta}</span>
                       </span>
                       {h.current && (
-                        <Badge variant="accent" className="ml-auto">
-                          지금 보임
+                        <Badge variant="success" className="ml-auto">
+                          지금 홈에 보임
                         </Badge>
                       )}
                     </Link>
@@ -328,9 +336,6 @@ export const HomePageForm = ({
               disabled={locked}
               invalid={Boolean(errors.strip)}
             />
-            {values.strip.length === 0 && (
-              <FieldDescription>올린 사진이 없어 기본 사진을 씁니다</FieldDescription>
-            )}
             {errors.strip && <FieldError>{errors.strip}</FieldError>}
           </Field>
         );
@@ -383,6 +388,7 @@ export const HomePageForm = ({
           <FieldGroup>
             <TextInput
               id="home-lp-video"
+              inputMode="url"
               required
               max={200}
               label="유튜브 주소"
@@ -452,6 +458,7 @@ export const HomePageForm = ({
                 />
                 <TextInput
                   id="home-lp-channel-href"
+                  inputMode="url"
                   required
                   max={300}
                   label="채널 주소"
@@ -472,7 +479,12 @@ export const HomePageForm = ({
       case 'nextgen':
         return <GoLink href={links.departments ?? null} label="다음세대 부서" />;
       case 'news':
-        return <GoLink href={links.news ?? null} label="성복의 뜰 · 교회앨범" />;
+        return (
+          <div className="flex flex-wrap gap-2">
+            <GoLink href={links.garden ?? null} label="성복의 뜰" />
+            <GoLink href={links.album ?? null} label="교회앨범" />
+          </div>
+        );
       case 'pastor':
       case 'firstvisit':
         return <p className="text-muted-foreground m-0 text-sm">고치는 화면을 준비 중입니다</p>;
@@ -482,6 +494,8 @@ export const HomePageForm = ({
   };
   /** 여기서 고치는 구역 — 칸을 늘 그려 둔다(고르지 않으면 숨김). 올리던 사진 · 고치던 칸이 구역을 옮겨도 사라지지 않게 */
   const EDITABLE = ['strip', 'motto', 'lp'];
+  /** 자동 구역 중 그 화면으로 가는 단추가 있는 것 */
+  const AUTO_LINK = new Set(['notice', 'nextgen', 'news']);
 
   /** 왼쪽 축소 도식 — 구역마다 지금 값의 대강 */
   const sketch = (id: string): ReactNode => {
@@ -575,7 +589,12 @@ export const HomePageForm = ({
             <div key={s.id} className="lg:col-start-1" style={{ order: i * 2 }}>
               <button
                 type="button"
-                onClick={() => setSel(s.id)}
+                onClick={() => {
+                  setSel(s.id);
+                  // 좁은 화면 — 칸이 이 구역 바로 아래에 열리므로 키보드 · 낭독기도 그 칸으로(넓은 화면은 오른쪽에 늘 있다)
+                  if (!window.matchMedia('(min-width: 1024px)').matches)
+                    requestAnimationFrame(() => panelTitle.current?.focus());
+                }}
                 aria-expanded={on}
                 aria-controls="home-panel"
                 className={cn(
@@ -596,7 +615,7 @@ export const HomePageForm = ({
                   <span className="flex items-center gap-2 text-sm font-medium">
                     {s.label}
                     {hasError && <Badge variant="destructive">오류</Badge>}
-                    {dirtyIn(s.id) && <Badge variant="warning">고침</Badge>}
+                    {dirtyIn(s.id) && <Badge variant="warning">저장 전</Badge>}
                     <Badge variant={b.variant} className="ml-auto">
                       {b.text}
                     </Badge>
@@ -615,10 +634,13 @@ export const HomePageForm = ({
           className="lg:sticky lg:top-20 lg:col-start-2 lg:row-span-11 lg:row-start-1"
         >
           <CardHeader>
-            <CardTitle>
+            <CardTitle ref={panelTitle} tabIndex={-1} className="outline-none">
               {SECTIONS.indexOf(current) + 1}. {current.label}
             </CardTitle>
-            {current.from && <CardDescription>{current.from}에서 옵니다</CardDescription>}
+            {/* 고칠 것이 없는 구역(라이브 · 최신 설교)만 어디서 오는지 — 다른 구역은 줄 · 단추가 이미 알린다 */}
+            {current.source === 'auto' && !AUTO_LINK.has(current.id) && current.from && (
+              <CardDescription>{current.from}에서 옵니다.</CardDescription>
+            )}
           </CardHeader>
           <CardContent>
             {EDITABLE.map(id => (

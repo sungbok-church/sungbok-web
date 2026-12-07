@@ -3,7 +3,7 @@
 import type { UploadedPhoto } from '@/shared/lib/photoVariant';
 import { bySort, toUploadedPhoto } from '@/shared/lib/uploadedPhoto';
 
-/** LP 영상 위 작은 윗줄 · 큰 제목 · 오른쪽 아래 채널 칩(없으면 그리지 않는다) */
+/** LP 영상 위 작은 윗줄 · 큰 제목 · 오른쪽 아래 채널 링크(없으면 그리지 않는다) */
 export type HomeLpLabels = {
   eyebrow: string;
   title: string;

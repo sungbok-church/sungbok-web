@@ -1,5 +1,5 @@
 // 홈 화면 저장의 입력(화면 · Server Action 이 같은 스키마, 2026-12-07 — DB home_page 한 줄). 표어 · 사진 띠 · 청년 예배 LP.
-// LP(영상 · 윗줄 · 제목 · 채널 칩)는 홈 히어로에서 옮겨 왔다. 칸 제한은 DB check 와 같다.
+// LP(영상 · 윗줄 · 제목 · 채널 링크)는 홈 히어로에서 옮겨 왔다. 칸 제한은 DB check 와 같다.
 import { parseYoutubeVideoId } from '@/shared/lib/youtube';
 import { z } from 'zod';
 

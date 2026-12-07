@@ -48,7 +48,7 @@
 
 ## 홈 화면 값 (2026-12-07)
 
-- 표어 · 사진 띠 · 청년 예배 LP(영상 · 윗줄 · 제목 · 채널 칩 · 모이는 때·곳)는 관리자 «홈» 화면(DB `home_page` 한 줄 — [homePageLoad.server](../../src/domains/home/api/homePageLoad.server.ts), 태그 `home-page`, 저장하면 바로). 표어는 줄바꿈 그대로 · 색 낱말은 처음 한 곳(`mottoLines`), 사진 띠는 올린 사진으로 세 줄(`stripRows` — 둘째 · 셋째 줄은 반 · 삼분의 일만큼 돌린 순서), 비우면 레포의 사진(`HomeLead/flowPhotos`). DB 를 처음부터 못 읽으면 기본값(`HOME_PAGE_DEFAULTS` — 지금 코드의 값).
+- 표어 · 사진 띠 · 청년 예배 LP(영상 · 윗줄 · 제목 · 채널 링크 · 모이는 때·곳)는 관리자 «홈» 화면(DB `home_page` 한 줄 — [homePageLoad.server](../../src/domains/home/api/homePageLoad.server.ts), 태그 `home-page`, 저장하면 바로). 표어는 줄바꿈 그대로 · 색 낱말은 처음 한 곳(`mottoLines`), 사진 띠는 올린 사진으로 세 줄(`stripRows` — 둘째 · 셋째 줄은 반 · 삼분의 일만큼 돌린 순서), 비우면 레포의 사진(`HomeLead/flowPhotos`). DB 를 처음부터 못 읽으면 기본값(`HOME_PAGE_DEFAULTS` — 지금 코드의 값).
 - LP 는 예전엔 홈 히어로 «기본» 줄(`home_hero.youth_*`)에서 왔다 — 옮겼고 그 칸들은 쓰지 않는다(다음 정리 때 지운다). «모이는 때·곳» 은 LP 제목 아래 한 줄(예전엔 코드에만 있고 홈에 보이지 않던 값).
 - 다음세대 별자리 카드 사진 = 부서마다 첫 사진(«다음세대 부서», `loadDepartmentCovers` — 부서 페이지와 같은 캐시), 없는 부서는 레포의 컷.
 

@@ -197,15 +197,18 @@ export const flattenNav = (groups: readonly AdminNavGroup[]): AdminNavItem[] =>
  * 지금 주소가 속한 메뉴. 등록·수정 같은 하위 주소(`/admin/bulletin/new`)에서도 그 메뉴가 켜진다.
  * 첫 화면(`/admin`)은 자기 주소일 때만 — 모든 관리자 주소가 `/admin` 으로 시작하기 때문이다.
  */
+const findAt = (path: string, items: readonly AdminNavItem[]) =>
+  items.find(item =>
+    item.href === ROOT ? path === ROOT : path === item.href || path.startsWith(`${item.href}/`)
+  );
+
 export const activeNavItem = (
   pathname: string,
   items: AdminNavItem[]
 ): AdminNavItem | undefined => {
+  // 왼쪽 메뉴에 없는 화면은 그 위 메뉴(첫 화면 → 홈)로 — 그 메뉴가 없으면(첫 화면 권한만) 원래 주소로
   const under = underOf(pathname);
-  const path = under ? under[1].parent : pathname;
-  return items.find(item =>
-    item.href === ROOT ? path === ROOT : path === item.href || path.startsWith(`${item.href}/`)
-  );
+  return (under && findAt(under[1].parent, items)) || findAt(pathname, items);
 };
 
 export type Crumb = { label: string; href?: string };
@@ -222,9 +225,11 @@ export const buildBreadcrumbs = (pathname: string, nav: readonly AdminNavGroup[]
   if (group.label) crumbs.push({ label: group.label });
   crumbs.push({ label: item.label, href: item.href });
   // 왼쪽 메뉴에 없는 화면(첫 화면) — 그 화면의 칸을 하나 더 두고, 그 아래를 센다
+  // 첫 화면이 왼쪽 메뉴에 그대로 있으면(«홈» 권한 없이 첫 화면 권한만) 그 칸이 이미 있다 — 한 번만
   const under = underOf(pathname);
-  const base = under ? under[0] : item.href;
-  if (under) crumbs.push({ label: under[1].label, href: under[0] });
+  const nested = under && item.href !== under[0] ? under : undefined;
+  const base = nested ? nested[0] : item.href;
+  if (nested) crumbs.push({ label: nested[1].label, href: nested[0] });
   const [first, second] = pathname.slice(base.length).split('/').filter(Boolean);
   if (first === 'new') crumbs.push({ label: '새로 만들기' });
   // 한 화면짜리 메뉴(홈 히어로 · 예배 시간표) — 메뉴 주소가 보기, 그 아래 edit 가 고치기(2026-12-01)

@@ -349,6 +349,16 @@ describe('첫 화면(홈 히어로) — 왼쪽 메뉴에는 없고 «홈» 아�
     expect(flattenNav(only).map(i => i.key)).toEqual(['dashboard', 'home-hero']);
   });
 
+  it('첫 화면 권한만 있는 사람 — 그 메뉴가 켜지고 경로는 «첫 화면 › …» 하나', () => {
+    const only = buildAdminNav(menus, read('home-hero'));
+    expect(activeNavItem('/admin/home-hero/abc', flattenNav(only))?.key).toBe('home-hero');
+    expect(buildBreadcrumbs('/admin/home-hero/abc/edit', only)).toEqual([
+      { label: '첫 화면', href: '/admin/home-hero' },
+      { label: '상세', href: '/admin/home-hero/abc' },
+      { label: '수정' },
+    ]);
+  });
+
   it('첫 화면 화면들에서는 «홈» 이 켜진다', () => {
     expect(activeNavItem('/admin/home-hero', flattenNav(nav))?.key).toBe('home');
     expect(activeNavItem('/admin/home-hero/abc/edit', flattenNav(nav))?.key).toBe('home');

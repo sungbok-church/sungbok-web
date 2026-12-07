@@ -16,7 +16,7 @@ import { updateVersioned } from '../server/versionedUpdate.server';
 
 // 홈 히어로(설계 6.12) — 여러 모습을 만들어 두고 하나만 홈에 보인다(2026-12-01 사용자 — 시안 B). «기본» 은 늘 하나이고 기간이
 // 없다. 기간을 정한 모습은 그 기간에만 저절로 보인다(공개 홈이 고른다 — pickHomeHero). 설정이라 저장하면 바로 공개된다.
-// 한 모습 = 종류 · 대표 사진 · 유튜브 · LP 영상(홈 턴테이블 — 영상 · 위 글자 · 채널 칩). 대표 사진은 바뀌었을 때만 새 묶음.
+// 한 모습 = 종류 · 대표 사진 · 유튜브. LP 는 홈 화면(homePageActions)으로 옮겼다. 대표 사진은 바뀌었을 때만 새 묶음.
 
 const PATH = '/admin/home-hero';
 const idSchema = z.uuid();
@@ -100,7 +100,7 @@ export const setHomeHeroDefault = async (rawId: unknown): Promise<ActionResult> 
   if (!data) return fail('NOT_FOUND');
   changed();
   // «기본» 이 바뀐 것 — 지금 기간이 걸린 모습이 있으면 홈은 그 기간이 끝난 뒤 이 모습이 된다
-  return { ok: true, message: '기본 히어로를 바꿨습니다.' };
+  return { ok: true, message: '기본 모습을 바꿨습니다.' };
 };
 
 /** 지우기 — «기본» 은 지울 수 없다(DB 도 막는다 — 0줄이면 «없음» 으로 보이므로 먼저 본다) */
@@ -117,7 +117,7 @@ export const deleteHomeHero = async (rawId: unknown): Promise<ActionResult> => {
   if (!row) return fail('NOT_FOUND');
   if (row.is_default)
     return fail('NOT_ALLOWED', {
-      detail: '기본 히어로는 지울 수 없습니다. 다른 히어로를 «기본으로 정하기» 한 뒤 지워 주세요.',
+      detail: '기본 모습은 지울 수 없습니다. 다른 모습을 «기본으로 정하기» 한 뒤 지워 주세요.',
     });
   const { data, error } = await supabase.from('home_hero').delete().eq('id', id.data).select('id');
   if (error) return { ok: false, error: toActionError(error) };

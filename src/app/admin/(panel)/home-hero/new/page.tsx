@@ -16,7 +16,7 @@ const newScreen = async () => {
   const ctx = await requirePermission('home-hero', 'CREATE');
   return (
     <>
-      <PageHeader title="새 홈 히어로" />
+      <PageHeader title="새 첫 화면 모습" />
       <HomeHeroForm
         userId={ctx.user.id}
         heroId={null}

@@ -52,7 +52,7 @@ describe('rowToHomePage', () => {
     });
   });
 
-  it('채널 칩이 없으면 null, 모이는 때가 없으면 null', () => {
+  it('채널 링크가 없으면 null, 모이는 때가 없으면 null', () => {
     const page = rowToHomePage(BASE, {
       ...ROW,
       youth_channel_label: null,

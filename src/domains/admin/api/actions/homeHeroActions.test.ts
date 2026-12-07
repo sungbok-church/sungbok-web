@@ -160,7 +160,7 @@ describe('setHomeHeroDefault · deleteHomeHero · duplicateHomeHero', () => {
   it('«홈에 보이기» — DB 함수로 «기본» 을 바꾼다', async () => {
     expect(await setHomeHeroDefault(HERO)).toMatchObject({
       ok: true,
-      message: '기본 히어로를 바꿨습니다.',
+      message: '기본 모습을 바꿨습니다.',
     });
     expect(m.rpc).toHaveBeenCalledWith('set_home_hero_default', { p_id: HERO });
     m.rpc.mockResolvedValue({ data: false, error: null });

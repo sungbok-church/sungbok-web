@@ -156,7 +156,7 @@ export const HomeHeroForm = ({
               {/* «기본» 은 늘 보이는 모습이라 기간이 없다 — 스위치 대신 한 줄 */}
               {isDefault ? (
                 <FieldDescription>
-                  기본 히어로는 기간을 정한 히어로가 없을 때 늘 보입니다.
+                  기본 모습은 기간을 정한 모습이 없을 때 늘 보입니다.
                 </FieldDescription>
               ) : (
                 <form.Field name="periodOn">

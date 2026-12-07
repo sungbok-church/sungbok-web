@@ -58,7 +58,7 @@ const homeScreen = async () => {
             ? '기본'
             : h.showFrom && h.showUntil
               ? `${h.showFrom} ~ ${h.showUntil}`
-              : '보이지 않음',
+              : '준비 중',
           h.kind === 'YOUTUBE' ? '유튜브' : '사진',
         ].join(' · '),
         thumb: h.photo[0] ? storagePublicUrl(baseUrl, MEDIA_BUCKET, h.photo[0].path) : null,
@@ -95,11 +95,8 @@ const homeScreen = async () => {
           ...(allowed('worship') ? { worship: '/admin/worship' } : {}),
           ...(allowed('announcements') ? { announcements: '/admin/announcements' } : {}),
           ...(allowed('departments') ? { departments: '/admin/departments' } : {}),
-          ...(allowed('garden')
-            ? { news: '/admin/garden' }
-            : allowed('album')
-              ? { news: '/admin/album' }
-              : {}),
+          ...(allowed('garden') ? { garden: '/admin/garden' } : {}),
+          ...(allowed('album') ? { album: '/admin/album' } : {}),
         }}
       />
     </>

@@ -40,7 +40,7 @@ const homeHeroView = async (params: Params) => {
   const names = await actorNameMap(supabase, [hero.createdBy, hero.updatedBy]);
   const title = hero.name;
   const when = hero.isDefault
-    ? '기본 — 기간 히어로가 없을 때 보임'
+    ? '기본 — 기간 모습이 없을 때 보임'
     : hero.showFrom && hero.showUntil
       ? `${hero.showFrom} ~ ${hero.showUntil}`
       : '준비 중 — 보이지 않음';
