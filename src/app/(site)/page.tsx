@@ -1,4 +1,5 @@
 import { loadHomeHero } from '@/domains/home/api/homeHeroLoad.server';
+import { loadHomeNews } from '@/domains/home/api/homeNewsLoad.server';
 import { loadWorshipServices } from '@/domains/home/api/worshipLoad.server';
 import { loadHomeVideoFeed } from '@/domains/home/api/homeVideoCache.server';
 import { devHomeVideoMock } from '@/domains/home/data/homeVideoMock';
@@ -51,7 +52,12 @@ export default async function Home() {
   const feed = mock ? Promise.resolve(mock) : loadForPage(() => loadHomeVideoFeed());
   // 홈 히어로(관리자 설정 — 서버 캐시, 저장하면 바로 반영). 못 읽으면 직전 홈 · 장애 대비 사진
   // 예배 시간표(관리자 «예배 시간표» — 서버 캐시, 저장하면 바로 반영)
-  const [hero, worship] = await Promise.all([loadHomeHero(), loadWorshipServices()]);
+  // 교회 소식(성복의 뜰 · 교회앨범 최신 글 — 서버 캐시, 저장하면 바로 반영)
+  const [hero, worship, news] = await Promise.all([
+    loadHomeHero(),
+    loadWorshipServices(),
+    loadHomeNews(),
+  ]);
   return (
     <>
       {/* 히어로 → 사진 띠 → 표어 → 담임 (HomeLead 가 HomeHero 를 품고 변형 무대로 잇는다) */}
@@ -65,8 +71,8 @@ export default async function Home() {
         </Suspense>
         {/* LP 턴테이블·다음세대 별자리 — 넓은 화면 전용. 폰은 숨기고 코드도 받지 않는다(HomeDesktopStages) */}
         <HomeDesktopStages youthVideoId={hero.youthVideoId} youthLabels={hero.youthLabels} />
-        {/* 교회 소식 — 좌 헤드라인 + 우 카드 뉴스 */}
-        <ChurchNews />
+        {/* 교회 소식 — 좌 헤드라인 + 우 카드 뉴스(성복의 뜰 · 교회앨범 최신 글, 없으면 그리지 않는다) */}
+        <ChurchNews news={news} />
         {/* 처음 오신 분께 (새신자) — 풀블리드 + 스크롤 고정 배경 + 등록·문의 플로팅 패널.
             지도 섹션은 찾아오시는 길 페이지로 옮겼다(ADR 0015) — 여기에는 주소 한 줄과 그 페이지 링크만 둔다. */}
         <FirstVisit />

@@ -1,7 +1,18 @@
 import { cacheLife } from 'next/cache';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { NOTICE_PLAYLIST_ID, UPLOADS_PLAYLIST_ID } from '@/domains/home/data/homeVideo';
+import { UPLOADS_PLAYLIST_ID } from '@/domains/home/data/homeVideo';
+
+// 광고 = 주일광고에 올린 최신 영상(DB, 2026-12-07) — 유튜브 재생목록을 부르지 않는다
+const { notices } = vi.hoisted(() => ({
+  notices: { ids: [] as string[], fail: false },
+}));
+vi.mock('@/domains/news/api/newsVideosLoad.server', () => ({
+  loadLatestVideoIds: vi.fn(async () => {
+    if (notices.fail) throw new Error('db down');
+    return notices.ids;
+  }),
+}));
 
 vi.mock('@/domains/worship-video/api/sermonLink.server', () => ({
   sermonLinkFor: vi.fn(async (id: string) => ({
@@ -40,7 +51,7 @@ const videoItem = (
 
 const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as Response;
 
-// 업로드: 라이브 L · 새벽예배 dawn · 설교 acts64 · acts63 / 광고: n2, n1, acts63(겹침), gone(videos 응답에 없음)
+// 업로드: 라이브 L · 새벽예배 dawn · 설교 acts64 · acts63 / 광고(주일광고 최신): n2, n1, acts63(겹침), gone(videos 응답에 없음)
 const UPLOADS = ['L', 'dawn', 'acts64', 'acts63'];
 const NOTICES = ['n2', 'n1', 'acts63', 'gone'];
 const VIDEOS = [
@@ -68,19 +79,14 @@ const VIDEOS = [
 const fetchMock = vi.fn();
 
 beforeEach(() => {
+  notices.ids = NOTICES;
+  notices.fail = false;
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (input: string) => {
     const u = new URL(input);
     if (u.pathname.endsWith('/playlistItems')) {
       const pl = u.searchParams.get('playlistId');
-      return ok({
-        items: (pl === UPLOADS_PLAYLIST_ID
-          ? UPLOADS
-          : pl === NOTICE_PLAYLIST_ID
-            ? NOTICES
-            : []
-        ).map(playlistItem),
-      });
+      return ok({ items: (pl === UPLOADS_PLAYLIST_ID ? UPLOADS : []).map(playlistItem) });
     }
     return ok({ items: VIDEOS });
   });
@@ -91,9 +97,9 @@ afterEach(() => {
 });
 
 describe('fetchHomeVideoFeed', () => {
-  it('유튜브를 3회 부른다 — 키(헤더) 포함 · 호출마다 캐시하지 않는다(Data Cache 는 기한이 지나도 옛 응답을 먼저 준다)', async () => {
+  it('유튜브를 2회 부른다(업로드 재생목록 · 영상 정보) — 키(헤더) 포함 · 호출마다 캐시하지 않는다(Data Cache 는 기한이 지나도 옛 응답을 먼저 준다)', async () => {
     await fetchHomeVideoFeed();
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     for (const [, init] of fetchMock.mock.calls) {
       expect(init.headers).toHaveProperty('X-goog-api-key');
       expect(init.next).toEqual({ revalidate: 0 });
@@ -186,11 +192,23 @@ describe('fetchHomeVideoFeed', () => {
     for (const v of [feed.live, feed.sermon, ...feed.notices]) expect(v?.description).toBe('');
   });
 
-  it('live · 최신 설교 · 광고(재생목록 순서) 로 조합한다', async () => {
+  it('live · 최신 설교 · 광고(주일광고 최신 순서) 로 조합한다', async () => {
     const feed = await fetchHomeVideoFeed();
     expect(feed.live?.id).toBe('L');
     expect(feed.sermon?.id).toBe('acts64');
     expect(feed.notices.map(v => v.id)).toEqual(['n2', 'n1', 'acts63']);
+  });
+
+  it('광고는 주일광고에 올린 최신 영상 10개 — 유튜브 재생목록은 업로드 하나만 부른다', async () => {
+    const { loadLatestVideoIds } = await import('@/domains/news/api/newsVideosLoad.server');
+    vi.mocked(loadLatestVideoIds).mockClear();
+    await fetchHomeVideoFeed();
+    expect(loadLatestVideoIds).toHaveBeenCalledWith('announcements', 10);
+    const playlists = fetchMock.mock.calls
+      .map(([url]) => new URL(url))
+      .filter(u => u.pathname.endsWith('/playlistItems'))
+      .map(u => u.searchParams.get('playlistId'));
+    expect(playlists).toEqual([UPLOADS_PLAYLIST_ID]);
   });
 
   it('최신 설교의 이동 주소를 함께 싣는다 — 예배 페이지 목록에 있으면 그 설교 페이지(sermonLinkFor)', async () => {
@@ -232,6 +250,29 @@ describe('fetchHomeVideoFeed — stale-while-error', () => {
   };
   const fail = () =>
     fetchMock.mockResolvedValue({ ok: false, status: 503, json: async () => ({}) } as Response);
+
+  it('주일광고를 처음부터 못 읽으면 광고만 빈다 — 라이브 · 설교는 그대로', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fn = await fresh();
+    notices.fail = true;
+    const feed = await fn();
+    expect(feed.live?.id).toBe('L');
+    expect(feed.sermon?.id).toBe('acts64');
+    expect(feed.notices).toEqual([]);
+  });
+
+  it('주일광고를 잠깐 못 읽으면 직전 광고로 버틴다(10분까지) — 미리 그린 홈에서 광고 릴이 빠지지 않게', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    const fn = await fresh();
+    const first = await fn();
+    notices.fail = true;
+    now.mockReturnValue(1_000_000 + 9 * 60_000);
+    expect((await fn()).notices.map(v => v.id)).toEqual(first.notices.map(v => v.id));
+    now.mockReturnValue(1_000_000 + 21 * 60_000);
+    expect((await fn()).notices).toEqual([]);
+    now.mockRestore();
+  });
 
   it('성공 뒤 실패 → 이전 성공 데이터를 돌려준다', async () => {
     const fn = await fresh();
@@ -286,6 +327,7 @@ describe('fetchHomeVideoFeed — stale-while-error', () => {
 
   it('모르는 방송 상태(liveBroadcastContent)가 와도 피드 전체를 깨지 않고 «방송 아님»으로 본다', async () => {
     const fn = await fresh();
+    notices.ids = ['x'];
     fetchMock.mockImplementation(async (input: string) => {
       const u = new URL(input);
       if (u.pathname.endsWith('/playlistItems')) return ok({ items: [playlistItem('x')] });
