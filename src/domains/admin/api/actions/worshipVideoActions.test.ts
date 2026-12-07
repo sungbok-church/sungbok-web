@@ -112,6 +112,8 @@ describe('saveVideoCategories — 예배 영상 › 분류의 카테고리 저�
       ],
     });
     expect(m.updateTag).toHaveBeenCalledWith('video-page-friday');
+    // 재생목록이 생기거나 없어지면 홈페이지 메뉴에 보이고 안 보인다
+    expect(m.updateTag).toHaveBeenCalledWith('site-menus');
     expect(m.revalidatePath).toHaveBeenCalledWith('/admin/worship-videos', 'layout');
     expect(m.after).toHaveBeenCalledOnce();
     await m.after.mock.calls[0][0]();

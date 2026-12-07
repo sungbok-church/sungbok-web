@@ -51,9 +51,13 @@ const toInput = (v: VideoMenuValues): VideoMenuSaveInput => ({
 export const VideoMenuForm = ({
   initial,
   cancelHref,
+  categoriesBase,
 }: {
   initial: VideoMenuValues;
+  /** 취소 · 고친 뒤 · 지운 뒤 돌아갈 곳(메뉴 관리, «예배 영상» 에서 왔으면 그 목록) */
   cancelHref: string;
+  /** 새로 만들면 바로 갈 카테고리 수정 화면의 앞 주소(«예배 영상» — 뒤에 /<영문 주소>/edit). 없으면(수정 권한 없음) cancelHref 로 */
+  categoriesBase?: string;
 }) => {
   const navigate = useAdminNavigate();
   const editing = initial.id !== null;
@@ -82,7 +86,12 @@ export const VideoMenuForm = ({
     startTransition(async () => {
       const result = await saveVideoMenu(input);
       notifyResult(result);
-      if (result.ok) navigate(cancelHref);
+      if (!result.ok) return;
+      // 새로 만들기 화면은 Next 가 상태를 남겨 둔다 — 다음에 열 때 방금 쓴 이름이 남지 않게 비운다
+      if (!editing) setValues(initial);
+      // 새 분류는 다음 할 일(카테고리 · 재생목록)로 바로 — 재생목록을 넣어야 홈페이지 메뉴에 보인다
+      const slug = result.data?.slug;
+      navigate(!editing && slug && categoriesBase ? `${categoriesBase}/${slug}/edit` : cancelHref);
     });
   };
   useSaveShortcut(save);
@@ -123,9 +132,7 @@ export const VideoMenuForm = ({
               {editing ? (
                 <FieldTitle>영문 주소</FieldTitle>
               ) : (
-                <FieldLabel htmlFor="video-menu-slug">
-                  영문 주소 <RequiredMark />
-                </FieldLabel>
+                <FieldLabel htmlFor="video-menu-slug">영문 주소</FieldLabel>
               )}
               {editing ? (
                 <p className="text-sm">{path}</p>
@@ -142,9 +149,7 @@ export const VideoMenuForm = ({
                 />
               )}
               <FieldDescription>
-                {editing
-                  ? '바꿀 수 없음'
-                  : `${path} — 영문 소문자 · 숫자 · -, 만든 뒤 바꿀 수 없음`}
+                {editing ? '바꿀 수 없음' : '비우면 자동 · 만든 뒤 바꿀 수 없음'}
               </FieldDescription>
               {errors.slug && <FieldError>{errors.slug}</FieldError>}
             </Field>

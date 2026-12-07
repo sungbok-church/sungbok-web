@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { videoMenuErrors, videoMenuSaveSchema } from './videoMenuInput';
+import { nextVideoSlug, videoMenuErrors, videoMenuSaveSchema } from './videoMenuInput';
 
 const valid = {
   id: null,
@@ -45,5 +45,29 @@ describe('videoMenuSaveSchema — 메뉴 관리 › 분류(이름 · 영문 주�
         seen: null,
       }).success
     ).toBe(false);
+  });
+});
+
+describe('영문 주소 자동(비워 두면)', () => {
+  it('새 분류는 영문 주소를 비워도 된다(저장할 때 정한다)', () => {
+    expect(videoMenuSaveSchema.safeParse({ ...valid, slug: '' }).success).toBe(true);
+    expect(videoMenuSaveSchema.safeParse({ ...valid, slug: '  ' }).success).toBe(true);
+  });
+
+  it('고칠 때는 비울 수 없다', () => {
+    expect(
+      videoMenuSaveSchema.safeParse({
+        ...valid,
+        id: '019a0000-0000-7000-8000-000000000001',
+        seen: 't',
+        slug: '',
+      }).success
+    ).toBe(false);
+  });
+
+  it('nextVideoSlug — v + 이미 쓴 v 번호 중 가장 큰 것 + 1', () => {
+    expect(nextVideoSlug([])).toBe('v1');
+    expect(nextVideoSlug(['sunday', 'friday'])).toBe('v1');
+    expect(nextVideoSlug(['sunday', 'v1', 'v3', 'vx', 'v02'])).toBe('v4');
   });
 });

@@ -1,6 +1,10 @@
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { loadVideoSections } from '@/domains/admin/api/server/worshipVideos.server';
-import { ScreenHeader } from '@/domains/admin/components/features/AdminSession';
+import { IfCan, ScreenHeader } from '@/domains/admin/components/features/AdminSession';
+import { VideoMenuRowActions } from '@/domains/admin/components/features/VideoMenuRowActions';
+import { can } from '@/domains/admin/lib/adminNav';
+import { Button } from '@/shared/components/ui/button';
+import { PlusIcon } from 'lucide-react';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
 import { IntentLink as Link } from '@/domains/admin/components/features/IntentLink';
 import { ListBodySkeleton } from '@/domains/admin/components/features/ScreenSkeleton';
@@ -20,11 +24,26 @@ import {
 export const instant = true;
 
 // 예배 영상(ADR 0034) — 영상 분류 표(다음세대 부서 목록과 같은 모양). 분류 이름을 누르면 그 분류 보기(고치기는 보기의 [수정]).
-// 분류를 더하거나 이름을 바꾸는 곳은 «메뉴 관리».
+// [분류 더하기] · 줄 끝 «⋯»(수정 · 삭제)는 메뉴 관리의 분류 화면으로 가고, 끝나면 여기로 돌아온다(2026-12-07 사용자).
 export default function AdminWorshipVideosPage() {
   return (
     <>
-      <ScreenHeader menuKey="worship-videos" fallback="예배 영상" />
+      <ScreenHeader
+        menuKey="worship-videos"
+        fallback="예배 영상"
+        actions={
+          // 분류는 메뉴 관리의 분류 화면에서 만든다(한 곳) — 만들면 바로 그 분류의 카테고리 화면으로 돌아온다
+          <IfCan menuKey="menus" action="UPDATE">
+            <Button
+              nativeButton={false}
+              render={<Link href="/admin/menus/video/new?parent=worship&from=worship-videos" />}
+            >
+              <PlusIcon data-icon="inline-start" />
+              분류 더하기
+            </Button>
+          </IfCan>
+        }
+      />
       <Deferred content={sectionTable()} fallback={<ListBodySkeleton />} />
     </>
   );
@@ -32,10 +51,12 @@ export default function AdminWorshipVideosPage() {
 
 const sectionTable = async () => {
   const supabase = await createSupabaseServerClient();
-  const [, sections] = await Promise.all([
+  const [ctx, sections] = await Promise.all([
     requirePermission('worship-videos', 'READ'),
     loadVideoSections(supabase),
   ]);
+  // 분류 이름 · 지우기는 메뉴 관리 권한(분류 화면이 거기 있다)
+  const menuEditable = can(ctx.permissions, 'menus', 'UPDATE');
   // 분류마다 받아 둔 영상 수(한 줄 = 한 영상 — 두 카테고리에 든 영상도 한 번)
   const counts = await Promise.all(
     sections.map(async s => {
@@ -57,6 +78,11 @@ const sectionTable = async () => {
               <TableHead className="text-right">카테고리</TableHead>
               <TableHead className="text-right">영상</TableHead>
               <TableHead className="hidden sm:table-cell">마지막 수정</TableHead>
+              {menuEditable && (
+                <TableHead className="w-12">
+                  <span className="sr-only">작업</span>
+                </TableHead>
+              )}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -75,6 +101,17 @@ const sectionTable = async () => {
                 <TableCell className="text-muted-foreground hidden sm:table-cell">
                   {formatAdminTime(s.updatedAt)}
                 </TableCell>
+                {menuEditable && (
+                  <TableCell>
+                    <VideoMenuRowActions
+                      id={s.id}
+                      name={s.name}
+                      updatedAt={s.menuUpdatedAt}
+                      locked={s.locked}
+                      from="worship-videos"
+                    />
+                  </TableCell>
+                )}
               </TableRow>
             ))}
           </TableBody>

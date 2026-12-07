@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { mergeSiteNav, menuLabel, sectionLanding, type SiteMenuOverride } from './siteMenu';
+import {
+  mergeSiteNav,
+  menuLabel,
+  sectionLanding,
+  type SiteMenuOverride,
+  videoMenuShown,
+} from './siteMenu';
 import type { NavSection } from './siteNav';
 
 const NAV: readonly NavSection[] = [
@@ -125,5 +131,32 @@ describe('sectionLanding — 상위 주소가 넘어갈 곳(켜진 첫 하위)',
     const nav = mergeSiteNav(NAV, [row('/worship', { active: false, sort: 20 })]);
     expect(sectionLanding(nav, 'worship')).toBeUndefined();
     expect(sectionLanding(nav, 'location')).toBeUndefined();
+  });
+});
+
+describe('videoMenuShown — 영상 분류가 홈페이지 메뉴에 보이는가(ADR 0034)', () => {
+  const video = (playlists: number[], is_locked = false) => ({
+    kind: 'VIDEO',
+    is_locked,
+    video_categories: playlists.map(n => ({
+      video_playlists: Array.from({ length: n }, (_, i) => ({ playlist_id: `PL${i}` })),
+    })),
+  });
+
+  it('재생목록을 하나라도 넣었으면 보인다', () => {
+    expect(videoMenuShown(video([0, 1]))).toBe(true);
+  });
+
+  it('카테고리가 없거나 모두 비었으면 숨긴다(빈 페이지가 보이지 않게)', () => {
+    expect(videoMenuShown(video([]))).toBe(false);
+    expect(videoMenuShown(video([0, 0]))).toBe(false);
+  });
+
+  it('잠긴 분류(홈 · 자료실이 가리키는 주일예배)는 비어도 보인다 — 숨기면 그 주소가 없는 페이지가 된다', () => {
+    expect(videoMenuShown(video([], true))).toBe(true);
+  });
+
+  it('영상 분류가 아니면 늘 보인다', () => {
+    expect(videoMenuShown({ kind: 'BUILTIN', is_locked: false, video_categories: [] })).toBe(true);
   });
 });

@@ -9,6 +9,7 @@ const m = vi.hoisted(() => ({
   rpc: vi.fn(),
   path: '/worship/dawn' as string | null,
   deleted: [] as { path: string }[],
+  videoPaths: [] as { path: string }[],
   updateTag: vi.fn(),
   revalidatePath: vi.fn(),
 }));
@@ -25,7 +26,11 @@ vi.mock('@/shared/api/supabase/serverClient.server', () => ({
     rpc: m.rpc,
     from: () => ({
       select: () => ({
-        eq: () => ({ maybeSingle: async () => ({ data: m.path ? { path: m.path } : null }) }),
+        eq: () => ({
+          maybeSingle: async () => ({ data: m.path ? { path: m.path } : null }),
+          // 같은 영역의 영상 분류 주소(영문 주소 자동)
+          eq: async () => ({ data: m.videoPaths, error: null }),
+        }),
       }),
       delete: () => ({
         eq: () => ({ eq: () => ({ select: async () => ({ data: m.deleted, error: null }) }) }),
@@ -40,6 +45,7 @@ beforeEach(() => {
   m.perms = new Set(['menus:UPDATE']);
   m.path = '/worship/dawn';
   m.deleted = [];
+  m.videoPaths = [];
   m.rpc.mockResolvedValue({ data: ID, error: null });
 });
 afterEach(() => vi.clearAllMocks());
@@ -48,7 +54,11 @@ describe('saveVideoMenu — 메뉴 관리 › 분류(이름 · 영문 주소)', 
   it('이름 · 영문 주소만 저장하고, 저장된 줄의 주소로 공개 메뉴 · 그 분류의 영상 캐시를 지운다', async () => {
     m.path = '/worship/saved';
     const res = await saveVideoMenu(input);
-    expect(res).toMatchObject({ ok: true, data: { id: ID }, message: '저장했습니다.' });
+    expect(res).toMatchObject({
+      ok: true,
+      data: { id: ID, slug: 'saved' },
+      message: '저장했습니다.',
+    });
     expect(m.rpc).toHaveBeenCalledWith('save_video_menu', {
       p_id: null,
       p_seen: null,
@@ -59,6 +69,24 @@ describe('saveVideoMenu — 메뉴 관리 › 분류(이름 · 영문 주소)', 
     // 보낸 영문 주소(dawn)가 아니라 저장된 줄(saved)로 — 조작한 요청이 다른 분류의 캐시를 지우지 않게
     expect(m.updateTag).toHaveBeenCalledWith('video-page-saved');
     expect(m.updateTag).not.toHaveBeenCalledWith('video-page-dawn');
+  });
+
+  it('새 분류의 영문 주소를 비우면 v + 다음 번호로 정한다', async () => {
+    m.videoPaths = [{ path: '/worship/sunday' }, { path: '/worship/v2' }];
+    await saveVideoMenu({ ...input, slug: '' });
+    expect(m.rpc).toHaveBeenCalledWith(
+      'save_video_menu',
+      expect.objectContaining({ p_slug: 'v3' })
+    );
+  });
+
+  it('자동 주소가 그사이 쓰였으면(동시에 만듦) 다음 번호로 한 번 더 저장한다', async () => {
+    m.videoPaths = [{ path: '/worship/v2' }];
+    m.rpc
+      .mockResolvedValueOnce({ data: null, error: { code: '23505', message: 'dup' } })
+      .mockResolvedValueOnce({ data: ID, error: null });
+    expect(await saveVideoMenu({ ...input, slug: '' })).toMatchObject({ ok: true });
+    expect(m.rpc.mock.calls.map(c => c[1].p_slug)).toEqual(['v3', 'v4']);
   });
 
   it('충돌(DB null)이면 CONFLICT', async () => {
