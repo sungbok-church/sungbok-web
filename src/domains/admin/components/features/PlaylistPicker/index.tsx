@@ -1,8 +1,6 @@
 'use client';
 
-import { refreshChannelPlaylists } from '@/domains/admin/api/actions/worshipVideoActions';
 import type { ChannelPlaylist } from '@/domains/admin/api/server/worshipVideos.server';
-import { notifyResult } from '@/domains/admin/lib/notify';
 import { Button } from '@/shared/components/ui/button';
 import {
   Command,
@@ -14,10 +12,10 @@ import {
 } from '@/shared/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/components/ui/popover';
 import { Separator } from '@/shared/components/ui/separator';
-import { Spinner } from '@/shared/components/ui/spinner';
-import { PlusIcon, RefreshCwIcon } from 'lucide-react';
-import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { PlusIcon } from 'lucide-react';
+import { useState } from 'react';
+
+import { ChannelRefreshButton } from './ChannelRefreshButton';
 
 /**
  * [재생목록 넣기] — 교회 채널의 재생목록을 이름으로 찾아 고른다(썸네일 · 영상 수). 목록은 DB 사본(매일 받는다) —
@@ -38,14 +36,6 @@ export const PlaylistPicker = ({
   disabled?: boolean;
 }) => {
   const [open, setOpen] = useState(false);
-  const [refreshing, startRefresh] = useTransition();
-  const router = useRouter();
-  const refresh = () =>
-    startRefresh(async () => {
-      const result = await refreshChannelPlaylists();
-      notifyResult(result);
-      if (result.ok) router.refresh();
-    });
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
@@ -88,21 +78,12 @@ export const PlaylistPicker = ({
         </Command>
         <Separator />
         <div className="p-1">
-          <Button
-            type="button"
-            variant="ghost"
+          {/* 받은 재생목록이 하나도 없으면(첫 배포 뒤 · 예약 작업 전) 눈에 띄게 */}
+          <ChannelRefreshButton
+            variant={channel.length === 0 ? 'outline' : 'ghost'}
             size="sm"
             className="w-full justify-start"
-            disabled={refreshing}
-            onClick={refresh}
-          >
-            {refreshing ? (
-              <Spinner data-icon="inline-start" />
-            ) : (
-              <RefreshCwIcon data-icon="inline-start" />
-            )}
-            새로 고침
-          </Button>
+          />
         </div>
       </PopoverContent>
     </Popover>
