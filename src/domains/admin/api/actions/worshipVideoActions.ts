@@ -10,6 +10,7 @@ import {
 import { fail } from '@/shared/api/result';
 import { createSupabaseAdminClient } from '@/shared/api/supabase/adminClient.server';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
+import { SITE_MENU_TAG } from '@/shared/config/siteMenu';
 import { revalidatePath, updateTag } from 'next/cache';
 import { after } from 'next/server';
 
@@ -51,6 +52,8 @@ export const saveVideoCategories = async (raw: unknown): Promise<ActionResult> =
   if (!slug) return fail('CONFLICT');
   revalidatePath(ADMIN_PATH, 'layout');
   updateTag(videoPageTag(slug));
+  // 영상 분류는 재생목록이 있을 때만 홈페이지 메뉴에 보인다(siteNavLoad) — 넣거나 모두 빼면 메뉴가 바뀐다
+  updateTag(SITE_MENU_TAG);
   after(async () => {
     // 받을 재생목록은 그때 DB 에서 — 두 사람이 잇달아 저장하면 늦게 돈 받기가 옛 목록으로 줄을 바꾸지 않게
     const { data: cats } = await supabase

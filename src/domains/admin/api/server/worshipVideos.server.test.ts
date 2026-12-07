@@ -24,6 +24,7 @@ const friday = {
   label: null,
   default_label: '금요 생수의 강·월삭예배',
   created_at: '2026-12-01',
+  is_locked: false,
   ...stamp('2026-12-01', 'a'),
   video_categories: [
     {
@@ -64,6 +65,9 @@ describe('loadVideoSection — 영문 주소로 분류 하나(카테고리 · �
       createdAt: '2026-12-01',
       updatedAt: '2026-12-04',
       updatedBy: 'c',
+      // 분류 줄 자체(메뉴 관리 — 이름 · 지우기의 충돌 막기) · 잠김(홈이 가리키는 주일예배)
+      menuUpdatedAt: '2026-12-01',
+      locked: false,
     });
   });
 

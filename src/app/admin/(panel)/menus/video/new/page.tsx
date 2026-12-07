@@ -10,7 +10,7 @@ import { notFound, redirect } from 'next/navigation';
 
 export const instant = true;
 
-type Props = { searchParams: Promise<{ parent?: string }> };
+type Props = { searchParams: Promise<{ parent?: string; from?: string }> };
 
 // 영상 분류 더하기(ADR 0034) — 메뉴 관리의 [분류 더하기](예배)로 온다. 메뉴 수정 권한이 없으면 메뉴 관리로.
 export default function AdminVideoMenuNewPage({ searchParams }: Props) {
@@ -18,7 +18,9 @@ export default function AdminVideoMenuNewPage({ searchParams }: Props) {
 }
 
 const screen = async (searchParams: Props['searchParams']) => {
-  const { parent: key = 'worship' } = await searchParams;
+  const { parent: key = 'worship', from } = await searchParams;
+  // «예배 영상» 목록의 [분류 더하기] 로 왔으면 취소하면 그 목록으로
+  const back = from === 'worship-videos' ? '/admin/worship-videos' : '/admin/menus';
   const supabase = await createSupabaseServerClient();
   const [ctx, , parent] = await Promise.all([
     requirePermission('menus', 'READ'),
@@ -29,7 +31,7 @@ const screen = async (searchParams: Props['searchParams']) => {
   if (!parent) notFound();
   return (
     <>
-      <PageHeader title="영상 분류 더하기" />
+      <PageHeader title="분류 더하기" />
       <VideoMenuForm
         initial={{
           id: null,
@@ -40,7 +42,11 @@ const screen = async (searchParams: Props['searchParams']) => {
           label: '',
           locked: false,
         }}
-        cancelHref="/admin/menus"
+        cancelHref={back}
+        // 만들면 바로 그 분류의 카테고리 · 재생목록 화면으로(예배 영상 수정 권한이 있을 때)
+        categoriesBase={
+          can(ctx.permissions, 'worship-videos', 'UPDATE') ? '/admin/worship-videos' : undefined
+        }
       />
     </>
   );

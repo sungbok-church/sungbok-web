@@ -83,3 +83,17 @@ export const sectionLanding = (nav: readonly NavSection[], slug: string): string
   const first = nav.find(s => s.slug === slug)?.children?.[0];
   return first ? `/${slug}/${first.slug}` : undefined;
 };
+
+/**
+ * 영상 분류가 홈페이지 메뉴에 보이는가(ADR 0034) — 재생목록을 하나라도 넣은 뒤부터(만든 직후 빈 페이지가 보이지 않게).
+ * 잠긴 분류(홈 · 자료실이 가리키는 주일예배)는 비어도 보인다 — 숨기면 그 주소가 없는 페이지가 된다. 공개 메뉴(siteNavLoad)와
+ * 메뉴 관리의 «(숨김)» 표시가 같이 쓴다.
+ */
+export const videoMenuShown = (m: {
+  kind: string;
+  is_locked: boolean;
+  video_categories?: readonly { video_playlists: readonly unknown[] }[] | null;
+}): boolean =>
+  m.kind !== 'VIDEO' ||
+  m.is_locked ||
+  (m.video_categories ?? []).some(c => c.video_playlists.length > 0);

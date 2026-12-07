@@ -21,6 +21,10 @@ export type VideoSection = {
   /** 분류 · 카테고리 · 재생목록 연결 중 가장 늦게 고친 것 */
   updatedAt: string;
   updatedBy: string | null;
+  /** 분류 줄(menus)의 수정 시각 — 메뉴 관리의 이름 · 지우기가 충돌을 막는 값 */
+  menuUpdatedAt: string;
+  /** 잠긴 분류(홈이 가리키는 주일예배) — 지우지 못한다 */
+  locked: boolean;
 };
 
 /** 미리보기용 영상 한 줄 — 설명은 빼서 가볍게 */
@@ -35,7 +39,7 @@ export type PreviewVideo = {
 export type ChannelPlaylist = { id: string; title: string; count: number; thumbnail: string };
 
 const SECTION_COLUMNS =
-  'id, path, label, default_label, created_at, updated_at, updated_by, ' +
+  'id, path, label, default_label, is_locked, created_at, updated_at, updated_by, ' +
   'video_categories(id, name, sort, updated_at, updated_by, ' +
   'video_playlists(playlist_id, sort, updated_at, updated_by))';
 
@@ -45,6 +49,7 @@ type SectionRow = Stamp & {
   path: string | null;
   label: string | null;
   default_label: string;
+  is_locked: boolean;
   created_at: string;
   video_categories: (Stamp & {
     id: string;
@@ -73,6 +78,8 @@ const toSection = (m: SectionRow): VideoSection => {
     createdAt: m.created_at,
     updatedAt: last.updated_at,
     updatedBy: last.updated_by,
+    menuUpdatedAt: m.updated_at,
+    locked: m.is_locked,
   };
 };
 

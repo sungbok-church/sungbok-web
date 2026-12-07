@@ -8,7 +8,7 @@ import { revalidatePath, updateTag } from 'next/cache';
 import { z } from 'zod';
 
 import { type ActionResult, parseInput, toActionError } from '../../lib/actionResult';
-import { videoMenuSaveSchema } from '../../lib/input/videoMenuInput';
+import { nextVideoSlug, videoMenuSaveSchema } from '../../lib/input/videoMenuInput';
 import { actionPermission, NO_PERMISSION } from '../server/adminContext.server';
 
 // 메뉴 관리 › 분류 — 영상 분류 더하기 · 고치기(이름 · 영문 주소) · 지우기(ADR 0034). 권한은 «메뉴 관리» 수정(켜기 · 끄기는
@@ -21,29 +21,49 @@ const refresh = (slug: string) => {
   updateTag(videoPageTag(slug));
 };
 
-export const saveVideoMenu = async (raw: unknown): Promise<ActionResult<{ id: string }>> => {
+export const saveVideoMenu = async (
+  raw: unknown
+): Promise<ActionResult<{ id: string; slug: string }>> => {
   const input = parseInput(videoMenuSaveSchema, raw);
   if (!input.ok) return input;
   if (!(await actionPermission('menus', 'UPDATE'))) return NO_PERMISSION;
   const d = input.data;
   const supabase = await createSupabaseServerClient();
-  const { data: id, error } = await supabase.rpc('save_video_menu', {
-    // 새 분류는 null — DB 는 받지만 만든 타입이 null 을 모른다
-    p_id: d.id as string,
-    p_seen: d.seen as string,
-    p_parent: d.parent,
-    p_slug: d.slug,
-    p_label: d.label,
-  });
+  // 새 분류의 영문 주소를 비웠으면 v + 다음 번호 — 영상 분류 주소는 메뉴를 넘어 겹치지 않는다(guard_menus)
+  const auto = d.id === null && d.slug === '';
+  let slug = d.slug;
+  if (auto) {
+    const { data: rows } = await supabase
+      .from('menus')
+      .select('path')
+      .eq('area', 'SITE')
+      .eq('kind', 'VIDEO');
+    slug = nextVideoSlug((rows ?? []).map(r => r.path?.split('/').at(-1) ?? ''));
+  }
+  const save = (s: string) =>
+    supabase.rpc('save_video_menu', {
+      // 새 분류는 null — DB 는 받지만 만든 타입이 null 을 모른다
+      p_id: d.id as string,
+      p_seen: d.seen as string,
+      p_parent: d.parent,
+      p_slug: s,
+      p_label: d.label,
+    });
+  let { data: id, error } = await save(slug);
+  // 자동 주소가 그사이 쓰였으면(두 사람이 동시에 만듦) 다음 번호로 한 번 더
+  if (auto && error?.code === '23505') {
+    slug = nextVideoSlug([slug]);
+    ({ data: id, error } = await save(slug));
+  }
   if (error) return { ok: false, error: toActionError(error) };
   if (!id) return fail('CONFLICT');
   // 페이지 이름은 저장된 줄에서 — 고칠 때 DB 는 보낸 영문 주소를 쓰지 않는다(주소는 만든 뒤 고정). 보낸 값을 믿으면
   // 조작한 요청이 다른 분류의 캐시를 지우게 된다(2026-12-03 리뷰)
   const { data: saved } = await supabase.from('menus').select('path').eq('id', id).maybeSingle();
-  const slug = saved?.path?.split('/').at(-1);
-  if (!slug) return fail('CONFLICT');
-  refresh(slug);
-  return { ok: true, data: { id }, message: '저장했습니다.' };
+  const savedSlug = saved?.path?.split('/').at(-1);
+  if (!savedSlug) return fail('CONFLICT');
+  refresh(savedSlug);
+  return { ok: true, data: { id, slug: savedSlug }, message: '저장했습니다.' };
 };
 
 const deleteSchema = z.object({ id: z.uuid(), updatedAt: z.string().min(1) });

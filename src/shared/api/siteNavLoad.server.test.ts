@@ -48,10 +48,29 @@ describe('loadSiteNav', () => {
         kind: 'VIDEO',
         sort: 50,
         is_active: true,
+        video_categories: [{ video_playlists: [{ playlist_id: 'PLdawn000001' }] }],
       },
     ];
     const worship = (await loadSiteNav()).find(s => s.slug === 'worship');
     expect(worship?.children?.at(-1)).toEqual({ label: '새벽예배', slug: 'dawn' });
+  });
+
+  it('재생목록을 하나도 넣지 않은 영상 분류는 아직 메뉴에 넣지 않는다(빈 페이지가 보이지 않게)', async () => {
+    const dawn = {
+      path: '/worship/dawn',
+      label: null,
+      default_label: '새벽예배',
+      kind: 'VIDEO',
+      sort: 50,
+      is_active: true,
+    };
+    m.rows = [
+      { ...dawn, video_categories: [] },
+      { ...dawn, path: '/worship/youth', video_categories: [{ video_playlists: [] }] },
+    ];
+    const worship = (await loadSiteNav()).find(s => s.slug === 'worship');
+    expect(worship?.children?.map(c => c.slug)).not.toContain('dawn');
+    expect(worship?.children?.map(c => c.slug)).not.toContain('youth');
   });
 
   it('홈페이지 메뉴 줄을 읽어 코드 메뉴에 덮어쓴다', async () => {
