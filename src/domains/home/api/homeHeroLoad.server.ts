@@ -11,13 +11,7 @@ import { cacheLife, cacheTag } from 'next/cache';
 
 import mainExterior from '@/assets/images/main/main01.webp';
 
-import {
-  type HomeHeroData,
-  heroForToday,
-  rowToHomeHero,
-  YOUTH_LABELS_DEFAULT,
-  YOUTH_VIDEO_DEFAULT_ID,
-} from './homeHero';
+import { type HomeHeroData, pickHomeHero, rowToHomeHero } from './homeHero';
 import { HOME_HERO_TAG } from './homeTags';
 import { seoulToday } from '@/shared/lib/seoulDate';
 
@@ -27,8 +21,6 @@ export const HOME_HERO_FALLBACK: HomeHeroData = {
   photo: mainExterior,
   alt: '성복교회 전경',
   videoId: null,
-  youthVideoId: YOUTH_VIDEO_DEFAULT_ID,
-  youthLabels: YOUTH_LABELS_DEFAULT,
 };
 
 const readHomeHero = async (): Promise<HomeHeroData | null> => {
@@ -39,12 +31,12 @@ const readHomeHero = async (): Promise<HomeHeroData | null> => {
   const { data, error } = await client
     .from('home_hero')
     .select(
-      'id, is_default, show_from, show_until, kind, youtube_video_id, youth_video_id, youth_eyebrow, youth_title, youth_channel_label, youth_channel_href, photo:file_lists(files(path, kind, width, height, alt, sort, variants))'
+      'id, is_default, show_from, show_until, kind, youtube_video_id, photo:file_lists(files(path, kind, width, height, alt, sort, variants))'
     )
     .order('created_at');
   if (error) throw new Error(`홈 히어로를 읽지 못했습니다: ${error.message}`);
-  // 첫 화면은 오늘의 모습, LP 는 늘 «기본» 의 것
-  const row = heroForToday(data ?? [], seoulToday(new Date()));
+  // 오늘의 모습(LP 는 홈 화면 home_page 가 맡는다 — 2026-12-07)
+  const row = pickHomeHero(data ?? [], seoulToday(new Date()));
   return row ? rowToHomeHero(env.url, row) : null;
 };
 

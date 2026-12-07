@@ -55,6 +55,7 @@ const inputSchema = z.union([
       'newcomers',
       'home_hero',
       'site_brand',
+      'home_page',
     ]),
     rowId: z.uuid(),
   }),

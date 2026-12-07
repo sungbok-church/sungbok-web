@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowUpRight, ExternalLink, Volume2, VolumeX } from 'lucide-react';
-import { type HomeHeroLabels, YOUTH_LABELS_DEFAULT } from '@/domains/home/api/homeHero';
+import { HOME_PAGE_DEFAULTS, type HomeLpLabels } from '@/domains/home/api/homePage';
 import { YoutubeIcon } from '@/shared/components/brand/YoutubeIcon';
 import { Photo } from '@/shared/components/features/Photo';
 import { YoutubeThumb } from '@/shared/components/features/YoutubeThumb';
@@ -15,7 +15,7 @@ import { useNearViewport } from '@/shared/lib/hooks/useNearViewport';
 import { usePageLoaded } from '@/shared/lib/hooks/usePageLoaded';
 import { usePrefersReducedMotion } from '@/shared/lib/hooks/usePrefersReducedMotion';
 
-import { YOUTH, YOUTH_CHANNEL_HREF } from './data';
+import { YOUTH_CHANNEL_HREF } from './data';
 import { youthEmbed, youthPoster } from './youthEmbed';
 import { useTurntable } from './useTurntable';
 import { WaveRing } from './WaveRing';
@@ -34,16 +34,17 @@ const isYoutubeHref = (href: string) => {
 };
 
 interface Props {
-  /** 청년 예배 영상 id — 관리자 «홈 히어로» 화면에서 고른다(home_hero.youth_video_id) */
+  /** 청년 예배 영상 id — 관리자 «홈» 화면에서 고른다(home_page.youth_video_id, 2026-12-07) */
   videoId: string;
   /** 영상 위 글자 · 채널 칩 — 주지 않으면 지금 문구(청년 예배) */
-  labels?: HomeHeroLabels;
+  labels?: HomeLpLabels;
+  /** 모이는 때 · 곳(«매주 토요일 오후 7시 · 비전홀») — 제목 아래 한 줄, 없으면 그리지 않는다 */
+  when?: string | null;
   endW: number;
   endH: number;
   endRadiusPx: number;
   darkHex?: string;
   shiftLeftVmin?: number;
-  caption?: boolean;
   tilt?: boolean;
   disc?: Disc;
   wave?: Wave;
@@ -106,12 +107,12 @@ export const TurntableStage = ({
   endRadiusPx,
   darkHex = '#0b0b0d',
   shiftLeftVmin = 0,
-  caption = false,
   tilt = false,
   disc = 'vinyl',
   wave = 'bars',
   reflect = 'soft',
-  labels = YOUTH_LABELS_DEFAULT,
+  labels = HOME_PAGE_DEFAULTS.youth.labels,
+  when = HOME_PAGE_DEFAULTS.youth.when,
 }: Props) => {
   const { ref, q: scrollQ } = useTurntable();
   const embedSrc = useMemo(() => youthEmbed(videoId), [videoId]);
@@ -567,7 +568,7 @@ export const TurntableStage = ({
               left: `calc(${insetX.toFixed(3)}vmin + 1.25rem)`,
               right: `calc(${insetX.toFixed(3)}vmin + 1.25rem)`,
               bottom: `calc(${insetY.toFixed(3)}vmin + 1.25rem)`,
-              opacity: caption || manual ? 0 : labelOp,
+              opacity: manual ? 0 : labelOp,
               // 관리자가 고르는 영상 · 글자라 장면마다 밝기가 다르다 — 흰 글자가 어느 영상 위에서도 읽히게 그림자
               textShadow:
                 '0 1px 2px rgb(0 0 0 / 0.55), 0 2px 16px rgb(0 0 0 / 0.45)' /* design-lint-ignore: LP 글자 그림자(영상 위 대비) */,
@@ -583,8 +584,24 @@ export const TurntableStage = ({
                 {labels.title}
               </div>
             )}
+            {when && <div className="text-caption mt-1 opacity-85">{when}</div>}
           </div>
         </div>
+
+        {/* 동작 줄이기(유튜브 기본 화면)면 영상 위 글자를 숨기므로 모이는 때 · 곳은 카드 아래 바깥 왼쪽에 한 줄로 */}
+        {manual && when && (
+          <div
+            className="pointer-events-none absolute top-1/2 left-1/2 z-30"
+            style={{
+              width: `${vw}vmin`,
+              height: `${vh}vmin`,
+              transform: `translate(calc(-50% + ${tx}vmin), -50%)`,
+              opacity: layeredOp,
+            }}
+          >
+            <p className="text-caption absolute top-full left-0 mt-4 text-white/80">{when}</p>
+          </div>
+        )}
 
         {/* 청년부 유튜브 채널 — 카드 우측하단 모서리에 흰 원형 배지(검은 로고)로 고정.
             호버/자동열림 시 로고는 모서리에 둔 채 라벨이 왼쪽으로 펼쳐져 채널 링크로 이동 */}
@@ -651,32 +668,6 @@ export const TurntableStage = ({
                 </span>
                 <ArrowUpRight size={15} className="shrink-0" />
               </span>
-            </Link>
-          </div>
-        )}
-
-        {/* 에디토리얼 캡션 */}
-        {caption && (
-          <div
-            className="pointer-events-none absolute top-1/2 right-[8vw] z-20 max-w-[36vmin] -translate-y-1/2 text-white"
-            style={{ opacity: cl((expand - 0.45) / 0.55) }}
-          >
-            <div className="b1-mono text-b1-accent2 text-eyebrow font-semibold tracking-[0.18em]">
-              YOUTH WORSHIP
-            </div>
-            <div className="mt-2 text-[28px] font-bold tracking-[-0.02em] md:text-[40px]">
-              청년 예배
-            </div>
-            <div className="text-caption mt-2 text-white/70">
-              {YOUTH.schedule} · {YOUTH.place}
-            </div>
-            <Link
-              href={YOUTH_CHANNEL_HREF}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-caption pointer-events-auto mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#FF0000] px-4 py-2 font-semibold text-white no-underline"
-            >
-              <YoutubeIcon size={15} /> 청년부 유튜브 채널
             </Link>
           </div>
         )}

@@ -286,6 +286,26 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"home_page": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"id": string,"motto_accent": string | null,"motto_eyebrow": string,"motto_text": string,"motto_verse": string | null,"singleton": boolean,"strip_list_id": string | null,"updated_at": string,"updated_by": string | null,"youth_channel_href": string | null,"youth_channel_label": string | null,"youth_eyebrow": string,"youth_title": string,"youth_video_id": string,"youth_when": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"motto_accent"?: string | null,"motto_eyebrow"?: string,"motto_text"?: string,"motto_verse"?: string | null,"singleton"?: boolean,"strip_list_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"youth_channel_href"?: string | null,"youth_channel_label"?: string | null,"youth_eyebrow"?: string,"youth_title"?: string,"youth_video_id"?: string,"youth_when"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"motto_accent"?: string | null,"motto_eyebrow"?: string,"motto_text"?: string,"motto_verse"?: string | null,"singleton"?: boolean,"strip_list_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"youth_channel_href"?: string | null,"youth_channel_label"?: string | null,"youth_eyebrow"?: string,"youth_title"?: string,"youth_video_id"?: string,"youth_when"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "home_page_strip_list_id_fkey"
+      columns: ["strip_list_id"]
+isOneToOne: true
+      referencedRelation: "file_lists"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"menus": {
                   Row: {
                     "actions": (Database["public"]['Enums']["permission_action"])[],"area": Database["public"]['Enums']["menu_area"],"created_at": string,"created_by": string | null,"default_label": string,"id": string,"is_active": boolean,"is_locked": boolean,"key": string,"label": string | null,"parent_id": string | null,"path": string | null,"sort": number,"updated_at": string,"updated_by": string | null

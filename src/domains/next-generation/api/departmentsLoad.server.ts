@@ -4,6 +4,8 @@
 // 코드에 되돌아갈 기본값을 두지 않는다(설계 6.13) — DB 를 못 읽으면 운영에서는 직전 페이지를 유지한다.
 import 'server-only'; // 화면(클라이언트) 코드가 가져다 쓰면 빌드가 실패한다
 
+import type { Photo } from '@/domains/next-generation/components/widgets/DepartmentPage/types';
+
 import { departmentWorship } from '@/domains/home/api/worshipSchedule';
 import { loadWorshipServices } from '@/domains/home/api/worshipLoad.server';
 import { loadForPage } from '@/shared/api/loadForPage.server';
@@ -63,4 +65,19 @@ export const loadDepartmentPage = async (slug: DepartmentSlug): Promise<Departme
   const page = all?.[slug];
   if (!page) notFound();
   return { ...page, dept: { ...page.dept, worship: departmentWorship(worship, slug) } };
+};
+
+/**
+ * 홈 다음세대 별자리(2026-12-07) — 부서마다 첫 사진(도입부 사진), «다음세대 부서» 에서 바꾸면 홈에도 바뀐다(같은 캐시 · 태그).
+ * DB 를 못 읽었거나 사진이 없는 부서는 빠진다 — 화면이 그 부서의 레포 컷을 쓴다.
+ */
+export const loadDepartmentCovers = async (): Promise<
+  Partial<Record<DepartmentSlug, Photo['src']>>
+> => {
+  const all = await loadForPage(async () => unwrap(await cachedDepartments()));
+  return Object.fromEntries(
+    Object.entries(all ?? {}).flatMap(([slug, page]) =>
+      page?.photos[0] ? [[slug, page.photos[0].src]] : []
+    )
+  );
 };

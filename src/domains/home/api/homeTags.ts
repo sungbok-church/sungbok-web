@@ -3,6 +3,9 @@
 /** 홈 히어로(종류 · 대표 사진 · 유튜브) */
 export const HOME_HERO_TAG = 'home-hero';
 
+/** 홈 화면(표어 · 사진 띠 · 청년 예배 LP — 관리자 «홈») */
+export const HOME_PAGE_TAG = 'home-page';
+
 /** 홈 영상(라이브 · 최신 설교 — 유튜브 받기 결과) */
 export const HOME_VIDEO_TAG = 'home-video';
 

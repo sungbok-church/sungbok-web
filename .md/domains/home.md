@@ -46,6 +46,12 @@
 - **광고 릴 = 주일광고에 올린 최신 영상 10개**(2026-12-07 — DB `news_videos` 의 공개 주일광고, `loadLatestVideoIds`. 예전엔 임시 «예배 찬양» 재생목록). 같은 피드 캐시(1분) 안에서 읽어 주일광고를 올리면 1분 안에 홈에 보인다. 주일광고를 잠깐 못 읽으면 마지막으로 읽은 광고로 10분까지 버티고(그 뒤로는 광고만 빈다), 라이브 · 설교는 그대로 둔다.
 - 탭을 OS가 폐기한 경우는 메모리 캐시를 보장할 수 없으므로 정적 파일·CDN 캐시와 첫 화면 독립 렌더링으로 재진입 비용을 줄인다.
 
+## 홈 화면 값 (2026-12-07)
+
+- 표어 · 사진 띠 · 청년 예배 LP(영상 · 윗줄 · 제목 · 채널 칩 · 모이는 때·곳)는 관리자 «홈» 화면(DB `home_page` 한 줄 — [homePageLoad.server](../../src/domains/home/api/homePageLoad.server.ts), 태그 `home-page`, 저장하면 바로). 표어는 줄바꿈 그대로 · 색 낱말은 처음 한 곳(`mottoLines`), 사진 띠는 올린 사진으로 세 줄(`stripRows` — 둘째 · 셋째 줄은 반 · 삼분의 일만큼 돌린 순서), 비우면 레포의 사진(`HomeLead/flowPhotos`). DB 를 처음부터 못 읽으면 기본값(`HOME_PAGE_DEFAULTS` — 지금 코드의 값).
+- LP 는 예전엔 홈 히어로 «기본» 줄(`home_hero.youth_*`)에서 왔다 — 옮겼고 그 칸들은 쓰지 않는다(다음 정리 때 지운다). «모이는 때·곳» 은 LP 제목 아래 한 줄(예전엔 코드에만 있고 홈에 보이지 않던 값).
+- 다음세대 별자리 카드 사진 = 부서마다 첫 사진(«다음세대 부서», `loadDepartmentCovers` — 부서 페이지와 같은 캐시), 없는 부서는 레포의 컷.
+
 ## 교회 소식 (2026-12-07)
 
 - 홈 «교회 소식» = **성복의 뜰 + 교회앨범의 최신 공개 글**을 날짜순으로 섞어 헤드라인 1 + 카드 4([ChurchNews](../../src/domains/home/components/widgets/ChurchNews/index.tsx) · [homeNewsLoad.server](../../src/domains/home/api/homeNewsLoad.server.ts) · [homeNews](../../src/domains/home/api/homeNews.ts)). 예전엔 레포의 예시 글(`data/churchNews.ts`)이었다. 주일광고는 광고 릴과 겹쳐 넣지 않는다(설계 [2026-12-07](../specs/2026-12-07-admin-site-content-design.md) 3.3).

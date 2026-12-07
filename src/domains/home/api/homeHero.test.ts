@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { heroForToday, pickHomeHero, rowToHomeHero } from './homeHero';
+import { pickHomeHero, rowToHomeHero } from './homeHero';
 
 const B = 'https://x.supabase.co';
 const file = {
@@ -13,22 +13,14 @@ const file = {
   variants: [[640, 'home-hero/l/b.webp']],
 };
 
-const LABELS = {
-  youth_eyebrow: '● 청년 예배 · YOUTH WORSHIP',
-  youth_title: '청년 예배',
-  youth_channel_label: '청년부 유튜브 채널',
-  youth_channel_href: 'https://www.youtube.com/@allliveworship',
-};
-
 describe('rowToHomeHero — DB 의 홈 히어로 → 화면 값', () => {
-  it('사진 — 대표 사진(폭별 파일 포함) · 대체 텍스트', () => {
+  it('사진 — 대표 사진(폭별 파일 포함) · 대체 텍스트, LP 는 싣지 않는다(홈 화면 home_page 가 맡는다, 2026-12-07)', () => {
     const hero = rowToHomeHero(B, {
       kind: 'PHOTO',
       youtube_video_id: null,
-      youth_video_id: 'HYruCseVKZo',
-      ...LABELS,
       photo: { files: [file] },
     });
+    expect(hero).not.toHaveProperty('youthVideoId');
     expect(hero).toMatchObject({
       kind: 'photo',
       videoId: null,
@@ -40,8 +32,6 @@ describe('rowToHomeHero — DB 의 홈 히어로 → 화면 값', () => {
     const hero = rowToHomeHero(B, {
       kind: 'YOUTUBE',
       youtube_video_id: 'K-_StsRioZE',
-      youth_video_id: 'HYruCseVKZo',
-      ...LABELS,
       photo: { files: [{ ...file, alt: null }] },
     });
     expect(hero).toMatchObject({ kind: 'youtube', videoId: 'K-_StsRioZE', alt: '성복교회 전경' });
@@ -51,43 +41,9 @@ describe('rowToHomeHero — DB 의 홈 히어로 → 화면 값', () => {
       rowToHomeHero(B, {
         kind: 'PHOTO',
         youtube_video_id: null,
-        youth_video_id: 'HYruCseVKZo',
-        ...LABELS,
         photo: { files: [] },
       })
     ).toBeNull();
-  });
-  it('청년 예배 영상(LP) id 를 함께 싣는다 — 홈 LP 턴테이블이 이 영상을 재생한다(관리자 홈 히어로 화면에서 고친다)', () => {
-    const hero = rowToHomeHero(B, {
-      kind: 'PHOTO',
-      youtube_video_id: null,
-      youth_video_id: 'abcDEF12345',
-      ...LABELS,
-      photo: { files: [file] },
-    });
-    expect(hero?.youthVideoId).toBe('abcDEF12345');
-  });
-  it('LP 영상 위 글자 · 채널 칩 — 칩은 글자 · 주소가 있을 때만, 윗줄은 비면 빈 글자', () => {
-    const row = {
-      kind: 'PHOTO' as const,
-      youtube_video_id: null,
-      youth_video_id: 'abcDEF12345',
-      photo: { files: [file] },
-    };
-    expect(rowToHomeHero(B, { ...row, ...LABELS })?.youthLabels).toEqual({
-      eyebrow: '● 청년 예배 · YOUTH WORSHIP',
-      title: '청년 예배',
-      channel: { label: '청년부 유튜브 채널', href: 'https://www.youtube.com/@allliveworship' },
-    });
-    expect(
-      rowToHomeHero(B, {
-        ...row,
-        ...LABELS,
-        youth_eyebrow: '',
-        youth_channel_label: null,
-        youth_channel_href: null,
-      })?.youthLabels
-    ).toEqual({ eyebrow: '', title: '청년 예배', channel: null });
   });
 });
 
@@ -129,39 +85,5 @@ describe('pickHomeHero — 오늘 홈에 보일 모습(기간이 오늘을 품�
   it('«기본» 이 없으면(옮기기 전) 먼저 만든 줄(id 가 작은 쪽) · 줄이 없으면 null', () => {
     expect(pickHomeHero([hero('b', false), hero('a', false)], '2026-12-01')?.id).toBe('a');
     expect(pickHomeHero([], '2026-12-01')).toBeNull();
-  });
-});
-
-describe('heroForToday — 오늘의 모습 + LP 는 늘 «기본» 의 것(LP 는 모습마다가 아니라 사이트에 하나)', () => {
-  const row = (
-    id: string,
-    isDefault: boolean,
-    lp: string,
-    from: string | null = null,
-    until: string | null = null
-  ) => ({
-    id,
-    is_default: isDefault,
-    show_from: from,
-    show_until: until,
-    youth_video_id: lp,
-    youth_eyebrow: `${lp} 윗줄`,
-    youth_title: `${lp} 제목`,
-    youth_channel_label: null,
-    youth_channel_href: null,
-  });
-  it('기간 모습이면 첫 화면은 그 모습, LP 는 «기본»', () => {
-    const r = heroForToday(
-      [row('base', true, 'BASE'), row('xmas', false, 'OLD', '2026-12-20', '2026-12-26')],
-      '2026-12-22'
-    );
-    expect(r).toMatchObject({ id: 'xmas', youth_video_id: 'BASE', youth_title: 'BASE 제목' });
-  });
-  it('«기본» 이 없으면 고른 모습의 LP 그대로 · 줄이 없으면 null', () => {
-    expect(heroForToday([row('a', false, 'A')], '2026-12-22')).toMatchObject({
-      id: 'a',
-      youth_video_id: 'A',
-    });
-    expect(heroForToday([], '2026-12-22')).toBeNull();
   });
 });

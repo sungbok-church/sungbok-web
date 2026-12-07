@@ -35,14 +35,14 @@ describe('readPreviewMessage', () => {
 });
 
 describe('readPreviewMessage — 고치는 자리로 미리보기를 옮기기(수정 화면 C안의 탭)', () => {
-  it('정한 자리 이름만 받는다(맨 위 · LP · 부서의 정보 · 사진)', () => {
+  it('정한 자리 이름만 받는다(맨 위 · 부서의 정보 · 사진 — LP 는 홈 화면으로 옮겨 없다)', () => {
     for (const target of ['info', 'photos'])
       expect(
         readPreviewMessage({ origin: ORIGIN, data: { type: PREVIEW_SCROLL, target } }, ORIGIN)
       ).toEqual({ type: PREVIEW_SCROLL, target });
     expect(
       readPreviewMessage({ origin: ORIGIN, data: { type: PREVIEW_SCROLL, target: 'lp' } }, ORIGIN)
-    ).toEqual({ type: PREVIEW_SCROLL, target: 'lp' });
+    ).toBeNull();
     expect(
       readPreviewMessage({ origin: ORIGIN, data: { type: PREVIEW_SCROLL, target: 'top' } }, ORIGIN)
     ).toEqual({ type: PREVIEW_SCROLL, target: 'top' });

@@ -1,5 +1,10 @@
 // 다음세대 섹션 데이터 — 8개 부서를 생애주기 순으로 평탄화해 별자리에 배치한다.
 import { MINISTRIES, type Ministry } from '@/domains/home/data/ministries';
+import type { UploadedPhoto } from '@/shared/lib/photoVariant';
+import type { StaticImageData } from 'next/image';
+
+/** 부서(주소 slug — infant 등)마다 별자리 카드 사진 — 관리자 «다음세대 부서» 의 첫 사진(2026-12-07). 없는 부서는 레포의 컷 */
+export type NextGenerationCovers = Partial<Record<string, StaticImageData | UploadedPhoto>>;
 
 export const TITLE = '다음세대';
 export const EYEBROW = '● NEXT GENERATION';

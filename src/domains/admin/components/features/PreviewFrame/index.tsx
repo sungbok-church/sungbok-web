@@ -13,13 +13,8 @@ import {
   toPreviewResource,
   toPreviewSermon,
 } from '@/domains/admin/lib/preview';
-import {
-  HOME_HERO_DEFAULT_ALT,
-  type HomeHeroData,
-  YOUTH_VIDEO_DEFAULT_ID,
-} from '@/domains/home/api/homeHero';
+import { HOME_HERO_DEFAULT_ALT, type HomeHeroData } from '@/domains/home/api/homeHero';
 import { HomeHero } from '@/domains/home/components/widgets/HomeHero';
-import { TurntableStage } from '@/domains/home/components/widgets/RecentSermons/TurntableStage';
 import { formatKoTime, WORSHIP_DAY_LABEL } from '@/domains/home/api/worshipSchedule';
 import { toDepartmentPage } from '@/domains/next-generation/api/departmentPage';
 import { parseYoutubeVideoId } from '@/shared/lib/youtube';
@@ -31,18 +26,10 @@ import { BulletinPage } from '@/domains/news/components/widgets/BulletinPage';
 import { SermonWatchPage } from '@/domains/worship-video/components/features/SermonWatchPage';
 import { readSupabaseEnv } from '@/shared/api/supabase/env';
 import { useEffect, useState } from 'react';
-import { HOME_LP_STAGE } from '@/domains/home/components/widgets/RecentSermons/data';
 import { toAlbumRef, toIssueRef } from '@/domains/news/api/newsModel';
 
 /** 저장 전 값을 공개 화면 부품 그대로 — 주보는 주보 화면, 교회앨범은 앨범 화면, 주일광고 · 성복의 뜰은 «영상 한 편» 화면 */
-const Preview = ({
-  payload,
-  target,
-}: {
-  payload: PreviewPayload;
-  /** 고치는 자리(수정 화면의 탭) — 홈 히어로는 그 부분만 그린다 */
-  target: PreviewTarget | null;
-}) => {
+const Preview = ({ payload }: { payload: PreviewPayload }) => {
   if (payload.menu === 'home-hero') {
     const v = payload.values;
     const photo = v.photo ? toUploadedPhoto(readSupabaseEnv()?.url ?? '', v.photo) : null;
@@ -53,34 +40,9 @@ const Preview = ({
       photo,
       alt: v.photo?.alt || HOME_HERO_DEFAULT_ALT,
       videoId,
-      youthVideoId: parseYoutubeVideoId(v.youthVideo) ?? YOUTH_VIDEO_DEFAULT_ID,
-      youthLabels: { eyebrow: v.youthEyebrow, title: v.youthTitle, channel: v.youthChannel },
     };
-    // 고치는 부분만(2026-12-01 사용자) — «첫 화면» 탭이면 히어로만, «LP 영상» 탭이면 LP 턴테이블만, 탭이 없는 [미리보기] 창은
-    // 둘 다. LP 는 홈처럼 넓은 화면에서만 보인다 — 좁은 폭(휴대폰)에서는 빈 화면 대신 그렇다고 알린다
-    const lp = (
-      <div data-preview-target="lp">
-        <p className="text-body-sm text-b1-sub px-[6vw] py-12 text-center md:hidden">
-          LP 턴테이블은 태블릿 · PC 화면에서만 보입니다.
-        </p>
-        <div className="hidden md:block">
-          <TurntableStage
-            key={hero.youthVideoId}
-            videoId={hero.youthVideoId}
-            labels={hero.youthLabels}
-            {...HOME_LP_STAGE}
-          />
-        </div>
-      </div>
-    );
-    if (target === 'lp') return lp;
-    if (target === 'top') return <HomeHero hero={hero} />;
-    return (
-      <>
-        <HomeHero hero={hero} />
-        {lp}
-      </>
-    );
+    // 첫 화면만(LP 턴테이블은 홈 화면 home_page 로 옮겼다 — 2026-12-07)
+    return <HomeHero hero={hero} />;
   }
   if (payload.menu === 'departments') {
     const v = payload.values;
@@ -190,5 +152,5 @@ export const PreviewFrame = ({ menu }: { menu: PreviewMenu }) => {
     return () => window.removeEventListener('resize', go);
   }, [hasPayload, target]);
 
-  return payload ? <Preview payload={payload} target={target} /> : null;
+  return payload ? <Preview payload={payload} /> : null;
 };

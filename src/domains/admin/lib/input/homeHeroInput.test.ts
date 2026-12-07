@@ -20,16 +20,16 @@ const valid = {
   kind: 'PHOTO',
   photo: [photo],
   video: '',
-  youthVideo: 'https://youtu.be/HYruCseVKZo',
-  youthEyebrow: ' ● 청년 예배 · YOUTH WORSHIP ',
-  youthTitle: '청년 예배',
-  youthChannelOn: true,
-  youthChannelLabel: '청년부 유튜브 채널',
-  youthChannelHref: 'https://www.youtube.com/@allliveworship',
   updatedAt: 't1',
 };
 
 describe('homeHeroSaveSchema', () => {
+  it('LP(청년 예배 영상)는 받지 않는다 — 홈 화면(homePageInput)이 맡는다(2026-12-07)', () => {
+    const r = homeHeroSaveSchema.parse({ ...valid, youthVideo: 'https://youtu.be/HYruCseVKZo' });
+    expect(r).not.toHaveProperty('youthVideoId');
+    expect(r).not.toHaveProperty('youthVideo');
+  });
+
   it('사진 — 대표 사진 한 장(영상 칸은 비운다)', () => {
     expect(
       homeHeroSaveSchema.parse({ ...valid, video: 'https://youtu.be/K-_StsRioZE' })
@@ -59,61 +59,6 @@ describe('homeHeroSaveSchema', () => {
     expect(homeHeroSaveSchema.safeParse({ ...valid, photo: [photo, photo] }).success).toBe(false);
     const other = { ...photo, path: photo.path.replace('home-hero/', 'album/') };
     expect(homeHeroSaveSchema.safeParse({ ...valid, photo: [other] }).success).toBe(false);
-  });
-  it('청년 예배 영상(LP) — 주소나 id 를 영상 id 로, 비우거나 틀리면 칸 오류(LP 는 늘 영상이 있다)', () => {
-    expect(homeHeroSaveSchema.parse(valid).youthVideoId).toBe('HYruCseVKZo');
-    expect(homeHeroSaveSchema.parse({ ...valid, youthVideo: 'abcDEF12345' }).youthVideoId).toBe(
-      'abcDEF12345'
-    );
-    const r = homeHeroSaveSchema.safeParse({ ...valid, youthVideo: '' });
-    expect(r.error?.issues[0]).toMatchObject({
-      path: ['youthVideo'],
-      message: '청년 예배 영상의 유튜브 주소를 넣어 주세요.',
-    });
-  });
-  it('두 영상 칸이 모두 틀리면 오류를 둘 다 단다(위 칸부터)', () => {
-    const r = homeHeroSaveSchema.safeParse({
-      ...valid,
-      kind: 'YOUTUBE',
-      video: '아무 글',
-      youthVideo: '',
-    });
-    expect(r.error?.issues.map(i => i.path[0])).toEqual(['video', 'youthVideo']);
-  });
-  it('LP 영상 위 글자 — 윗줄은 비어도 되고 제목은 꼭, 앞뒤 빈칸은 지운다', () => {
-    const r = homeHeroSaveSchema.parse(valid);
-    expect(r).toMatchObject({
-      youthEyebrow: '● 청년 예배 · YOUTH WORSHIP',
-      youthTitle: '청년 예배',
-    });
-    expect(homeHeroSaveSchema.safeParse({ ...valid, youthEyebrow: '' }).success).toBe(true);
-    const noTitle = homeHeroSaveSchema.safeParse({ ...valid, youthTitle: ' ' });
-    expect(noTitle.error?.issues[0]).toMatchObject({
-      path: ['youthTitle'],
-      message: 'LP 영상 제목을 넣어 주세요.',
-    });
-    expect(homeHeroSaveSchema.safeParse({ ...valid, youthTitle: '가'.repeat(41) }).success).toBe(
-      false
-    );
-  });
-  it('채널 칩 — 켜면 글자 · https 주소 꼭, 끄면 둘 다 비운다(null)', () => {
-    expect(homeHeroSaveSchema.parse(valid).youthChannel).toEqual({
-      label: '청년부 유튜브 채널',
-      href: 'https://www.youtube.com/@allliveworship',
-    });
-    expect(
-      homeHeroSaveSchema.parse({ ...valid, youthChannelOn: false, youthChannelLabel: '' })
-        .youthChannel
-    ).toBeNull();
-    const bad = homeHeroSaveSchema.safeParse({
-      ...valid,
-      youthChannelHref: 'youtube.com/x',
-      youthChannelLabel: '',
-    });
-    expect(bad.error?.issues.map(i => [i.path[0], i.message])).toEqual([
-      ['youthChannelLabel', '채널 칩 글자를 넣어 주세요.'],
-      ['youthChannelHref', 'https:// 로 시작하는 주소를 넣어 주세요.'],
-    ]);
   });
 });
 

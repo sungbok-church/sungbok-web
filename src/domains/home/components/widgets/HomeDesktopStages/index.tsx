@@ -1,6 +1,7 @@
 'use client';
 
-import type { HomeHeroLabels } from '@/domains/home/api/homeHero';
+import type { HomePageData } from '@/domains/home/api/homePage';
+import type { NextGenerationCovers } from '@/domains/home/components/widgets/NextGeneration/data';
 import { SKY_BG } from '@/domains/home/components/widgets/NextGeneration/sky';
 import { HOME_LP_STAGE } from '@/domains/home/components/widgets/RecentSermons/data';
 import { useMediaQuery } from '@/shared/lib/hooks/useMediaQuery';
@@ -46,11 +47,12 @@ const NextGeneration = dynamic(
  * 첫 화면 아래(예배 시간 · 영상 · 공지 다음)라 서버 HTML 은 빈 자리만 그린다.
  */
 export const HomeDesktopStages = ({
-  youthVideoId,
-  youthLabels,
+  youth,
+  covers,
 }: {
-  youthVideoId: string;
-  youthLabels: HomeHeroLabels;
+  youth: HomePageData['youth'];
+  /** 다음세대 별자리 카드 사진 — 부서(주소 slug)마다 첫 사진, 없으면 레포의 부서 컷 */
+  covers: NextGenerationCovers;
 }) => {
   const wide = useMediaQuery('(min-width: 768px)');
   return (
@@ -59,13 +61,14 @@ export const HomeDesktopStages = ({
         <>
           {/* 청년 예배 영상 — LP 턴테이블. 같은 화면이 다른 영상을 받으면 새로 그린다(플레이어 준비 상태가 앞 영상 것으로 남지 않게) */}
           <TurntableStage
-            key={youthVideoId}
-            videoId={youthVideoId}
-            labels={youthLabels}
+            key={youth.videoId}
+            videoId={youth.videoId}
+            labels={youth.labels}
+            when={youth.when}
             {...HOME_LP_STAGE}
           />
           {/* 다음세대 — LP 어둠 연속 → 여명. 밤하늘 별자리 + 커서 추종 카드 */}
-          <NextGeneration />
+          <NextGeneration covers={covers} />
         </>
       ) : (
         <>

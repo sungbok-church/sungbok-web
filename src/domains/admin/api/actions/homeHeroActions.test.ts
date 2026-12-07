@@ -69,12 +69,6 @@ const input = {
   kind: 'YOUTUBE',
   photo: [photo],
   video: 'https://youtu.be/K-_StsRioZE',
-  youthVideo: 'https://www.youtube.com/watch?v=abcDEF12345',
-  youthEyebrow: '● 청년 예배',
-  youthTitle: '청년 예배',
-  youthChannelOn: true,
-  youthChannelLabel: '청년부 유튜브 채널',
-  youthChannelHref: 'https://www.youtube.com/@allliveworship',
   updatedAt: 't1',
 };
 const columns = {
@@ -83,11 +77,6 @@ const columns = {
   show_until: '2026-12-26',
   kind: 'YOUTUBE',
   youtube_video_id: 'K-_StsRioZE',
-  youth_video_id: 'abcDEF12345',
-  youth_eyebrow: '● 청년 예배',
-  youth_title: '청년 예배',
-  youth_channel_label: '청년부 유튜브 채널',
-  youth_channel_href: 'https://www.youtube.com/@allliveworship',
 };
 
 beforeEach(() => {
@@ -112,30 +101,20 @@ describe('saveHomeHero — 한 모습 고치기', () => {
       [expect.objectContaining({ path: photo.path })],
       LIST
     );
-    // LP(youth_*) 칸은 «기본» 이 아니면 적지 않는다
-    const own = Object.fromEntries(
-      Object.entries(columns).filter(([k]) => !k.startsWith('youth_'))
-    );
     expect(m.versioned).toHaveBeenCalledWith(expect.anything(), 'home_hero', HERO, 't1', {
-      ...own,
+      ...columns,
       photo_list_id: 'L-keep',
     });
     expect(res).toMatchObject({ ok: true });
     expect(m.updateTag).toHaveBeenCalledWith('home-hero');
     expect(m.revalidatePath).toHaveBeenCalledWith('/admin/home-hero', 'layout');
   });
-  it('LP 는 «기본» 줄에서만 고친다 — 다른 히어로에 숨겨 온 LP 값을 적지 않는다(이력에 거짓 «LP 바뀜» 이 남지 않게)', async () => {
+  it('LP(youth_*) 칸은 적지 않는다 — 홈 화면(home_page)이 맡는다(2026-12-07)', async () => {
+    m.row = { ...m.row!, is_default: true };
     await saveHomeHero(HERO, input);
     expect(Object.keys(m.versioned.mock.calls[0][4]).filter(k => k.startsWith('youth_'))).toEqual(
       []
     );
-    m.versioned.mockClear();
-    m.row = { ...m.row!, is_default: true };
-    await saveHomeHero(HERO, input);
-    expect(m.versioned.mock.calls[0][4]).toMatchObject({
-      youth_video_id: columns.youth_video_id,
-      youth_title: columns.youth_title,
-    });
   });
   it('«기본» 에는 기간을 저장하지 않는다(늘 보이는 모습)', async () => {
     m.row = { ...m.row!, is_default: true };

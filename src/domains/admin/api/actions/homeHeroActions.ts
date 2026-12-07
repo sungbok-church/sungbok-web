@@ -36,15 +36,8 @@ const ownColumns = (v: Input) => ({
   kind: v.kind,
   youtube_video_id: v.videoId,
 });
-/** LP(홈 턴테이블) 칸 — 사이트에 하나라 «기본» 줄에서만 고친다 */
-const lpColumns = (v: Input) => ({
-  youth_video_id: v.youthVideoId,
-  youth_eyebrow: v.youthEyebrow,
-  youth_title: v.youthTitle,
-  youth_channel_label: v.youthChannel?.label ?? null,
-  youth_channel_href: v.youthChannel?.href ?? null,
-});
-const toColumns = (v: Input) => ({ ...ownColumns(v), ...lpColumns(v) });
+/** LP(홈 턴테이블)는 홈 화면(home_page)이 맡는다(2026-12-07) — youth_* 칸은 적지 않는다 */
+const toColumns = ownColumns;
 
 /** 한 모습 고치기 — 화면을 연 뒤 바뀌었으면 «충돌». «기본» 에는 기간을 저장하지 않는다 */
 export const saveHomeHero = async (
@@ -72,7 +65,7 @@ export const saveHomeHero = async (
   // 이 히어로의 이력에 «바뀜» 으로 남는다(2026-12-01 리뷰). «기본» 으로 정할 때 LP 는 앞 «기본» 에서 이어받는다
   const res = await updateVersioned(supabase, 'home_hero', row.id, input.data.updatedAt, {
     ...ownColumns(input.data),
-    ...(row.is_default ? { ...lpColumns(input.data), show_from: null, show_until: null } : {}),
+    ...(row.is_default ? { show_from: null, show_until: null } : {}),
     photo_list_id: list.data.listId,
   });
   if (res.ok) changed();
@@ -141,9 +134,7 @@ export const duplicateHomeHero = async (rawId: unknown): Promise<ActionResult<{ 
   const supabase = await createSupabaseServerClient();
   const { data: source } = await supabase
     .from('home_hero')
-    .select(
-      'name, kind, photo_list_id, youtube_video_id, youth_video_id, youth_eyebrow, youth_title, youth_channel_label, youth_channel_href'
-    )
+    .select('name, kind, photo_list_id, youtube_video_id')
     .eq('id', id.data)
     .maybeSingle();
   if (!source) return fail('NOT_FOUND');

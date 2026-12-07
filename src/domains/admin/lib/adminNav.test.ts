@@ -324,3 +324,46 @@ describe('navRows', () => {
     expect(navSection({ key: 'admin-people', label: '사용자 · 권한', items: [] })).toBe('manage');
   });
 });
+
+describe('첫 화면(홈 히어로) — 왼쪽 메뉴에는 없고 «홈» 아래(2026-12-07)', () => {
+  const menus = [
+    menu({ id: 'd', key: 'dashboard', defaultLabel: '대시보드', path: '/admin', sort: 0 }),
+    menu({ id: 'h', key: 'home', defaultLabel: '홈', path: '/admin/home', sort: 5 }),
+    menu({
+      id: 'hh',
+      key: 'home-hero',
+      defaultLabel: '첫 화면',
+      path: '/admin/home-hero',
+      sort: 10,
+    }),
+  ];
+  const nav = buildAdminNav(menus, read('home', 'home-hero'));
+
+  it('왼쪽 메뉴에 그리지 않는다', () => {
+    expect(NAV_HIDDEN.has('home-hero')).toBe(true);
+    expect(flattenNav(nav).map(i => i.key)).toEqual(['dashboard', 'home']);
+  });
+
+  it('«홈» 권한 없이 첫 화면 권한만 있으면 첫 화면을 그린다 — 들어갈 길이 없어지지 않게', () => {
+    const only = buildAdminNav(menus, read('home-hero'));
+    expect(flattenNav(only).map(i => i.key)).toEqual(['dashboard', 'home-hero']);
+  });
+
+  it('첫 화면 화면들에서는 «홈» 이 켜진다', () => {
+    expect(activeNavItem('/admin/home-hero', flattenNav(nav))?.key).toBe('home');
+    expect(activeNavItem('/admin/home-hero/abc/edit', flattenNav(nav))?.key).toBe('home');
+  });
+
+  it('경로는 홈 › 첫 화면 › …', () => {
+    expect(buildBreadcrumbs('/admin/home-hero', nav)).toEqual([
+      { label: '홈', href: '/admin/home' },
+      { label: '첫 화면', href: '/admin/home-hero' },
+    ]);
+    expect(buildBreadcrumbs('/admin/home-hero/abc/edit', nav)).toEqual([
+      { label: '홈', href: '/admin/home' },
+      { label: '첫 화면', href: '/admin/home-hero' },
+      { label: '상세', href: '/admin/home-hero/abc' },
+      { label: '수정' },
+    ]);
+  });
+});

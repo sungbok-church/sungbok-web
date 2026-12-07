@@ -21,7 +21,7 @@ export const PREVIEW_VALUES = 'admin:preview-values';
 /** 고치는 자리로 옮기기(화면 → 틀) — 수정 화면 C안에서 탭을 바꾸면 미리보기가 그 자리로 간다 */
 export const PREVIEW_SCROLL = 'admin:preview-scroll';
 /** 옮길 수 있는 자리 — 맨 위 · LP 턴테이블(홈 히어로) · 정보 · 사진(다음세대 부서). 공개 화면의 data-preview-target */
-export const PREVIEW_TARGETS = ['top', 'lp', 'info', 'photos'] as const;
+export const PREVIEW_TARGETS = ['top', 'info', 'photos'] as const;
 export type PreviewTarget = (typeof PREVIEW_TARGETS)[number];
 
 /** 미리보기 폭 — 실제 기기처럼 배치가 바뀌게 틀의 폭을 바꾼다 */
@@ -82,11 +82,6 @@ export type HomeHeroPreviewValues = {
   kind: 'PHOTO' | 'YOUTUBE';
   photo: FileItem | null;
   video: string;
-  /** LP 영상(유튜브 주소 · 글자 그대로) — 틀이 영상 id 로 바꾼다. 채널 칩은 끄면 null */
-  youthVideo: string;
-  youthEyebrow: string;
-  youthTitle: string;
-  youthChannel: { label: string; href: string } | null;
 };
 
 /** 메뉴마다 보내는 값 */

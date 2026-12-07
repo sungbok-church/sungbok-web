@@ -4,6 +4,7 @@ import {
   CalendarClockIcon,
   FileTextIcon,
   HouseIcon,
+  ImageIcon,
   BadgeCheckIcon,
   ImagesIcon,
   LayoutDashboardIcon,
@@ -36,8 +37,9 @@ export const MENU_ICONS: Record<string, LucideIcon> = {
   garden: BookOpenIcon,
   album: ImagesIcon,
   resources: FileTextIcon,
-  // «홈» — 지금은 홈 히어로 화면(묶음 밖 한 줄)
-  'home-hero': HouseIcon,
+  // «홈»(묶음 밖 한 줄) · 첫 화면(홈 히어로 — 왼쪽 메뉴에는 없다, 권한 표 · 메뉴 찾기)
+  home: HouseIcon,
+  'home-hero': ImageIcon,
   departments: SproutIcon,
   worship: CalendarClockIcon,
   brand: BadgeCheckIcon,

@@ -51,7 +51,17 @@ const ROOT = '/admin';
  * 메뉴 행은 남긴다: DB 의 행 권한 규칙과 그룹 · 권한 화면이 이 메뉴의 권한(만들기 · 고치기 · 지우기)을 본다.
  * 주소(/admin/categories · /admin/codes)는 남아 있다 — 개발자가 잠긴 코드 묶음을 볼 때.
  */
-export const NAV_HIDDEN: ReadonlySet<string> = new Set(['categories', 'codes']);
+export const NAV_HIDDEN: ReadonlySet<string> = new Set(['categories', 'codes', 'home-hero']);
+
+/**
+ * 왼쪽 메뉴에 없는 화면이 속한 메뉴(2026-12-07) — 첫 화면(홈 히어로)은 «홈» 화면 1번 구역에서 들어간다. 그 화면들에서는 «홈» 이
+ * 켜지고 경로는 «홈 › 첫 화면 › …».
+ */
+const NAV_UNDER: Readonly<Record<string, { parent: string; label: string }>> = {
+  [`${ROOT}/home-hero`]: { parent: `${ROOT}/home`, label: '첫 화면' },
+};
+const underOf = (pathname: string) =>
+  Object.entries(NAV_UNDER).find(([href]) => pathname === href || pathname.startsWith(`${href}/`));
 
 export const can = (perms: readonly Permission[], menuKey: string, action: PermissionAction) =>
   perms.some(p => p.menuKey === menuKey && p.action === action);
@@ -76,7 +86,8 @@ export const buildAdminNav = (
   const visible = (m: MenuRow): m is MenuRow & { path: string } =>
     m.isActive &&
     m.path !== null &&
-    !NAV_HIDDEN.has(m.key) &&
+    // 첫 화면은 «홈» 화면에서 들어가므로 숨긴다 — 단 «홈» 권한 없이 첫 화면 권한만 있으면 그린다(들어갈 길이 없어지지 않게)
+    (!NAV_HIDDEN.has(m.key) || (m.key === 'home-hero' && !can(perms, 'home', 'READ'))) &&
     (!ready || ready.has(m.key)) &&
     (m.key === DASHBOARD || can(perms, m.key, 'READ'));
   const toItem = (m: MenuRow & { path: string }): AdminNavItem => ({
@@ -186,12 +197,16 @@ export const flattenNav = (groups: readonly AdminNavGroup[]): AdminNavItem[] =>
  * 지금 주소가 속한 메뉴. 등록·수정 같은 하위 주소(`/admin/bulletin/new`)에서도 그 메뉴가 켜진다.
  * 첫 화면(`/admin`)은 자기 주소일 때만 — 모든 관리자 주소가 `/admin` 으로 시작하기 때문이다.
  */
-export const activeNavItem = (pathname: string, items: AdminNavItem[]): AdminNavItem | undefined =>
-  items.find(item =>
-    item.href === ROOT
-      ? pathname === ROOT
-      : pathname === item.href || pathname.startsWith(`${item.href}/`)
+export const activeNavItem = (
+  pathname: string,
+  items: AdminNavItem[]
+): AdminNavItem | undefined => {
+  const under = underOf(pathname);
+  const path = under ? under[1].parent : pathname;
+  return items.find(item =>
+    item.href === ROOT ? path === ROOT : path === item.href || path.startsWith(`${item.href}/`)
   );
+};
 
 export type Crumb = { label: string; href?: string };
 
@@ -206,12 +221,16 @@ export const buildBreadcrumbs = (pathname: string, nav: readonly AdminNavGroup[]
   const crumbs: Crumb[] = [];
   if (group.label) crumbs.push({ label: group.label });
   crumbs.push({ label: item.label, href: item.href });
-  const [first, second] = pathname.slice(item.href.length).split('/').filter(Boolean);
+  // 왼쪽 메뉴에 없는 화면(첫 화면) — 그 화면의 칸을 하나 더 두고, 그 아래를 센다
+  const under = underOf(pathname);
+  const base = under ? under[0] : item.href;
+  if (under) crumbs.push({ label: under[1].label, href: under[0] });
+  const [first, second] = pathname.slice(base.length).split('/').filter(Boolean);
   if (first === 'new') crumbs.push({ label: '새로 만들기' });
   // 한 화면짜리 메뉴(홈 히어로 · 예배 시간표) — 메뉴 주소가 보기, 그 아래 edit 가 고치기(2026-12-01)
   else if (first === 'edit') crumbs.push({ label: '수정' });
   else if (first && second === 'edit') {
-    crumbs.push({ label: '상세', href: `${item.href}/${first}` }, { label: '수정' });
+    crumbs.push({ label: '상세', href: `${base}/${first}` }, { label: '수정' });
   } else if (first) crumbs.push({ label: '상세' });
   return crumbs;
 };

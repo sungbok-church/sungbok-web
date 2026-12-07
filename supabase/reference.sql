@@ -78,8 +78,10 @@ on conflict do nothing;
 with spec (key, parent_key, default_label, path, sort, is_locked, actions) as (
   values
     ('dashboard',            null, '대시보드',      '/admin',           0,  true,  '{}'::public.permission_action[]),
-    -- «홈» — 지금은 홈 히어로 화면(4단계에서 홈 화면으로 바뀐다)
-    ('home-hero',            null, '홈 히어로',     '/admin/home-hero', 10, false, '{READ,CREATE,UPDATE,DELETE,HISTORY}'),
+    -- «홈» — 홈 화면(구역 지도 · 표어 · 사진 띠 · LP, 2026-12-07)
+    ('home',                 null, '홈',            '/admin/home',      5,  false, '{READ,UPDATE,HISTORY}'),
+    -- 첫 화면(홈 히어로의 여러 모습) — 왼쪽 메뉴에는 없다(adminNav 의 NAV_HIDDEN), 홈 화면 1번 구역에서 들어간다
+    ('home-hero',            null, '첫 화면',       '/admin/home-hero', 10, false, '{READ,CREATE,UPDATE,DELETE,HISTORY}'),
     ('site-worship',         null, '예배',          null,               30, false, '{}'),
     ('site-next-generation', null, '다음세대',      null,               40, false, '{}'),
     ('site-news',            null, '교회소식',      null,               50, false, '{}'),
@@ -215,6 +217,31 @@ on conflict (area, key) do update set
   is_active     = public.menus.is_active or excluded.is_locked;
 
 -- ----------------------------------------------------------------------------
+-- 홈 화면 한 줄(2026-12-07) — 없을 때만 만든다. LP 칸은 홈 히어로 «기본» 줄의 값을 옮긴다(없으면 표의 기본값).
+-- ----------------------------------------------------------------------------
+
+-- 홈 화면이 처음 생길 때 한 번만(아래 home_page 줄이 아직 없을 때) — 첫 화면(홈 히어로)을 볼 · 고칠 수 있던 그룹에 홈 화면도
+-- 같은 만큼(2026-12-07). 뒤에 화면에서 «홈» 권한을 빼도 다음 마이그레이션이 되살리지 않는다.
+insert into public.group_permissions (group_id, menu_id, action)
+select gp.group_id, home.id, gp.action
+  from public.group_permissions gp
+  join public.menus hero on hero.id = gp.menu_id and hero.area = 'ADMIN' and hero.key = 'home-hero'
+  join public.menus home on home.area = 'ADMIN' and home.key = 'home'
+ where gp.action in ('READ', 'UPDATE', 'HISTORY')
+   and not exists (select 1 from public.home_page)
+on conflict do nothing;
+
+insert into public.home_page (youth_video_id, youth_eyebrow, youth_title, youth_channel_label, youth_channel_href)
+select coalesce(h.youth_video_id, 'HYruCseVKZo'),
+       coalesce(h.youth_eyebrow, '● 청년 예배 · YOUTH WORSHIP'),
+       coalesce(h.youth_title, '청년 예배'),
+       case when h.id is null then '청년부 유튜브 채널' else h.youth_channel_label end,
+       case when h.id is null then 'https://www.youtube.com/@allliveworship' else h.youth_channel_href end
+  from (select 1) as one
+  left join public.home_hero h on h.is_default
+ where not exists (select 1 from public.home_page);
+
+-- ----------------------------------------------------------------------------
 -- 예배 시간표 처음 줄(2026-11-30 — 코드의 표를 옮긴다). 표가 비어 있을 때만 넣는다(화면에서 고친 값을 덮지 않는다).
 -- 부서가 비면 장년 예배. 순서(sort)는 무리(장년 · 부서) 안의 순서.
 -- ----------------------------------------------------------------------------
@@ -301,7 +328,7 @@ select c.id, m.id, a.action
   cross join lateral unnest(m.actions) as a (action)
  where m.area = 'ADMIN'
    and (
-     m.key in ('home-hero', 'worship', 'departments', 'announcements', 'bulletin', 'garden', 'album',
+     m.key in ('home', 'home-hero', 'worship', 'departments', 'announcements', 'bulletin', 'garden', 'album',
                'resources', 'newcomers')
      or (m.key = 'categories' and a.action in ('READ', 'CREATE', 'UPDATE'))
    );

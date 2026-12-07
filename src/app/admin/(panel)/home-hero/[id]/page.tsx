@@ -1,7 +1,7 @@
 import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
-import { loadAdminHomeHero, loadAdminHomeHeroes } from '@/domains/admin/api/server/homeHero.server';
+import { loadAdminHomeHero } from '@/domains/admin/api/server/homeHero.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
 import { DetailWithPreview } from '@/domains/admin/components/features/Detail/DetailWithPreview';
 import { RecordMeta } from '@/domains/admin/components/features/Detail/RecordMeta';
@@ -32,14 +32,11 @@ const homeHeroView = async (params: Params) => {
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
   const supabase = await createSupabaseServerClient();
-  const [ctx, hero, heroes] = await Promise.all([
+  const [ctx, hero] = await Promise.all([
     requirePermission('home-hero', 'READ'),
     loadAdminHomeHero(supabase, id),
-    loadAdminHomeHeroes(supabase),
   ]);
   if (!hero) return <MissingItem back={{ href: '/admin/home-hero', label: '목록으로' }} />;
-  // LP 영상은 사이트에 하나(«기본» 줄) — 미리보기 · 기록은 «기본» 의 LP
-  const base = hero.isDefault ? hero : (heroes.find(h => h.isDefault) ?? hero);
   const names = await actorNameMap(supabase, [hero.createdBy, hero.updatedBy]);
   const title = hero.name;
   const when = hero.isDefault
@@ -47,10 +44,6 @@ const homeHeroView = async (params: Params) => {
     : hero.showFrom && hero.showUntil
       ? `${hero.showFrom} ~ ${hero.showUntil}`
       : '준비 중 — 보이지 않음';
-  const channel =
-    base.youthChannelLabel && base.youthChannelHref
-      ? { label: base.youthChannelLabel, href: base.youthChannelHref }
-      : null;
   const link = (id: string) => (
     <a
       href={`https://www.youtube.com/watch?v=${id}`}
@@ -110,10 +103,6 @@ const homeHeroView = async (params: Params) => {
                   kind: hero.kind,
                   photo: hero.photo[0],
                   video: hero.videoId ?? '',
-                  youthVideo: base.youthVideoId,
-                  youthEyebrow: base.youthEyebrow,
-                  youthTitle: base.youthTitle,
-                  youthChannel: channel,
                 },
               }
             : null
@@ -123,35 +112,6 @@ const homeHeroView = async (params: Params) => {
           { label: '보이는 때', value: when },
           { label: '종류', value: hero.kind === 'YOUTUBE' ? '유튜브 영상' : '사진' },
           ...(hero.videoId ? [{ label: '첫 화면 영상', value: link(hero.videoId) }] : []),
-          {
-            label: 'LP 영상',
-            value: hero.isDefault ? link(base.youthVideoId) : '기본 히어로의 LP 를 함께 씁니다',
-          },
-          ...(hero.isDefault
-            ? [
-                { label: 'LP 윗줄', value: base.youthEyebrow || '없음' },
-                { label: 'LP 제목', value: base.youthTitle },
-              ]
-            : []),
-          ...(hero.isDefault
-            ? [
-                {
-                  label: '채널 칩',
-                  value: channel ? (
-                    <a
-                      href={channel.href}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="break-all underline-offset-4 hover:underline"
-                    >
-                      {channel.label}
-                    </a>
-                  ) : (
-                    '끔'
-                  ),
-                },
-              ]
-            : []),
         ]}
         meta={
           <RecordMeta
