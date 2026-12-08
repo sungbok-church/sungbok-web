@@ -2,7 +2,7 @@ import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { can } from '@/domains/admin/lib/adminNav';
 import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
-import { DEPARTMENTS } from '@/domains/admin/lib/input/userInput';
+import { DEPARTMENTS } from '@/domains/admin/lib/departments';
 import { canEditUser } from '@/domains/admin/lib/userAccess';
 import { type DetailItem, DetailList } from '@/domains/admin/components/features/Detail/DetailList';
 import { ListNav } from '@/domains/admin/components/features/Detail/ListNav';

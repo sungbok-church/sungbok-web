@@ -17,6 +17,7 @@ import {
 } from '@/domains/admin/components/features/StatusBadge';
 import { coverFile, LIST_COVER, LIST_COVER_TABLE } from '@/domains/admin/lib/listThumb';
 import { ItemEditDialog } from '@/domains/admin/components/widgets/ItemEditDialog';
+import { readItems } from '@/domains/admin/components/widgets/ItemGroups';
 import { ContentRowActions } from '@/domains/admin/components/widgets/ContentRowActions';
 import { can } from '@/domains/admin/lib/adminNav';
 import { formatAdminTime } from '@/domains/admin/lib/adminTime';
@@ -35,6 +36,8 @@ export const instant = true;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 const PATH = '/admin/album';
+/** «분류 편집» 창이 고칠 묶음 */
+const EDIT_GROUPS = [{ key: 'ALBUM_CATEGORY', name: '분류' }];
 
 // 교회앨범 목록(설계 6.10) — 최신 등록부터(공개 화면과 같은 순서). 조건: 분류 · 상태 · 삭제된 항목, 검색어는 제목.
 export default function AdminAlbumPage({ searchParams }: { searchParams: SearchParams }) {
@@ -88,7 +91,16 @@ const albumList = async (searchParams: SearchParams) => {
   if (query.q) req = req.or(orIlike(['title'], query.q));
   if (category) req = req.eq('category_id', category);
   if (status === 'DRAFT' || status === 'PUBLISHED') req = req.eq('status', status);
-  const [ctx, { data, count }] = await Promise.all([requirePermission('album', 'READ'), req]);
+  // «분류 편집» 창의 줄도 목록과 함께 읽는다(창 부품이 따로 읽으면 목록이 그것을 기다린다 — ItemEditDialog)
+  const [ctx, { data, count }, editItems] = await Promise.all([
+    requirePermission('album', 'READ'),
+    req,
+    readItems(
+      supabase,
+      'categories',
+      EDIT_GROUPS.map(g => g.key)
+    ),
+  ]);
   const canCreate = can(ctx.permissions, 'album', 'CREATE');
   // 줄 끝 «⋯» 작업 메뉴(ContentRowActions — 수정 · 휴지통으로 · 복구)
   const canUpdate = can(ctx.permissions, 'album', 'UPDATE');
@@ -157,7 +169,9 @@ const albumList = async (searchParams: SearchParams) => {
         actions={
           <ItemEditDialog
             kind="categories"
-            groups={[{ key: 'ALBUM_CATEGORY', name: '분류' }]}
+            groups={EDIT_GROUPS}
+            items={editItems}
+            permissions={ctx.permissions}
             title="분류 편집"
             noun="분류"
           />

@@ -10,7 +10,7 @@ import {
   TABLE_LABELS,
 } from './auditLabels';
 import { ACTION_LABELS } from './permissionMatrix';
-import { DEPARTMENTS } from './input/userInput';
+import { DEPARTMENTS } from './departments';
 import { WORSHIP_DAY_LABEL } from '@/domains/home/api/worshipSchedule';
 
 export type ChangeLine = { field: string; before: string; after: string };

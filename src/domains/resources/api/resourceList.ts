@@ -5,7 +5,7 @@ import { storageDownloadUrl } from '@/shared/lib/storageUrl';
 import { includesAtBoundary, verseForm } from '@/shared/lib/verseSearch';
 
 import { RESOURCE_SECTIONS } from '../config/resourceSections';
-import type { Resource, ResourceSection } from './resource.types';
+import type { Resource, ResourceRef, ResourceSection } from './resource.types';
 import { dotDate } from '@/shared/lib/seoulDate';
 
 export type ResourceQuery = {
@@ -21,10 +21,10 @@ export type FilterOption = { value: string; label: string };
 export const NO_YEAR = '연도 미표기';
 
 /** 정렬·연도의 기준 — 사용 날짜, 없으면 연도. 둘 다 없으면 ''(맨 뒤). 저장소(resourceRepository)도 이 기준으로 세운다. */
-export const dateKey = (r: Resource) => r.date ?? r.year ?? '';
+export const dateKey = (r: ResourceRef) => r.date ?? r.year ?? '';
 
 // 칩이 가르는 기준 — 주일은 연도(한 강해가 몇 해씩 이어져 묶음 이름으로는 갈리지 않는다), 그 밖은 묶음 이름
-const filterKey = (r: Resource) =>
+const filterKey = (r: ResourceRef) =>
   r.section === 'sunday' ? dateKey(r).slice(0, 4) || NO_YEAR : r.group;
 
 /**
@@ -34,7 +34,7 @@ const filterKey = (r: Resource) =>
  */
 export const filterOptions = (
   section: ResourceSection,
-  resources: readonly Resource[]
+  resources: readonly ResourceRef[]
 ): FilterOption[] => {
   if (section === 'sunday') {
     const years = [...new Set(resources.map(filterKey))];
@@ -54,14 +54,14 @@ export const filterOptions = (
 };
 
 /** 묶음 표시 — 주일은 «사도행전 강해 66회», 그 밖은 묶음 이름(제목에 회차가 들어 있다). */
-export const groupLabel = (r: Resource): string =>
+export const groupLabel = (r: ResourceRef): string =>
   r.section === 'sunday' && r.episode !== undefined ? `${r.group} ${r.episode}회` : r.group;
 
 /** 날짜 표시 — 사용 날짜는 «2026.10.25», 연도만 알면 «2025년», 둘 다 모르면 ''(줄에서 뺀다). 관리자 목록도 같은 표기 */
 export const whenLabel = (date?: string | null, year?: string | number | null): string =>
   date ? dotDate(date) : year ? `${year}년` : '';
 
-export const dateLabel = (r: Resource): string => whenLabel(r.date, r.year);
+export const dateLabel = (r: ResourceRef): string => whenLabel(r.date, r.year);
 
 /** 결과 수(«N개») 앞에 붙는 말 — 검색 중이면 «검색 결과», 칩만 골랐으면 그 칩 이름, 조건이 없으면 «전체». */
 export const countLabel = (query: ResourceQuery, options: readonly FilterOption[]): string => {
@@ -70,7 +70,7 @@ export const countLabel = (query: ResourceQuery, options: readonly FilterOption[
 };
 
 /** 문서 열람 페이지의 제목 — «자료 제목 | 주일 설교 시트지 | 성복교회». 자료를 못 찾았으면 분류 이름부터. */
-export const documentTitle = (section: ResourceSection, r?: Resource): string =>
+export const documentTitle = (section: ResourceSection, r?: ResourceRef): string =>
   [r?.title, RESOURCE_SECTIONS[section].title, '성복교회'].filter(Boolean).join(' | ');
 
 /** 영상 버튼 문구 — 사이트 안의 설교 페이지는 «설교 영상 보기», 유튜브는 «유튜브에서 보기». 여러 개면 번호를 붙인다. */
@@ -82,7 +82,7 @@ const squash = (v: string) => v.toLowerCase().replace(/\s/g, '');
 
 // 찾는 대상 글 — 칸마다 공백을 지워 한 줄로 잇는다(칸 사이는 빈칸: 낱말이 두 칸에 걸쳐 맞지 않게).
 // 묶음과 회차는 한 칸으로 — «강해66회» 처럼 붙여 쳐도 찾고, 회차가 안 보이는 분류에서도 회차로 찾을 수 있다.
-const searchText = (r: Resource): string =>
+const searchText = (r: ResourceRef): string =>
   [
     `${r.group}${r.episode !== undefined ? ` ${r.episode}회` : ''}`,
     r.title,
@@ -99,7 +99,7 @@ const searchText = (r: Resource): string =>
  * «성령의 능력, 성령의 열매 9» 를 찾는다). 낱말은 친 그대로, 또는 본문 표기로 바꿔(«13장» → «13:») 찾는다 —
  * 예배 설교 목록과 같은 규칙(shared/lib/verseSearch). 숫자로 시작하는 낱말은 앞이 숫자가 아닌 자리에서만 맞는다.
  */
-const matches = (r: Resource, q: string): boolean => {
+const matches = (r: ResourceRef, q: string): boolean => {
   const text = searchText(r);
   const verseText = verseForm(text);
   // «13장 4절» 처럼 띄어 친 장·절은 낱말로 가르기 전에 한 덩이(«13:4»)로 만든다
@@ -112,7 +112,10 @@ const matches = (r: Resource, q: string): boolean => {
 };
 
 /** 검색·칩으로 거르고 정렬한다. 날짜도 연도도 모르는 자료는 어느 정렬에서나 맨 뒤. 받은 배열은 바꾸지 않는다. */
-export const findResources = (resources: readonly Resource[], query: ResourceQuery): Resource[] => {
+export const findResources = <T extends ResourceRef>(
+  resources: readonly T[],
+  query: ResourceQuery
+): T[] => {
   const q = query.q.trim();
   const list = resources.filter(
     r => (!query.filter || filterKey(r) === query.filter) && (!q || matches(r, q))

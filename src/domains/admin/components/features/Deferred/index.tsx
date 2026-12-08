@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
+import { type ReactNode, Suspense, startTransition, useEffect, useRef, useState } from 'react';
 
 type Props = { content: Promise<ReactNode>; fallback: ReactNode };
 
@@ -21,7 +21,10 @@ const Arrive = ({ content, fallback }: Props) => {
     const at = committed.current;
     content.then(
       node => {
-        if (live) setShown({ node, path: at });
+        // 전환으로 바꾼다 — 받은 내용 안에서 아직 덜 온 것(늦게 오는 서버 부품 · 처음 쓰는 화면 코드 조각)이 있으면 React 가 바깥
+        // <Suspense> 의 뼈대로 되돌렸다가 «한 번 보인 뼈대는 0.3초» 규칙으로 내용을 늦게 보였다(2026-12-08 로컬 실측 — 데이터는
+        // 0.03초에 왔는데 0.35초). 전환이면 지금 보이는 것(뼈대)을 그대로 두고 다 오면 바로 바꾼다
+        if (live) startTransition(() => setShown({ node, path: at }));
       },
       error => {
         if (live) setFailure({ error });
@@ -45,7 +48,8 @@ const Arrive = ({ content, fallback }: Props) => {
  * 같은 부품이 다른 경로에 남는 경우를 막아 둔다).
  * 받지 못하면 그 오류를 던진다(권한이 없으면 받는 쪽이 «없음» 으로 끊는다).
  * 바깥 <Suspense> 는 경로를 모르는 때(빌드 때 미리 만드는 틀 — 글 id 가 든 주소)에만 같은 뼈대를 둔다. 브라우저에서는 경로를 늘
- * 알아 멈추지 않으므로 화면을 옮길 때 이 자리 표시는 쓰이지 않는다(0.3초 규칙에 걸리지 않는다).
+ * 알아 멈추지 않고, 받은 내용은 전환(startTransition)으로 바꿔 그 안에 덜 온 것이 있어도 이 자리 표시로 되돌아가지 않는다(0.3초 규칙에
+ * 걸리지 않는다 — 전환이 없으면 걸려 목록이 0.35초 뒤에야 보였다, 2026-12-08. 시험이 잠근다).
  */
 export const Deferred = (props: Props) => (
   <Suspense fallback={props.fallback}>

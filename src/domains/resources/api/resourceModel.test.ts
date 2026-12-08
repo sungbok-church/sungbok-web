@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { toResource } from './resourceModel';
+import { toResource, toResourceRef } from './resourceModel';
 
 const BASE = 'https://x.supabase.co';
 const url = (p: string) => `${BASE}/storage/v1/object/public/media/${p}`;
@@ -81,5 +81,36 @@ describe('toResource — 설교 시트지 한 건(공개 화면 · 관리자 미
     expect(
       toResource({ ...base, original: { kind: 'HWP', path: 'r/a.hwp', name: 'a.hwp' } }, BASE).file
     ).toEqual({ url: url('r/a.hwp'), name: 'a.hwp', kind: 'hwp' });
+  });
+});
+
+describe('toResourceRef — 목록에 싣는 요약(쪽 그림 · 영상 id 빼고)', () => {
+  it('목록이 쓰는 칸만 남기고 쪽 그림 · 영상 id 는 뺀다(자료 수 × 쪽 수만큼 화면 데이터가 커지지 않게)', () => {
+    const full = toResource(
+      {
+        id: '7',
+        section: 'sunday',
+        group: '사도행전 강해',
+        title: '도장 깨기',
+        episode: 3,
+        date: '2026-10-25',
+        passage: '행 1:1',
+        original: { kind: 'PDF', path: 'resources/L/a.pdf', name: 'a.pdf' },
+        pages: [{ kind: 'IMAGE', path: 'resources/L/1.webp', width: 1200, height: 1698 }],
+        videoIds: ['YYW0D6JNrGQ'],
+      },
+      BASE
+    );
+    expect(full.pages).toHaveLength(1);
+    const ref = toResourceRef(full);
+    expect(ref).not.toHaveProperty('pages');
+    expect(ref).not.toHaveProperty('videoIds');
+    expect(ref).toMatchObject({
+      id: '7',
+      title: '도장 깨기',
+      group: '사도행전 강해',
+      episode: 3,
+      file: full.file,
+    });
   });
 });

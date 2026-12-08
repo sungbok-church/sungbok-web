@@ -5,8 +5,7 @@ import { ChannelRefreshButton } from '@/domains/admin/components/features/Playli
 import { VideoMenuRowActions } from '@/domains/admin/components/features/VideoMenuRowActions';
 import { can } from '@/domains/admin/lib/adminNav';
 import { Button } from '@/shared/components/ui/button';
-import { PlusIcon } from 'lucide-react';
-import { Suspense } from 'react';
+import { PlusIcon, RefreshCwIcon } from 'lucide-react';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
 import { IntentLink as Link } from '@/domains/admin/components/features/IntentLink';
 import { ListBodySkeleton } from '@/domains/admin/components/features/ScreenSkeleton';
@@ -37,9 +36,17 @@ export default function AdminWorshipVideosPage() {
           <>
             {/* 채널 재생목록 — 받은 시각과 [새로 고침](카테고리에 넣을 재생목록 고르기가 쓰는 DB 사본) */}
             <IfCan menuKey="worship-videos" action="UPDATE">
-              <Suspense fallback={null}>
-                <ChannelSync />
-              </Suspense>
+              {/* Deferred — <Suspense> 로 두면 받은 시각이 0.3초 늦게 끼어들었다(React 의 자리 표시 규칙, 2026-12-08). 단추 자리는 같은
+                  모양의 비활성 단추로 잡아 둔다(줄이 밀리지 않게) */}
+              <Deferred
+                content={channelSync()}
+                fallback={
+                  <Button variant="outline" disabled>
+                    <RefreshCwIcon data-icon="inline-start" />
+                    재생목록 새로 고침
+                  </Button>
+                }
+              />
             </IfCan>
             {/* 분류는 메뉴 관리의 분류 화면에서 만든다(한 곳) — 만들면 바로 그 분류의 카테고리 화면으로 돌아온다 */}
             <IfCan menuKey="menus" action="UPDATE">
@@ -129,7 +136,7 @@ const sectionTable = async () => {
 };
 
 /** 머리의 «재생목록 12-07 09:11 받음 [재생목록 새로 고침]» — 매일 새벽 받고, 유튜브에 방금 만든 재생목록이 없을 때 누른다 */
-const ChannelSync = async () => {
+const channelSync = async () => {
   const supabase = await createSupabaseServerClient();
   // 받은 시각 하나만 — 재생목록 전체를 읽지 않는다(매일 받기 · [새로 고침]이 모든 줄을 같은 시각으로 바꾼다)
   const { data } = await supabase

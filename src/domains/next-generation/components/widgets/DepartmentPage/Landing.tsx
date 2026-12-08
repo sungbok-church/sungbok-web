@@ -143,6 +143,9 @@ export default function Landing({ photos }: { photos: Photo[] }) {
   const flowRef = useRef<HTMLDivElement>(null);
   const door = photos[0];
   const flow = photos.slice(1);
+  const doorW = door?.src.width;
+  const doorH = door?.src.height;
+  // 크기(원시값)로 본다 — 사진 객체로 보면 관리자 미리보기가 값을 보낼 때마다(새 객체) 재기 · 스크롤 감지를 다시 붙였다(2026-12-08 점검)
 
   useEffect(() => {
     const el = flowRef.current;
@@ -167,8 +170,8 @@ export default function Landing({ photos }: { photos: Photo[] }) {
       for (const child of Array.from(info.children)) {
         infoBottom = Math.max(infoBottom, child.getBoundingClientRect().bottom - pinTop + 36);
       }
-      const w0 = Math.min(vw, door?.src.width ?? vw);
-      const h0 = Math.min(vh, door?.src.height ?? vh);
+      const w0 = Math.min(vw, doorW ?? vw);
+      const h0 = Math.min(vh, doorH ?? vh);
       const cw = Math.min(vw - GUTTER * 2, MAXW);
       const cardBottom = (vh + h0 * ((cw * INTRO_CARD) / w0)) / 2;
       const band = vh - Math.max(infoBottom, cardBottom);
@@ -229,7 +232,7 @@ export default function Landing({ photos }: { photos: Photo[] }) {
       window.removeEventListener('resize', seam);
       io?.disconnect();
     };
-  }, [door, flow.length]);
+  }, [doorW, doorH, flow.length]);
 
   return (
     <>

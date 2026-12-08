@@ -3,7 +3,7 @@
 import { MEDIA_BUCKET, storagePublicUrl } from '@/shared/lib/storageUrl';
 import { toUploadedPhoto } from '@/shared/lib/uploadedPhoto';
 
-import type { Resource, ResourceSection } from './resource.types';
+import type { Resource, ResourceRef, ResourceSection } from './resource.types';
 
 type ModelFile = {
   kind: string;
@@ -61,4 +61,12 @@ export const toResource = (r: ResourceModelInput, baseUrl: string): Resource => 
       ),
     videoIds: r.videoIds,
   };
+};
+
+/** 목록에 싣는 요약 — 쪽 그림 · 영상 id 를 뺀다(ResourceRef) */
+export const toResourceRef = (r: Resource): ResourceRef => {
+  const ref: ResourceRef & Partial<Pick<Resource, 'pages' | 'videoIds'>> = { ...r };
+  delete ref.pages;
+  delete ref.videoIds;
+  return ref;
 };

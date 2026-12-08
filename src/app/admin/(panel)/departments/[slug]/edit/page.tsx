@@ -1,5 +1,6 @@
 import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { ItemEditDialog } from '@/domains/admin/components/widgets/ItemEditDialog';
+import { readItems } from '@/domains/admin/components/widgets/ItemGroups';
 import {
   loadMyDepartmentLimit,
   requirePermission,
@@ -40,7 +41,7 @@ const departmentScreen = async (params: Params) => {
   if (!isSlug(slug)) notFound();
   const supabase = await createSupabaseServerClient();
   const deptRead = loadDepartment(supabase, slug);
-  const [ctx, limit, dept, worship, roles] = await Promise.all([
+  const [ctx, limit, dept, worship, roles, editItems] = await Promise.all([
     requirePermission('departments', 'READ'),
     // 왼쪽 메뉴(레이아웃)와 같은 읽기 — 한 요청 안에서 한 번
     loadMyDepartmentLimit(),
@@ -51,6 +52,8 @@ const departmentScreen = async (params: Params) => {
       supabase,
       deptRead.then(d => d?.staff.map(s => s.roleId) ?? [])
     ),
+    // «직분 편집» 창의 줄도 함께(창 부품이 따로 읽으면 폼이 그것을 기다린다 — ItemEditDialog)
+    readItems(supabase, 'codes', ['STAFF_ROLE']),
   ]);
   // 조회만이면 보기 화면으로(홈 히어로 · 예배 시간표와 같다)
   if (!can(ctx.permissions, 'departments', 'UPDATE')) redirect(`/admin/departments/${slug}`);
@@ -87,6 +90,8 @@ const departmentScreen = async (params: Params) => {
           <ItemEditDialog
             kind="codes"
             groups={[{ key: 'STAFF_ROLE', name: '직분' }]}
+            items={editItems}
+            permissions={ctx.permissions}
             title="직분 편집"
             noun="직분"
           />

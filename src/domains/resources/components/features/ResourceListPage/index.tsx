@@ -1,6 +1,6 @@
 'use client';
 
-import type { Resource, ResourceSection } from '@/domains/resources/api/resource.types';
+import type { ResourceRef, ResourceSection } from '@/domains/resources/api/resource.types';
 import {
   countLabel,
   dateLabel,
@@ -29,7 +29,7 @@ import { useId, useLayoutEffect, useMemo, useRef } from 'react';
 interface Props {
   section: ResourceSection;
   /** 그 분류의 공개 자료 — 최신순(resourceRepository.list) */
-  resources: readonly Resource[];
+  resources: readonly ResourceRef[];
 }
 
 const SORTS = [
@@ -41,7 +41,7 @@ const SORTS = [
  * 자료 한 줄 — 줄(제목)을 누르면 문서 열람 페이지로, 오른쪽 아이콘은 원본 파일을 올린 이름 그대로 내려받는다(별개 동작).
  * 확장자·용량은 적지 않는다(A안). 첨부 없이 이미지로만 제공되는 자료는 내려받을 원본이 없어 아이콘을 두지 않는다.
  */
-const Row = ({ section, resource: r }: { section: ResourceSection; resource: Resource }) => {
+const Row = ({ section, resource: r }: { section: ResourceSection; resource: ResourceRef }) => {
   const date = dateLabel(r);
   const Icon = r.file ? FileText : ImageIcon;
   return (

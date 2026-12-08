@@ -2,7 +2,7 @@ import { requirePermission } from '@/domains/admin/api/server/adminContext.serve
 import { can } from '@/domains/admin/lib/adminNav';
 import { readListDefaults } from '@/domains/admin/api/server/listDefaults.server';
 import { type ListSpec, orIlike, parseListQuery, rangeOf } from '@/domains/admin/lib/listQuery';
-import { DEPARTMENTS } from '@/domains/admin/lib/input/userInput';
+import { DEPARTMENTS } from '@/domains/admin/lib/departments';
 import {
   AdminTable,
   type TableRowData,

@@ -42,3 +42,6 @@ export type Resource = {
    */
   videoIds: readonly string[];
 };
+
+/** 목록에 싣는 한 건 — 쪽 그림 · 영상 id 는 열람 화면만 쓴다(목록 HTML · 화면 데이터가 자료 수 × 쪽 수만큼 커지지 않게, 2026-12-08) */
+export type ResourceRef = Omit<Resource, 'pages' | 'videoIds'>;

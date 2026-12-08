@@ -16,6 +16,7 @@ import {
   ContentStatusMark,
 } from '@/domains/admin/components/features/StatusBadge';
 import { ItemEditDialog } from '@/domains/admin/components/widgets/ItemEditDialog';
+import { readItems } from '@/domains/admin/components/widgets/ItemGroups';
 import { ContentRowActions } from '@/domains/admin/components/widgets/ContentRowActions';
 import { can } from '@/domains/admin/lib/adminNav';
 import { type ListSpec, orIlike, parseListQuery, rangeOf } from '@/domains/admin/lib/listQuery';
@@ -28,6 +29,13 @@ import { whenLabel } from '@/domains/resources/api/resourceList';
 
 // 머리(제목 · «시트지 올리기»)는 미리 만든 틀로 누르는 즉시, 검색 막대 · 줄은 서버에서 오는 대로(Deferred — ADR 0027)
 export const instant = true;
+
+/** «묶음 편집» 창이 고칠 묶음 */
+const EDIT_GROUPS = [
+  { key: 'RESOURCE_SUNDAY', name: '주일 강해' },
+  { key: 'RESOURCE_SERIES', name: '시리즈' },
+  { key: 'RESOURCE_SEASONAL', name: '가정 · 명절 · 절기' },
+];
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -89,7 +97,16 @@ const resourceList = async (searchParams: SearchParams) => {
   if (section === 'SUNDAY' || section === 'SERIES' || section === 'SEASONAL')
     req = req.eq('section', section);
   if (status === 'DRAFT' || status === 'PUBLISHED') req = req.eq('status', status);
-  const [ctx, { data, count }] = await Promise.all([requirePermission('resources', 'READ'), req]);
+  // «묶음 편집» 창의 줄도 목록과 함께 읽는다(창 부품이 따로 읽으면 목록이 그것을 기다린다 — ItemEditDialog)
+  const [ctx, { data, count }, editItems] = await Promise.all([
+    requirePermission('resources', 'READ'),
+    req,
+    readItems(
+      supabase,
+      'categories',
+      EDIT_GROUPS.map(g => g.key)
+    ),
+  ]);
   const canCreate = can(ctx.permissions, 'resources', 'CREATE');
   // 줄 끝 «⋯» 작업 메뉴(ContentRowActions — 수정 · 휴지통으로 · 복구)
   const canUpdate = can(ctx.permissions, 'resources', 'UPDATE');
@@ -158,11 +175,9 @@ const resourceList = async (searchParams: SearchParams) => {
           // 묶음 편집 — 분류(주일 강해 · 시리즈 · 가정·명절·절기)마다 탭
           <ItemEditDialog
             kind="categories"
-            groups={[
-              { key: 'RESOURCE_SUNDAY', name: '주일 강해' },
-              { key: 'RESOURCE_SERIES', name: '시리즈' },
-              { key: 'RESOURCE_SEASONAL', name: '가정 · 명절 · 절기' },
-            ]}
+            groups={EDIT_GROUPS}
+            items={editItems}
+            permissions={ctx.permissions}
             title="묶음 편집"
             noun="묶음"
           />
