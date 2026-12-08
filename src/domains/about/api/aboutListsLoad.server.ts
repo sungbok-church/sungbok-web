@@ -52,7 +52,7 @@ const readStaff = async (): Promise<StaffMemberData[]> => {
       .maybeSingle(),
     client
       .from('codes')
-      .select('id, code, label')
+      .select('id, label')
       .eq('group_key', 'STAFF_ROLE')
       .order('sort')
       .order('created_at'),

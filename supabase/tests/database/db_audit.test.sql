@@ -109,13 +109,13 @@ select set_config('request.jwt.claims', '', true);
 -- 직분 통일 — 섬기는 이들 명단은 공통코드 STAFF_ROLE 의 id(role_id)
 -- ----------------------------------------------------------------------------
 select ok(
-  not exists (select 1 from public.staff_page s, jsonb_array_elements(s.members) m where not m ? 'role_id')
+  not exists (select 1 from public.staff_page s, jsonb_array_elements(s.members) m where not m ? 'role_id' or m ? 'role')
     and not exists (
       select 1 from public.staff_page s, jsonb_array_elements(s.members) m
        where not exists (select 1 from public.codes c where c.group_key = 'STAFF_ROLE' and c.id::text = m ->> 'role_id')
     )
     and (select jsonb_array_length(members) from public.staff_page) = 17,
-  'reference.sql: 처음 명단 17명 모두 직분 공통코드 id(role_id)가 있다(옛 role 은 다음 DB 변경까지 남는다)'
+  'reference.sql: 처음 명단 17명 모두 직분이 공통코드 id(role_id) 하나다(옛 글자 role 은 없다)'
 );
 select results_eq(
   $$select c.code, count(*)::int from public.staff_page s, jsonb_array_elements(s.members) m
@@ -123,25 +123,56 @@ select results_eq(
   $$values ('COORDINATOR', 8), ('EVANGELIST', 2), ('PASTOR', 7)$$,
   'reference.sql: 옛 직분 글자가 같은 코드로 옮겨졌다'
 );
--- 옛 코드가 role 만으로 저장한 줄 + 새 코드가 role_id 만으로 저장한 줄이 섞여도 다시 돌리면 role 만 있는 줄에만 더한다
+-- 옛 글자(role)만 있는 줄 + role_id 가 있는 줄이 섞여도 — 옛 줄은 role_id 로 바꾸고, 있는 role_id 는 지키고, role 은 모두 지운다
 update public.staff_page
    set members = jsonb_build_array(
      jsonb_build_object('role', 'EVANGELIST', 'name', '옛 줄'),
-     jsonb_build_object('role_id', (select id from public.codes where group_key = 'STAFF_ROLE' and code = 'PASTOR'), 'name', '새 줄'));
+     jsonb_build_object('role', 'EVANGELIST',
+                        'role_id', (select id from public.codes where group_key = 'STAFF_ROLE' and code = 'PASTOR'), 'name', '둘 다'));
 update public.staff_page s
    set members = (
      select coalesce(jsonb_agg(
-              case when x.m ? 'role_id' then x.m else x.m || jsonb_build_object('role_id', c.id) end
+              (x.m - 'role') || jsonb_build_object('role_id', coalesce(x.m ->> 'role_id', c.id::text))
               order by x.o), '[]'::jsonb)
        from jsonb_array_elements(s.members) with ordinality as x (m, o)
        left join public.codes c on c.group_key = 'STAFF_ROLE' and c.code = x.m ->> 'role'
    )
- where exists (select 1 from jsonb_array_elements(s.members) m where not m ? 'role_id');
+ where exists (select 1 from jsonb_array_elements(s.members) m where m ? 'role')
+   and not exists (
+     select 1 from jsonb_array_elements(s.members) m
+      where not m ? 'role_id'
+        and not exists (select 1 from public.codes c where c.group_key = 'STAFF_ROLE' and c.code = m ->> 'role')
+   );
 select results_eq(
-  $$select m ->> 'name', c.code from public.staff_page s, jsonb_array_elements(s.members) with ordinality as x (m, o)
+  $$select x.m ->> 'name', c.code, x.m ? 'role' from public.staff_page s, jsonb_array_elements(s.members) with ordinality as x (m, o)
       join public.codes c on c.id::text = x.m ->> 'role_id' order by x.o$$,
-  $$values ('옛 줄', 'EVANGELIST'), ('새 줄', 'PASTOR')$$,
-  'reference.sql 의 옮기기: role 만 있는 줄에만 role_id 를 더하고, role_id 가 있는 줄은 그대로'
+  $$values ('옛 줄', 'EVANGELIST', false), ('둘 다', 'PASTOR', false)$$,
+  'reference.sql 의 옮기기: 옛 줄은 role_id 로, 있는 role_id 는 그대로, 옛 글자 role 은 지운다'
+);
+
+-- 못 찾는 옛 직분이 하나라도 있으면 명단을 바꾸지 않는다(사람이 빠지지 않게)
+update public.staff_page
+   set members = jsonb_build_array(
+     jsonb_build_object('role', 'ELDER', 'name', '모르는 직분'),
+     jsonb_build_object('role', 'PASTOR', 'name', '아는 직분'));
+update public.staff_page s
+   set members = (
+     select coalesce(jsonb_agg(
+              (x.m - 'role') || jsonb_build_object('role_id', coalesce(x.m ->> 'role_id', c.id::text))
+              order by x.o), '[]'::jsonb)
+       from jsonb_array_elements(s.members) with ordinality as x (m, o)
+       left join public.codes c on c.group_key = 'STAFF_ROLE' and c.code = x.m ->> 'role'
+   )
+ where exists (select 1 from jsonb_array_elements(s.members) m where m ? 'role')
+   and not exists (
+     select 1 from jsonb_array_elements(s.members) m
+      where not m ? 'role_id'
+        and not exists (select 1 from public.codes c where c.group_key = 'STAFF_ROLE' and c.code = m ->> 'role')
+   );
+select is(
+  (select members from public.staff_page),
+  jsonb_build_array(jsonb_build_object('role', 'ELDER', 'name', '모르는 직분'), jsonb_build_object('role', 'PASTOR', 'name', '아는 직분')),
+  'reference.sql 의 옮기기: 못 찾는 옛 직분이 있으면 명단을 그대로 둔다(사람이 빠지지 않게)'
 );
 
 -- 사람이 만든 직분(쓰인 적 없으면 지울 수 있다)

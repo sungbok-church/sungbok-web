@@ -595,8 +595,7 @@ create table public.pastors (
 
 -- 섬기는 이들 — 한 줄뿐(singleton, reference.sql 이 만든다. 2026-12-07 ADR 0035 · 설계 2026-12-07 3.5). 명단은 줄 목록(jsonb
 -- members — [{ role_id: 직분(공통코드 STAFF_ROLE 의 id — 다음세대 담당자와 같은 직분, 2026-12-08), name, duties: [담당…],
--- photo: 묶음 안 파일 경로 | null, legacy: 레포 사진 이름 | null }], 순서 그대로). 직분 이름 · 순서는 코드 관리의 값. 옛 줄에 남은
--- role(PASTOR …)은 배포 사이를 위한 것 — 새 코드는 role_id 를 먼저, 없으면 role 을 코드 값으로 읽는다(다음 DB 변경에서 지운다). 사진은 한 묶음(photos_list_id)에 모으고 사람마다 그 안의 경로를 적는다. 올린 사진이 없으면 legacy(처음
+-- photo: 묶음 안 파일 경로 | null, legacy: 레포 사진 이름 | null }], 순서 그대로). 직분 이름 · 순서는 코드 관리의 값. 사진은 한 묶음(photos_list_id)에 모으고 사람마다 그 안의 경로를 적는다. 올린 사진이 없으면 legacy(처음
 -- 홈페이지에서 옮긴 레포 사진), 그것도 없으면 빈 자리. 항목 모양 · 글자 수는 화면 입력(aboutListsInput)이 지키고 여기는 크기만.
 create table public.staff_page (
   id               uuid primary key default private.uuid_v7(),

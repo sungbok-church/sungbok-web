@@ -9,26 +9,21 @@ import { STAFF_LEGACY_PHOTOS } from './staffPhotos';
 
 export { STAFF_LEGACY_PHOTOS };
 
-/** 직분 — 공통코드 STAFF_ROLE 의 한 줄. 목록의 순서가 화면 순서(코드의 sort → 만든 때). code 는 옛 모양 줄을 읽을 때 */
-export type StaffRoleDef = { id: string; label: string; code?: string };
+/** 직분 — 공통코드 STAFF_ROLE 의 한 줄. 목록의 순서가 화면 순서(코드의 sort → 만든 때) */
+export type StaffRoleDef = { id: string; label: string };
 
-/**
- * 명단 한 줄의 직분 id — role_id, 없으면 옛 모양(role: 코드 값 PASTOR …)을 그 코드의 id 로. DB 를 먼저 옮기고(role_id 를 더함) 코드를
- * 나중에 배포하는 사이 옛 코드가 저장한 줄도 읽히게(ADR 0037 — role 은 다음 DB 변경에서 지운다). 모르면 ''.
- */
-export const memberRoleId = (o: Record<string, unknown>, roles: readonly StaffRoleDef[]) => {
-  if (typeof o.role_id === 'string' && o.role_id) return o.role_id;
-  return (typeof o.role === 'string' && roles.find(r => r.code === o.role)?.id) || '';
-};
+/** 명단 한 줄의 직분 id(role_id — 공통코드 STAFF_ROLE 의 id, ADR 0037). 없으면 '' */
+export const memberRoleId = (o: Record<string, unknown>) =>
+  typeof o.role_id === 'string' ? o.role_id : '';
 
 /**
  * DB 를 한 번도 읽지 못했을 때(장애 대비 · 빌드)만 쓰는 직분 — reference.sql 의 STAFF_ROLE 처음 값과 같은 이름 · 순서. 진짜 id 를
  * 모르니 id 는 코드 값(기본값 명단 STAFF_DEFAULTS 만 이것을 가리킨다)
  */
 export const STAFF_DEFAULT_ROLES: readonly StaffRoleDef[] = [
-  { id: 'PASTOR', code: 'PASTOR', label: '목사' },
-  { id: 'EVANGELIST', code: 'EVANGELIST', label: '전도사' },
-  { id: 'COORDINATOR', code: 'COORDINATOR', label: '간사' },
+  { id: 'PASTOR', label: '목사' },
+  { id: 'EVANGELIST', label: '전도사' },
+  { id: 'COORDINATOR', label: '간사' },
 ];
 
 export type StaffMemberData = {
@@ -65,7 +60,7 @@ export const staffMembers = (
         (o): o is Record<string, unknown> =>
           !!o &&
           typeof o === 'object' &&
-          labelOf.has(memberRoleId(o as Record<string, unknown>, roles)) &&
+          labelOf.has(memberRoleId(o as Record<string, unknown>)) &&
           typeof (o as { name?: unknown }).name === 'string' &&
           !!(o as { name: string }).name
       )
@@ -78,7 +73,7 @@ export const staffMembers = (
       typeof o.legacy === 'string' && Object.hasOwn(STAFF_LEGACY_PHOTOS, o.legacy)
         ? STAFF_LEGACY_PHOTOS[o.legacy]
         : undefined;
-    const roleId = memberRoleId(o, roles);
+    const roleId = memberRoleId(o);
     return {
       roleId,
       roleLabel: labelOf.get(roleId) ?? '',

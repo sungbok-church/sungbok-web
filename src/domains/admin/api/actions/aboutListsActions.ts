@@ -21,17 +21,17 @@ export const saveStaff = async (raw: unknown): Promise<ActionResult<{ updatedAt:
   const supabase = await createSupabaseServerClient();
   const [{ data: row }, { data: codes, error: codesError }] = await Promise.all([
     supabase.from('staff_page').select('id, photos_list_id').maybeSingle(),
-    supabase.from('codes').select('id, code').eq('group_key', 'STAFF_ROLE'),
+    supabase.from('codes').select('id').eq('group_key', 'STAFF_ROLE'),
   ]);
   if (!row) return fail('NOT_FOUND');
   if (codesError) return fail('INTERNAL');
-  const codeOf = new Map((codes ?? []).map(c => [c.id, c.code]));
-  if (input.data.members.some(m => !codeOf.has(m.roleId)))
+  const roles = new Set((codes ?? []).map(c => c.id));
+  if (input.data.members.some(m => !roles.has(m.roleId)))
     return fail('INVALID_INPUT', {
       detail: '없는 직분이 있습니다. 화면을 새로 고친 뒤 다시 저장해 주세요.',
     });
 
-  const { files, members } = staffToDb(input.data.members, codeOf);
+  const { files, members } = staffToDb(input.data.members);
   let photosListId: string | null = null;
   if (files.length > 0) {
     const list = await keepFileList(supabase, 'staff', files, row.photos_list_id);

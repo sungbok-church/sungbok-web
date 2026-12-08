@@ -64,23 +64,22 @@ export const loadAdminStaff = async (
       .maybeSingle(),
     client
       .from('codes')
-      .select('id, code, label, is_active')
+      .select('id, label, is_active')
       .eq('group_key', 'STAFF_ROLE')
       .order('sort')
       .order('created_at'),
   ]);
   if (!data) return null;
   const known = new Set((codes ?? []).map(c => c.id));
-  const roleOf = (o: Record<string, unknown>) => memberRoleId(o, codes ?? []);
   const files = toFileItems(data.photos?.files ?? []);
   const members = (Array.isArray(data.members) ? (data.members as unknown[]).filter(obj) : [])
-    .filter(o => known.has(roleOf(o)) && text(o.name))
+    .filter(o => known.has(memberRoleId(o)) && text(o.name))
     .map((o, i) => {
       const photo = files.find(f => f.path === o.photo);
       return {
         // 직분이 들어간 key — 임시 보관을 불러와도 다른 직분의 줄과 겹치지 않게
-        key: `${roleOf(o)}-${i}`,
-        roleId: roleOf(o),
+        key: `${memberRoleId(o)}-${i}`,
+        roleId: memberRoleId(o),
         name: text(o.name),
         duties: (Array.isArray(o.duties) ? o.duties : [])
           .filter(d => typeof d === 'string')
