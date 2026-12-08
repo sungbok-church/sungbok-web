@@ -731,6 +731,11 @@ isOneToOne: false
 "replace_youtube_videos":
 { Args: { "p_counts": Json,"p_page": string,"p_rows": Json }; Returns: number
                            },
+"row_actor_names":
+{ Args: { "p_key"?: string,"p_table": string }; Returns: {
+              "id": string,"name": string
+            }[]
+                           },
 "save_department":
 { Args: { "p_ages": string,"p_extra": string,"p_intro": string,"p_photos_list_id": string,"p_slug": Database["public"]['Enums']["department_slug"],"p_staff": Json,"p_tagline": string,"p_updated_at": string,"p_worship"?: Json,"p_worship_seen"?: Json }; Returns: string
                            },

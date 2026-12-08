@@ -1,6 +1,6 @@
 import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
-import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
+import { rowActorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { loadAdminHomeHero } from '@/domains/admin/api/server/homeHero.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
 import { DetailWithPreview } from '@/domains/admin/components/features/Detail/DetailWithPreview';
@@ -32,12 +32,13 @@ const homeHeroView = async (params: Params) => {
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
   const supabase = await createSupabaseServerClient();
-  const [ctx, hero] = await Promise.all([
+  const [ctx, hero, names] = await Promise.all([
     requirePermission('home-hero', 'READ'),
     loadAdminHomeHero(supabase, id),
+    // 등록 · 수정한 사람 이름 — 본문과 동시에(본문을 읽은 뒤 따로 부르면 왕복이 한 번 더)
+    rowActorNameMap(supabase, 'home_hero', id),
   ]);
   if (!hero) return <MissingItem back={{ href: '/admin/home-hero', label: '목록으로' }} />;
-  const names = await actorNameMap(supabase, [hero.createdBy, hero.updatedBy]);
   const title = hero.name;
   const when = hero.isDefault
     ? '기본 — 기간 모습이 없을 때 보임'

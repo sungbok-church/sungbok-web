@@ -1,6 +1,6 @@
 import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
-import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
+import { rowActorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { loadAlbum } from '@/domains/admin/api/server/album.server';
 import { DetailWithPreview } from '@/domains/admin/components/features/Detail/DetailWithPreview';
 import { ListNav } from '@/domains/admin/components/features/Detail/ListNav';
@@ -36,12 +36,13 @@ const albumDetail = async (params: Params) => {
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
   const supabase = await createSupabaseServerClient();
-  const [ctx, album] = await Promise.all([
+  const [ctx, album, names] = await Promise.all([
     requirePermission('album', 'READ'),
     loadAlbum(supabase, id),
+    // 등록 · 수정한 사람 이름 — 본문과 동시에(본문을 읽은 뒤 따로 부르면 왕복이 한 번 더)
+    rowActorNameMap(supabase, 'albums', id),
   ]);
   if (!album) return <MissingItem back={{ href: PATH, label: '목록으로' }} />;
-  const names = await actorNameMap(supabase, [album.createdBy, album.updatedBy]);
   const live = album.status === 'PUBLISHED' && !album.trashed;
 
   return (

@@ -1,6 +1,6 @@
 import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
-import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
+import { rowActorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { loadBulletin } from '@/domains/admin/api/server/bulletin.server';
 import { ListNav } from '@/domains/admin/components/features/Detail/ListNav';
 import { DetailWithPreview } from '@/domains/admin/components/features/Detail/DetailWithPreview';
@@ -41,12 +41,13 @@ const bulletinDetail = async (params: Params) => {
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
   const supabase = await createSupabaseServerClient();
-  const [ctx, bulletin] = await Promise.all([
+  const [ctx, bulletin, names] = await Promise.all([
     requirePermission('bulletin', 'READ'),
     loadBulletin(supabase, id),
+    // 등록 · 수정한 사람 이름 — 본문과 동시에(본문을 읽은 뒤 따로 부르면 왕복이 한 번 더)
+    rowActorNameMap(supabase, 'bulletins', id),
   ]);
   if (!bulletin) return <MissingItem back={{ href: PATH, label: '목록으로' }} />;
-  const names = await actorNameMap(supabase, [bulletin.createdBy, bulletin.updatedBy]);
   const title = `${issueLongDate(bulletin.date)} 주보`;
   const live = bulletin.status === 'PUBLISHED' && !bulletin.trashed;
   const baseUrl = readSupabaseEnv()?.url ?? '';

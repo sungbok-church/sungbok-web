@@ -1,7 +1,7 @@
 import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { can } from '@/domains/admin/lib/adminNav';
-import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
+import { rowActorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { loadGroupMatrix } from '@/domains/admin/api/server/groupMatrix.server';
 import { loadMyGroups } from '@/domains/admin/api/server/myGroups.server';
 import { ListNav } from '@/domains/admin/components/features/Detail/ListNav';
@@ -44,7 +44,7 @@ const groupDetail = async (params: Params) => {
   const supabase = await createSupabaseServerClient();
   // 권한 확인과 그룹 읽기를 함께(DB 왕복 한 번 줄이기) — 권한이 없으면 404 로 끊고 읽은 값은 버린다(막는 것은 DB 의 RLS).
   // 구성원 · 이름 · 권한 표는 그다음 한 번에 읽는다(구성원 칸은 사용자 조회 권한에 따라, 권한 표는 그룹 종류에 따라 다르다).
-  const [ctx, { data: group }] = await Promise.all([
+  const [ctx, { data: group }, names] = await Promise.all([
     requirePermission('groups', 'READ'),
     supabase
       .from('groups')
@@ -53,11 +53,13 @@ const groupDetail = async (params: Params) => {
       )
       .eq('id', id)
       .maybeSingle(),
+    // 등록 · 수정한 사람 이름 — 본문과 동시에(본문을 읽은 뒤 따로 부르면 왕복이 한 번 더)
+    rowActorNameMap(supabase, 'groups', id),
   ]);
   if (!group) return <MissingItem back={{ href: PATH, label: '목록으로' }} />;
   const canSeeUsers = can(ctx.permissions, 'users', 'READ');
 
-  const [{ data: members }, names, matrix, { fullAdmin }, { data: deletable }] = await Promise.all([
+  const [{ data: members }, matrix, { fullAdmin }, { data: deletable }] = await Promise.all([
     supabase
       .from('user_groups')
       .select(canSeeUsers ? 'user_id, profiles(id, name, email, is_active)' : 'user_id')
@@ -69,7 +71,6 @@ const groupDetail = async (params: Params) => {
         }[],
         { merge: false }
       >(),
-    actorNameMap(supabase, [group.created_by, group.updated_by]),
     group.is_system ? Promise.resolve([]) : loadGroupMatrix(supabase, group.id),
     loadMyGroups(ctx.user.id),
     // 한 번도 쓰이지 않은 그룹이면 «더 보기» 에 [삭제](«전체 관리» 만 — DB 가 판정)

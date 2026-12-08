@@ -1,6 +1,6 @@
 import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
-import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
+import { rowActorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { loadAdminNewcomerGuide } from '@/domains/admin/api/server/newcomerGuide.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
 import { DetailWithPreview } from '@/domains/admin/components/features/Detail/DetailWithPreview';
@@ -26,14 +26,15 @@ export default function AdminNewcomerGuidePage() {
 
 const guideView = async () => {
   const supabase = await createSupabaseServerClient();
-  const [ctx, guide, location] = await Promise.all([
+  const [ctx, guide, location, names] = await Promise.all([
     requirePermission('newcomer-guide', 'READ'),
     loadAdminNewcomerGuide(supabase),
     // 미리보기 카드 아래 주소 한 줄 — 못 읽어도 화면이 열리게 기본값(관리자 화면은 «직전 페이지» 가 없다)
     loadChurchLocation({ keepPrevious: false }),
+    // 등록 · 수정한 사람 이름 — 본문과 동시에(본문을 읽은 뒤 따로 부르면 왕복이 한 번 더)
+    rowActorNameMap(supabase, 'newcomer_guide'),
   ]);
   if (!guide) return <MissingItem back={{ href: '/admin', label: '대시보드로' }} />;
-  const names = await actorNameMap(supabase, [guide.createdBy, guide.updatedBy]);
 
   return (
     <>

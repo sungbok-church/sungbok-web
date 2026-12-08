@@ -3,7 +3,7 @@ import {
   loadMyDepartmentLimit,
   requirePermission,
 } from '@/domains/admin/api/server/adminContext.server';
-import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
+import { rowActorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { loadDepartment, loadStaffRoles } from '@/domains/admin/api/server/department.server';
 import { loadWorshipGroups } from '@/domains/admin/api/server/worship.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
@@ -46,7 +46,7 @@ const departmentView = async (params: Params) => {
   if (!isSlug(slug)) notFound();
   const supabase = await createSupabaseServerClient();
   const deptRead = loadDepartment(supabase, slug);
-  const [ctx, limit, dept, worship, roles] = await Promise.all([
+  const [ctx, limit, dept, worship, roles, names] = await Promise.all([
     requirePermission('departments', 'READ'),
     // 왼쪽 메뉴(레이아웃)와 같은 읽기 — 한 요청 안에서 한 번
     loadMyDepartmentLimit(),
@@ -57,6 +57,8 @@ const departmentView = async (params: Params) => {
       supabase,
       deptRead.then(d => d?.staff.map(s => s.roleId) ?? [])
     ),
+    // 등록 · 수정한 사람 이름 — 본문과 동시에(본문을 읽은 뒤 따로 부르면 왕복이 한 번 더)
+    rowActorNameMap(supabase, 'departments', toDbSlug(slug)),
   ]);
   // 맡은 부서가 아니면 없는 페이지(있는지조차 드러내지 않는다), 맡은 부서인데 줄이 없으면 «정보 없음»
   if (limit.data && limit.data !== toDbSlug(slug)) notFound();
@@ -71,7 +73,6 @@ const departmentView = async (params: Params) => {
         }
       />
     );
-  const names = await actorNameMap(supabase, [dept.createdBy, dept.updatedBy]);
   const roleLabel = (id: string) => roles.find(r => r.value === id)?.label ?? '';
   const name = DEPARTMENT_INFO[slug].name;
   const rows = worship.departments[slug];
