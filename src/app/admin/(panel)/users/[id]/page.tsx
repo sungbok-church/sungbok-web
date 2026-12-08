@@ -1,7 +1,7 @@
 import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { can } from '@/domains/admin/lib/adminNav';
-import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
+import { rowActorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { DEPARTMENTS } from '@/domains/admin/lib/departments';
 import { canEditUser } from '@/domains/admin/lib/userAccess';
 import { type DetailItem, DetailList } from '@/domains/admin/components/features/Detail/DetailList';
@@ -42,19 +42,22 @@ const userDetail = async (params: Params) => {
   const supabase = await createSupabaseServerClient();
 
   // 권한 확인과 함께 읽는다 — users/page.tsx 와 같다
-  const [ctx, { data: profile }, { data: canManage }, { data: deletable }] = await Promise.all([
-    requirePermission('users', 'READ'),
-    supabase
-      .from('profiles')
-      .select(
-        'id, name, email, department, is_active, must_change_password, created_at, created_by, updated_at, updated_by, user_groups(groups(id, name, is_system, is_active))'
-      )
-      .eq('id', id)
-      .maybeSingle(),
-    supabase.rpc('can_manage_user', { p_target: id }),
-    // 한 번도 쓰지 않은 계정이면 «더 보기» 에 [삭제](삭제 권한 + 관리할 수 있는 계정 — DB 가 판정)
-    supabase.rpc('deletable', { p_table: 'profiles', p_ids: [id] }),
-  ]);
+  const [ctx, { data: profile }, { data: canManage }, { data: deletable }, names] =
+    await Promise.all([
+      requirePermission('users', 'READ'),
+      supabase
+        .from('profiles')
+        .select(
+          'id, name, email, department, is_active, must_change_password, created_at, created_by, updated_at, updated_by, user_groups(groups(id, name, is_system, is_active))'
+        )
+        .eq('id', id)
+        .maybeSingle(),
+      supabase.rpc('can_manage_user', { p_target: id }),
+      // 한 번도 쓰지 않은 계정이면 «더 보기» 에 [삭제](삭제 권한 + 관리할 수 있는 계정 — DB 가 판정)
+      supabase.rpc('deletable', { p_table: 'profiles', p_ids: [id] }),
+      // 등록 · 수정한 사람 이름 — 본문과 동시에(본문을 읽은 뒤 따로 부르면 왕복이 한 번 더)
+      rowActorNameMap(supabase, 'profiles', id),
+    ]);
   if (!profile) return <MissingItem back={{ href: PATH, label: '목록으로' }} />;
   // 다른 사람은 관리할 수 있을 때만 고친다(설계 6.4 — 남의 그룹 사람 · 내 부서 범위 밖은 DB 가 막는다). 자기 자신은 이름을 고친다
   const canEdit = canEditUser({
@@ -62,7 +65,6 @@ const userDetail = async (params: Params) => {
     isSelf: profile.id === ctx.user.id,
     canManage: canManage === true,
   });
-  const names = await actorNameMap(supabase, [profile.created_by, profile.updated_by]);
   const groups = (profile.user_groups ?? []).flatMap(ug => (ug.groups ? [ug.groups] : []));
 
   const canSeeGroups = can(ctx.permissions, 'groups', 'READ');

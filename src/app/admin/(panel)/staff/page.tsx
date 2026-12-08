@@ -1,6 +1,6 @@
 import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { loadAdminNav, requirePermission } from '@/domains/admin/api/server/adminContext.server';
-import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
+import { rowActorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { loadAdminStaff } from '@/domains/admin/api/server/aboutLists.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
 import { DetailWithPreview } from '@/domains/admin/components/features/Detail/DetailWithPreview';
@@ -25,13 +25,14 @@ export default function Page() {
 
 const view = async () => {
   const supabase = await createSupabaseServerClient();
-  const [ctx, nav, page] = await Promise.all([
+  const [ctx, nav, page, names] = await Promise.all([
     requirePermission('staff', 'READ'),
     loadAdminNav(),
     loadAdminStaff(supabase),
+    // 등록 · 수정한 사람 이름 — 본문과 동시에(본문을 읽은 뒤 따로 부르면 왕복이 한 번 더)
+    rowActorNameMap(supabase, 'staff_page'),
   ]);
   if (!page) return <MissingItem back={{ href: '/admin', label: '대시보드로' }} />;
-  const names = await actorNameMap(supabase, [page.createdBy, page.updatedBy]);
   const title = screenLabel(nav, 'staff', '섬기는 이들');
 
   return (

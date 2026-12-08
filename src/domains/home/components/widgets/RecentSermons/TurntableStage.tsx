@@ -264,15 +264,13 @@ export const TurntableStage = ({
   const targetVelRef = useRef(0);
   const tiltRef = useRef(0);
   const qRef = useRef(0);
-  const chipVisibleRef = useRef(false);
   const hoveredEverRef = useRef(false);
   const boxRef = useRef({ hw: 0, hh: 0, cr: 0 });
-  // rAF 루프(회전·파동)·칩 타이머가 읽을 최신 스크롤 값 — 렌더 중이 아니라 커밋 직후(페인트 전)에 넘긴다.
+  // rAF 루프(회전·파동)가 읽을 최신 스크롤 값 — 렌더 중이 아니라 커밋 직후(페인트 전)에 넘긴다.
   useLayoutEffect(() => {
     targetVelRef.current = targetVelOf(q);
     tiltRef.current = tiltDeg;
     qRef.current = q;
-    chipVisibleRef.current = layeredOp > 0.9;
     const vminPx = Math.min(window.innerWidth, window.innerHeight) / 100;
     const gapPx = 1.4 * vminPx;
     boxRef.current = {
@@ -346,24 +344,33 @@ export const TurntableStage = ({
 
   // 채널 칩 1회 자동 열림 — 칩 첫 등장 후 3초간 호버가 없으면 열고, 열린 뒤 4초 후 닫음(반복 없음).
   // 3초 내 호버한 적 있으면 자동열림 취소 → 호버/타이머 액션 충돌 방지.
+  // 칩이 처음 보이는 순간을 렌더 값으로 받는다 — 0.2초마다 묻는 반복은 섹션에 오지 않으면 끝없이 돌았다(2026-12-08 점검).
+  // 한 번 시작한 열기 · 닫기는 칩이 다시 가려져도 이어 간다(전과 같다) — 타이머는 떠날 때(언마운트 · 동작 줄이기로 바뀜)만 지운다
+  const chipOn = layeredOp > 0.9;
+  const autoTimers = useRef<{
+    started: boolean;
+    open?: ReturnType<typeof setTimeout>;
+    close?: ReturnType<typeof setTimeout>;
+  }>({
+    started: false,
+  });
   useEffect(() => {
     // 동작 줄이기면 저절로 펼치지 않는다(폭이 바뀌는 움직임) — 호버로만
-    if (reduced) return;
-    let openT: ReturnType<typeof setTimeout> | undefined;
-    let closeT: ReturnType<typeof setTimeout> | undefined;
-    const wait = setInterval(() => {
-      if (!chipVisibleRef.current) return;
-      clearInterval(wait);
-      openT = setTimeout(() => {
-        if (hoveredEverRef.current) return;
-        setAutoExpanded(true);
-        closeT = setTimeout(() => setAutoExpanded(false), 4000);
-      }, 3000);
-    }, 200);
+    if (reduced || !chipOn || autoTimers.current.started) return;
+    const timers = autoTimers.current;
+    timers.started = true;
+    timers.open = setTimeout(() => {
+      if (hoveredEverRef.current) return;
+      setAutoExpanded(true);
+      timers.close = setTimeout(() => setAutoExpanded(false), 4000);
+    }, 3000);
+  }, [chipOn, reduced]);
+  useEffect(() => {
+    const timers = autoTimers.current;
     return () => {
-      clearInterval(wait);
-      if (openT) clearTimeout(openT);
-      if (closeT) clearTimeout(closeT);
+      if (timers.open) clearTimeout(timers.open);
+      if (timers.close) clearTimeout(timers.close);
+      timers.started = false;
     };
   }, [reduced]);
 

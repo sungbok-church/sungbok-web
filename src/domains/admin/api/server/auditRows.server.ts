@@ -227,6 +227,41 @@ const resolveReferences = async (
   return { names, people: personNames };
 };
 
+/** row_actor_names 가 아는 표(DB 함수의 목록과 같다) */
+export type ActorTable =
+  | 'bulletins'
+  | 'albums'
+  | 'resources'
+  | 'news_videos'
+  | 'home_hero'
+  | 'groups'
+  | 'profiles'
+  | 'newcomers'
+  | 'departments'
+  | 'pastors'
+  | 'site_brand'
+  | 'home_page'
+  | 'newcomer_guide'
+  | 'church_location'
+  | 'staff_page'
+  | 'training_page';
+
+/**
+ * 글 한 건(또는 한 줄뿐인 설정)의 등록 · 수정한 사람 이름 — DB 함수 row_actor_names 가 그 줄의 사람 칸을 읽어 이름을 준다. 본문과
+ * 같은 Promise.all 에서 부른다(본문을 읽은 뒤 actorNameMap 을 부르면 왕복이 한 번 더 — 2026-12-08). 키 = 글 id · 부서 slug · 목사 role.
+ */
+export const rowActorNameMap = async (
+  client: SupabaseClient<Database>,
+  table: ActorTable,
+  key?: string
+): Promise<Record<string, string>> => {
+  const { data } = await client.rpc(
+    'row_actor_names',
+    key === undefined ? { p_table: table } : { p_table: table, p_key: key }
+  );
+  return Object.fromEntries((data ?? []).map(n => [n.id, n.name]));
+};
+
 /** 사람 id 들의 이름(등록 · 수정한 사람 표시). 이력을 볼 수 없는 사람에게는 빈 표 — 화면은 시각만 보인다. */
 export const actorNameMap = async (
   client: SupabaseClient<Database>,

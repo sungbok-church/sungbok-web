@@ -19,14 +19,14 @@ export default async function SermonWatch({ page, videoId }: { page: VideoPage; 
   const [data, sheets] = await Promise.all([
     loadForPage(
       async () => {
-        const [sermons, chipOrder] = await Promise.all([
+        // 설명도 목록과 함께 받는다(목록을 기다린 뒤에 받지 않게 — 2026-12-08 점검). 목록에 없는 영상이면 버린다
+        const [sermons, chipOrder, rawDescription] = await Promise.all([
           fetchSermonLibrary(page),
           fetchCategoryOrder(page),
+          fetchSermonDescription(page, videoId),
         ]);
         const found = sermons.some(s => s.id === videoId);
-        const description = found
-          ? ((await fetchSermonDescription(page, videoId)) ?? '')
-          : undefined;
+        const description = found ? (rawDescription ?? '') : undefined;
         return { sermons, chipOrder, found, description };
       },
       { keepPrevious: false }

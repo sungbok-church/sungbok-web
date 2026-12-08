@@ -31,16 +31,16 @@ export default function AdminWorshipVideoPage({ params }: { params: Params }) {
 const sectionView = async (params: Params) => {
   const { slug } = await params;
   const supabase = await createSupabaseServerClient();
-  const [ctx, section] = await Promise.all([
+  // 영상 목록(가장 무거운 읽기)도 처음 묶음에 — 분류 · 권한을 기다린 뒤에 읽지 않게(2026-12-08 점검)
+  const [ctx, section, rows] = await Promise.all([
     requirePermission('worship-videos', 'READ'),
     loadVideoSection(supabase, slug),
+    loadPreviewVideos(supabase, slug),
   ]);
   if (!section) notFound();
   const history = can(ctx.permissions, 'worship-videos', 'HISTORY');
-  const [rows, names] = await Promise.all([
-    loadPreviewVideos(supabase, slug),
-    history ? actorNameMap(supabase, [section.updatedBy]) : Promise.resolve({}),
-  ]);
+  // 마지막으로 고친 사람은 분류 · 카테고리 여러 줄에서 고른 값이라 그 값을 받은 뒤에 묻는다
+  const names = history ? await actorNameMap(supabase, [section.updatedBy]) : {};
 
   return (
     <>

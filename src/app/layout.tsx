@@ -1,4 +1,3 @@
-import { SpeedInsights } from '@vercel/speed-insights/next';
 import { brandAssetPath } from '@/shared/api/brand';
 import { loadBrand } from '@/shared/api/brandLoad.server';
 import type { Metadata } from 'next';
@@ -38,8 +37,6 @@ export default function RootLayout({
       >
         {/* 헤더·푸터는 묶음마다 다르다 — 공개 사이트는 (site)/layout.tsx, 관리자는 admin/layout.tsx */}
         {children}
-        {/* 실제 방문자 폰의 첫 화면·LCP 측정(Vercel 대시보드 Speed Insights). 배포 환경에서만 수집한다. */}
-        <SpeedInsights />
       </body>
     </html>
   );

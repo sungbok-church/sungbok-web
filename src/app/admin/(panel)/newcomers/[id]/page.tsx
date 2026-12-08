@@ -1,6 +1,6 @@
 import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
-import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
+import { rowActorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { loadNewcomer } from '@/domains/admin/api/server/newcomer.server';
 import { DetailList } from '@/domains/admin/components/features/Detail/DetailList';
 import { ListNav } from '@/domains/admin/components/features/Detail/ListNav';
@@ -35,12 +35,13 @@ const newcomerDetail = async (params: Params) => {
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
   const supabase = await createSupabaseServerClient();
-  const [ctx, n] = await Promise.all([
+  const [ctx, n, names] = await Promise.all([
     requirePermission('newcomers', 'READ'),
     loadNewcomer(supabase, id),
+    // 등록 · 수정한 사람 이름 — 본문과 동시에(본문을 읽은 뒤 따로 부르면 왕복이 한 번 더)
+    rowActorNameMap(supabase, 'newcomers', id),
   ]);
   if (!n) return <MissingItem back={{ href: '/admin/newcomers', label: '목록으로' }} />;
-  const names = await actorNameMap(supabase, [n.handled_by]);
   const canUpdate = can(ctx.permissions, 'newcomers', 'UPDATE');
 
   return (

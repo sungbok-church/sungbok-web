@@ -1,6 +1,6 @@
 import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
-import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
+import { rowActorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { loadAdminPastor } from '@/domains/admin/api/server/pastor.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
 import { DetailWithPreview } from '@/domains/admin/components/features/Detail/DetailWithPreview';
@@ -36,12 +36,13 @@ const pastorView = async (params: Params) => {
   const role = pastorRoleSchema.safeParse((await params).role);
   if (!role.success) notFound();
   const supabase = await createSupabaseServerClient();
-  const [ctx, pastor] = await Promise.all([
+  const [ctx, pastor, names] = await Promise.all([
     requirePermission('pastors', 'READ'),
     loadAdminPastor(supabase, role.data),
+    // 등록 · 수정한 사람 이름 — 본문과 동시에(본문을 읽은 뒤 따로 부르면 왕복이 한 번 더)
+    rowActorNameMap(supabase, 'pastors', role.data),
   ]);
   if (!pastor) return <MissingItem back={{ href: '/admin', label: '대시보드로' }} />;
-  const names = await actorNameMap(supabase, [pastor.createdBy, pastor.updatedBy]);
   const label = PASTOR_ROLE_LABEL[role.data];
   const v = pastor.values;
 

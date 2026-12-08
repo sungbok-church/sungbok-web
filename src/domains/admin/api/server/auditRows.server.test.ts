@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { menuRowNames, referenceNames, withHistoryNames } from './auditRows.server';
+import {
+  menuRowNames,
+  referenceNames,
+  rowActorNameMap,
+  withHistoryNames,
+} from './auditRows.server';
 
 const row = (id: number, actor_id: string | null) => ({
   id,
@@ -259,5 +264,18 @@ describe('menuRowNames — 메뉴 관리 전체 이력에서 줄 id → 메뉴 �
       { row_id: 'gone', action: 'UPDATE', changes: { sort: [50, 51] } },
     ]);
     expect(names).toEqual({ m1: '주일예배', m2: '금요예배', gone: '지울분류' });
+  });
+});
+
+describe('rowActorNameMap — 글 한 건의 사람 이름(본문과 동시에 부른다)', () => {
+  it('표 · 키로 DB 함수를 한 번 불러 id → 이름 표로', async () => {
+    const rpc = vi.fn(async () => ({ data: [{ id: U1, name: '홍길동' }], error: null }));
+    expect(await rowActorNameMap({ rpc } as never, 'bulletins', 'b1')).toEqual({ [U1]: '홍길동' });
+    expect(rpc).toHaveBeenCalledWith('row_actor_names', { p_table: 'bulletins', p_key: 'b1' });
+  });
+  it('한 줄뿐인 설정은 키 없이, 못 읽으면 빈 표(이름 없이 시각만 보인다)', async () => {
+    const rpc = vi.fn(async () => ({ data: null, error: { message: 'x' } }));
+    expect(await rowActorNameMap({ rpc } as never, 'church_location')).toEqual({});
+    expect(rpc).toHaveBeenCalledWith('row_actor_names', { p_table: 'church_location' });
   });
 });

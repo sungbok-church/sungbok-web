@@ -1,4 +1,5 @@
 import { AppProvider } from '@/app/_provider';
+import { SpeedInsights } from '@vercel/speed-insights/next';
 import { AdminWarmup } from '@/shared/components/features/AdminWarmup';
 import { Footer } from '@/shared/components/layout/Footer';
 import { Header } from '@/shared/components/layout/Header';
@@ -33,6 +34,9 @@ export default async function SiteLayout({ children }: Readonly<{ children: Reac
           <Footer location={location} pastorName={pastors.LEAD.name} />
           {/* 관리자로 로그인했던 브라우저면 관리자 서버를 미리 깨운다(주소줄로 /admin 에 들어올 때 기다리지 않게) */}
           <AdminWarmup />
+          {/* 실제 방문자 폰의 첫 화면 · LCP 측정(Vercel 대시보드 Speed Insights) — 공개 사이트만(관리자 · 미리보기 틀은 재지 않는다 —
+              지표가 섞이고 틀마다 측정 스크립트가 돈다, 2026-12-08). 배포 환경에서만 수집한다 */}
+          <SpeedInsights />
         </SiteNavProvider>
       </BrandProvider>
     </AppProvider>

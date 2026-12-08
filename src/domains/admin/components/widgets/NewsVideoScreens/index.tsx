@@ -1,6 +1,6 @@
 import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
-import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
+import { rowActorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { readListDefaults } from '@/domains/admin/api/server/listDefaults.server';
 import { loadNewsVideo } from '@/domains/admin/api/server/newsVideo.server';
 import {
@@ -300,12 +300,13 @@ const newsVideoDetail = async (feed: NewsFeedKey, params: Promise<{ id: string }
   const cfg = NEWS_FEEDS[feed];
   const id = await idOrNotFound(params);
   const supabase = await createSupabaseServerClient();
-  const [ctx, video] = await Promise.all([
+  const [ctx, video, names] = await Promise.all([
     requirePermission(cfg.menuKey, 'READ'),
     loadNewsVideo(supabase, feed, id),
+    // 등록 · 수정한 사람 이름 — 본문과 동시에(본문을 읽은 뒤 따로 부르면 왕복이 한 번 더)
+    rowActorNameMap(supabase, 'news_videos', id),
   ]);
   if (!video) return <MissingItem back={{ href: `/admin/${cfg.menuKey}`, label: '목록으로' }} />;
-  const names = await actorNameMap(supabase, [video.createdBy, video.updatedBy]);
   const live = video.status === 'PUBLISHED' && !video.trashed && video.videoId;
 
   return (

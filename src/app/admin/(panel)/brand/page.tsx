@@ -1,6 +1,6 @@
 import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
-import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
+import { rowActorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { loadAdminBrand } from '@/domains/admin/api/server/brand.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
 import { DetailList } from '@/domains/admin/components/features/Detail/DetailList';
@@ -29,12 +29,13 @@ export default function AdminBrandPage() {
 
 const brandView = async () => {
   const supabase = await createSupabaseServerClient();
-  const [ctx, brand] = await Promise.all([
+  const [ctx, brand, names] = await Promise.all([
     requirePermission('brand', 'READ'),
     loadAdminBrand(supabase),
+    // 등록 · 수정한 사람 이름 — 본문과 동시에(본문을 읽은 뒤 따로 부르면 왕복이 한 번 더)
+    rowActorNameMap(supabase, 'site_brand'),
   ]);
   if (!brand) return <MissingItem back={{ href: '/admin', label: '대시보드로' }} />;
-  const names = await actorNameMap(supabase, [brand.createdBy, brand.updatedBy]);
   const baseUrl = readSupabaseEnv()?.url ?? '';
   const urlOf = (items: typeof brand.logo) =>
     items[0] ? storagePublicUrl(baseUrl, MEDIA_BUCKET, items[0].path) : null;
