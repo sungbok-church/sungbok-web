@@ -1,0 +1,259 @@
+'use client';
+
+import { saveStaff } from '@/domains/admin/api/actions/aboutListsActions';
+import type { StaffMemberRow } from '@/domains/admin/api/server/aboutLists.server';
+import {
+  applyServerErrors,
+  DraftNotice,
+  FormActions,
+  serverFieldError,
+  TextField,
+  zodFormValidator,
+} from '@/domains/admin/components/features/AdminForm';
+import { EditWithPreview } from '@/domains/admin/components/features/EditWithPreview';
+import { FileListField } from '@/domains/admin/components/features/FileListField';
+import { PreviewDialog } from '@/domains/admin/components/features/PreviewDialog';
+import { RowList } from '@/domains/admin/components/features/RowList';
+import { useContentFormLifecycle } from '@/domains/admin/hooks/useContentFormLifecycle';
+import { tabForErrors } from '@/domains/admin/lib/errorTab';
+import { MAX_STAFF, memberSchema } from '@/domains/admin/lib/input/aboutListsInput';
+import { notifyResult } from '@/domains/admin/lib/notify';
+import type { PreviewPayload, PreviewTarget } from '@/domains/admin/lib/preview';
+import { STAFF_ROLE_LABEL, STAFF_ROLES, type StaffRole } from '@/domains/about/api/staff';
+import { Card, CardContent, CardHeader } from '@/shared/components/ui/card';
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/shared/components/ui/field';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs';
+import { useForm, useStore } from '@tanstack/react-form';
+import { useCallback, useState } from 'react';
+import { z } from 'zod';
+
+/** 폼 값 — 직함마다 한 칸(탭). 저장할 때 목사 → 전도사 → 간사 순서로 이어 붙인다 */
+type Values = Record<StaffRole, StaffMemberRow[]>;
+
+const formSchema = z.object(
+  Object.fromEntries(STAFF_ROLES.map(r => [r, z.array(memberSchema)])) as Record<
+    StaffRole,
+    z.ZodArray<typeof memberSchema>
+  >
+);
+const asRole = (t: unknown): StaffRole =>
+  STAFF_ROLES.includes(t as StaffRole) ? (t as StaffRole) : 'PASTOR';
+/** 칸 이름의 첫 마디가 곧 직함(탭) */
+const tabOfField = (root: string): StaffRole => asRole(root);
+const newKey = () => `new-${crypto.randomUUID()}`;
+/** 한 직함의 줄 수 한도 — 모두 합쳐 MAX_STAFF 를 넘지 않게 화면은 직함마다 30 */
+const MAX_PER_ROLE = 30;
+
+/**
+ * 섬기는 이들 고치기(2026-12-07 — ADR 0035 · 설계 2026-12-07 3.5, C안). 왼쪽은 고치는 값 그대로의 명단, 오른쪽은 직함 탭(목사 ·
+ * 전도사 · 간사) — 사람마다 이름 · 담당(줄마다) · 사진 · 순서 · 더하기 · 빼기. 사진을 올리지 않은 사람은 처음 홈페이지 사진(있으면).
+ * 맨 위 담임목사 칸은 «원로 · 담임목사» 에서 고친다. 설정이라 저장하면 바로 공개된다.
+ */
+export const StaffForm = ({
+  userId,
+  updatedAt,
+  initial,
+}: {
+  userId: string;
+  updatedAt: string;
+  initial: StaffMemberRow[];
+}) => {
+  const [busy, setBusy] = useState<Record<string, boolean>>({});
+  const onBusy = useCallback(
+    (key: string) => (b: boolean) =>
+      setBusy(prev => (prev[key] === b ? prev : { ...prev, [key]: b })),
+    []
+  );
+  const [tab, setTab] = useState<StaffRole>('PASTOR');
+  const form = useForm({
+    defaultValues: Object.fromEntries(
+      STAFF_ROLES.map(r => [r, initial.filter(m => m.role === r)])
+    ) as Values,
+    validators: {
+      onSubmit: ({ value }) => {
+        const result = zodFormValidator(formSchema, { nested: STAFF_ROLES })({ value });
+        const open = tabForErrors(Object.keys(result?.fields ?? {}), tab, tabOfField);
+        if (open) setTab(open);
+        return result;
+      },
+    },
+    onSubmit: async ({ value }) => {
+      const result = await saveStaff({ members: STAFF_ROLES.flatMap(r => value[r]), updatedAt });
+      if (!result.ok) applyServerErrors(result, serverFieldError(form));
+      else life.finish(value, '/admin/staff');
+      notifyResult(result);
+    },
+  });
+  const values = useStore(form.store, s => s.values);
+  const all = STAFF_ROLES.flatMap(r => values[r]);
+  // 지금 화면에 있는 줄만 센다 — 올리는 중에 그 사람을 빼도 저장이 막힌 채 남지 않게
+  const uploading = all.some(m => busy[m.key]);
+  const life = useContentFormLifecycle<Values>({
+    form,
+    userId,
+    formKey: 'staff',
+    editing: true,
+    draftEnabled: true,
+    busy: uploading,
+    requireChange: true,
+  });
+  const { canSave, saveAsIs, draft } = life;
+  const payload: PreviewPayload = {
+    menu: 'staff',
+    values: {
+      members: all.map(m => ({
+        role: m.role,
+        name: m.name,
+        duties: m.duties,
+        photo: m.photo[0] ?? null,
+        legacy: m.legacy,
+      })),
+    },
+  };
+
+  return (
+    <form
+      noValidate
+      className="flex flex-col gap-6"
+      onSubmit={e => {
+        e.preventDefault();
+        saveAsIs();
+      }}
+    >
+      {draft.available && (
+        <DraftNotice
+          onDiscard={draft.discard}
+          onRestore={() =>
+            draft.restore(saved => {
+              for (const r of STAFF_ROLES) if (saved[r]) form.setFieldValue(r, saved[r]);
+            })
+          }
+        />
+      )}
+      <EditWithPreview
+        payload={payload}
+        title="섬기는 이들 미리보기"
+        target={`staff-${tab.toLowerCase()}` as PreviewTarget}
+        stickyPreview
+      >
+        <Card>
+          <Tabs value={tab} onValueChange={t => setTab(asRole(t))}>
+            <CardHeader>
+              <TabsList className="w-full">
+                {STAFF_ROLES.map(r => (
+                  <TabsTrigger key={r} value={r}>
+                    {STAFF_ROLE_LABEL[r]} {values[r].length}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </CardHeader>
+            <CardContent>
+              {STAFF_ROLES.map(role => (
+                // 탭을 옮겨도 칸이 남아 있게(keepMounted) — 올리는 중인 사진 · 고치던 글이 사라지지 않게
+                <TabsContent key={role} value={role} keepMounted>
+                  <form.Field name={role} mode="array">
+                    {list => (
+                      <RowList
+                        rows={list.state.value}
+                        nameOf={r => r.name}
+                        noun={STAFF_ROLE_LABEL[role]}
+                        idPrefix={`staff-${role}`}
+                        addLabel={`${STAFF_ROLE_LABEL[role]} 더하기`}
+                        max={Math.min(
+                          MAX_PER_ROLE,
+                          MAX_STAFF - all.length + list.state.value.length
+                        )}
+                        allowEmpty
+                        firstFieldId={key => `staff-${key}-name`}
+                        disabled={life.submitting}
+                        onMove={(i, j) => list.moveValue(i, j)}
+                        onRemove={i => list.removeValue(i)}
+                        onAdd={() =>
+                          list.pushValue({
+                            key: newKey(),
+                            role,
+                            name: '',
+                            duties: '',
+                            photo: [],
+                            legacy: null,
+                          })
+                        }
+                        error={<FieldError errors={list.state.meta.errors} />}
+                      >
+                        {(row, i) => (
+                          <>
+                            <form.Field name={`${role}[${i}].name`}>
+                              {field => (
+                                <TextField
+                                  field={field}
+                                  id={`staff-${row.key}-name`}
+                                  label="이름"
+                                  required
+                                  max={20}
+                                />
+                              )}
+                            </form.Field>
+                            <form.Field name={`${role}[${i}].duties`}>
+                              {field => (
+                                <TextField
+                                  field={field}
+                                  id={`staff-${row.key}-duties`}
+                                  label="담당"
+                                  multiline
+                                  description="한 줄에 하나씩 적습니다(여섯 줄까지)."
+                                />
+                              )}
+                            </form.Field>
+                            <form.Field name={`${role}[${i}].photo`}>
+                              {field => (
+                                <Field data-invalid={!field.state.meta.isValid || undefined}>
+                                  <FieldLabel
+                                    id={`staff-${row.key}-photo-label`}
+                                    htmlFor={`staff-${row.key}-photo`}
+                                  >
+                                    사진
+                                  </FieldLabel>
+                                  <FileListField
+                                    id={`staff-${row.key}-photo`}
+                                    labelId={`staff-${row.key}-photo-label`}
+                                    menuKey="staff"
+                                    kinds={['IMAGE']}
+                                    max={1}
+                                    itemLabel="번째 사진"
+                                    variants
+                                    value={field.state.value}
+                                    onChange={next => field.handleChange(next)}
+                                    onBusyChange={onBusy(row.key)}
+                                    disabled={life.submitting}
+                                    invalid={!field.state.meta.isValid}
+                                  />
+                                  <FieldDescription>
+                                    {row.legacy
+                                      ? '비우면 기본 사진이 보입니다.'
+                                      : '비우면 사진 자리가 비어 보입니다.'}
+                                  </FieldDescription>
+                                  <FieldError errors={field.state.meta.errors} />
+                                </Field>
+                              )}
+                            </form.Field>
+                          </>
+                        )}
+                      </RowList>
+                    )}
+                  </form.Field>
+                </TabsContent>
+              ))}
+            </CardContent>
+          </Tabs>
+        </Card>
+      </EditWithPreview>
+
+      <FormActions
+        submitting={life.submitting}
+        canSubmit={canSave}
+        cancelHref="/admin/staff"
+        extra={<PreviewDialog payload={payload} disabled={uploading} />}
+      />
+    </form>
+  );
+};

@@ -1,16 +1,14 @@
 // 홈 영상 피드 — 유튜브 Data API 호출·조합. 서버 전용 — `src/app/api/home-video/route.ts`(브라우저 폴링)와 `homeVideoCache.server.ts`(홈을 미리 그릴 때의 서버 캐시)만 import.
-// 클라이언트에서 부르면 쿼터가 방문자 수만큼 든다(스펙 §4). 호출 3회(playlistItems 2 + videos 1), 피드 전체를 서버 캐시 하나에 둔다(아래 cachedFeed).
+// 클라이언트에서 부르면 쿼터가 방문자 수만큼 든다(스펙 §4). 호출 2회(업로드 playlistItems 1 + videos 1), 피드 전체를 서버 캐시 하나에 둔다(아래 cachedFeed).
+// 광고는 주일광고에 올린 최신 영상(DB — 2026-12-07, 예전엔 임시 «예배 찬양» 재생목록).
 
 import 'server-only'; // 화면(클라이언트) 코드가 가져다 쓰면 빌드가 실패한다 — 키·쿼터는 서버에만
 
 import { cacheLife } from 'next/cache';
 import { z } from 'zod';
 
-import {
-  NOTICE_PLAYLIST_ID,
-  SERMON_PREACHER,
-  UPLOADS_PLAYLIST_ID,
-} from '@/domains/home/data/homeVideo';
+import { SERMON_PREACHER, UPLOADS_PLAYLIST_ID } from '@/domains/home/data/homeVideo';
+import { loadLatestVideoIds } from '@/domains/news/api/newsVideosLoad.server';
 
 import {
   isoDurationToSeconds,
@@ -104,10 +102,30 @@ const playlistIds = async (playlistId: string, max: number) => {
   return r.items.map(i => i.contentDetails.videoId);
 };
 
+/** 홈 광고 영상 수 — 주일광고 최신 영상 */
+const NOTICE_COUNT = 10;
+
+// 주일광고를 마지막으로 읽은 id — DB 가 잠깐 끊기면 10분까지 이것으로 버틴다(미리 그린 홈에서 광고 릴이 빠지지 않게).
+// 피드의 마지막 성공분(lastGood)과 따로 둔다 — 대신 쓴 광고가 «성공» 으로 다시 담겨 기한이 늘어나지 않게.
+const NOTICE_MAX_AGE = 10 * 60_000;
+let lastNotices: { ids: string[]; at: number } | null = null;
+
+// 주일광고를 못 읽어도 라이브 · 설교는 살린다 — 광고만 직전 것(없거나 10분 넘었으면 빈 목록)
+const noticeVideoIds = async (): Promise<string[]> => {
+  try {
+    const ids = await loadLatestVideoIds('announcements', NOTICE_COUNT);
+    lastNotices = { ids, at: Date.now() };
+    return ids;
+  } catch (e) {
+    console.error('[home-video] 주일광고 영상 id 를 읽지 못했습니다', e);
+    return lastNotices && Date.now() - lastNotices.at <= NOTICE_MAX_AGE ? lastNotices.ids : [];
+  }
+};
+
 const fetchFeed = async (): Promise<HomeVideoFeedData> => {
   const [uploadIds, noticeIds] = await Promise.all([
     playlistIds(UPLOADS_PLAYLIST_ID, 15),
-    playlistIds(NOTICE_PLAYLIST_ID, 10),
+    noticeVideoIds(),
   ]);
   const all = await videosById([...new Set([...uploadIds, ...noticeIds])]);
   const uploads = uploadIds.map(id => all.get(id)).filter((v): v is HomeVideo => !!v);
@@ -128,7 +146,7 @@ const fetchFeed = async (): Promise<HomeVideoFeedData> => {
 };
 
 // 피드의 서버 캐시 — Vercel 에서는 Runtime Cache(같은 지역의 서버들이 함께 쓴다 · 함수는 icn1 한 곳이라 캐시도 하나).
-// 60초마다 새로 받고(성공 기준 유튜브 쿼터: 하루 최대 1,440번 × 3 = 4,320 단위), 만든 지 2분 넘은 값은 주지 않고 새 값을
+// 60초마다 새로 받고(성공 기준 유튜브 쿼터: 하루 최대 1,440번 × 2 = 2,880 단위), 만든 지 2분 넘은 값은 주지 않고 새 값을
 // 기다린다(cacheLife «expire» — 그래서 방문이 끊긴 뒤 첫 방문자도 2분보다 묵은 라이브 정보를 받지 않는다). 실패도 값으로
 // 담아(settle) 일시 장애는 5초 · 그 밖은 1분 뒤 다시 해 본다 — 실패는 만료도 그 시각이라 기한이 지난 실패를 먼저 내주지 않고
 // 그 자리에서 다시 해 본다(옛 실패를 주면 조용한 시간 뒤 새 서버에서 유튜브가 한 번만 실패해도 라이브가 1~2분 빠진다). 뒤에서 새로

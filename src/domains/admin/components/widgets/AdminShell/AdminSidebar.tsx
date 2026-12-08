@@ -2,9 +2,14 @@
 
 import {
   activeNavItem,
+  activeNavLink,
   type AdminNavGroup,
   type AdminNavItem,
   flattenNav,
+  type NavRow,
+  navRows,
+  type NavSection,
+  navSection,
 } from '@/domains/admin/lib/adminNav';
 import type { AdminUser } from '@/domains/admin/api/server/session.server';
 import { MENU_ICONS } from '@/domains/admin/components/features/MenuIcon';
@@ -44,8 +49,10 @@ import {
   AdminBrandMark,
   BrandName,
 } from '@/shared/components/features/BrandProvider';
+import { Badge } from '@/shared/components/ui/badge';
 import { ChevronRightIcon, CircleIcon } from 'lucide-react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { Suspense } from 'react';
 
 import { UserMenu } from './UserMenu';
 
@@ -57,8 +64,8 @@ interface Props {
 }
 
 /**
- * 관리자 왼쪽 메뉴 — 대메뉴(콘텐츠 · 사이트 화면 · 접수 · 시스템) › 세부 메뉴(스타터 `next-shadcn-dashboard-starter` 의
- * app-sidebar 와 같은 구조, ADR 0017). 펼친 상태: 대메뉴를 눌러 접고 펼친다(Collapsible). 아이콘만 남긴 상태: 대메뉴를 누르면
+ * 관리자 왼쪽 메뉴 — 대시보드 / «홈페이지»(홈페이지 메뉴와 같은 이름 · 순서) / «관리» 구역(ADR 0035), 구역 안은 대메뉴 › 세부 메뉴
+ * (스타터 `next-shadcn-dashboard-starter` 의 app-sidebar 와 같은 구조, ADR 0017). 펼친 상태: 대메뉴를 눌러 접고 펼친다(Collapsible). 아이콘만 남긴 상태: 대메뉴를 누르면
  * 세부 메뉴가 오른쪽에 뜬다(DropdownMenu). 지금 화면만 강조하고, 그 대메뉴는 글씨만 굵게(한 화면에 강조 하나).
  * md(768) 아래에서는 시트로 열린다(ui/sidebar — shadcn 원본).
  */
@@ -103,114 +110,27 @@ export const AdminSidebar = ({ nav, user, userName }: Props) => {
 
       <SidebarContent>
         <nav aria-label="관리자 메뉴" className="contents">
-          <SidebarGroup>
-            <SidebarGroupLabel>메뉴</SidebarGroupLabel>
-            <SidebarMenu>
-              {nav.map(group => {
-                // 묶음 밖의 화면(대시보드)은 바로 가는 항목
-                if (!group.label) {
-                  return group.items.map(item => (
-                    <LeafItem
-                      key={item.key}
-                      item={item}
-                      active={item.key === active?.key}
+          {/* 대시보드 → «홈페이지»(홈페이지 메뉴와 같은 이름 · 순서) → «관리»(홈페이지에 없는 것) — 2026-12-07 ADR 0035 */}
+          {SECTIONS.map(section => {
+            const groups = nav.filter(g => navSection(g) === section.key);
+            if (groups.length === 0) return null;
+            return (
+              <SidebarGroup key={section.key}>
+                {section.label && <SidebarGroupLabel>{section.label}</SidebarGroupLabel>}
+                <SidebarMenu>
+                  {groups.map(group => (
+                    <NavGroup
+                      key={group.key}
+                      group={group}
+                      activeKey={active?.key}
+                      collapsed={collapsed}
                       onNavigate={closeSheet}
                     />
-                  ));
-                }
-                const Icon = MENU_ICONS[group.key] ?? CircleIcon;
-                const hasActive = group.items.some(i => i.key === active?.key);
-                if (collapsed) {
-                  return (
-                    <SidebarMenuItem key={group.key}>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger
-                          render={
-                            <SidebarMenuButton
-                              tooltip={group.label}
-                              className={hasActive ? 'font-medium' : undefined}
-                            />
-                          }
-                        >
-                          <Icon aria-hidden />
-                          <span>{group.label}</span>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent
-                          side="right"
-                          align="start"
-                          sideOffset={16}
-                          className="min-w-56"
-                        >
-                          <DropdownMenuGroup>
-                            <DropdownMenuLabel>{group.label}</DropdownMenuLabel>
-                          </DropdownMenuGroup>
-                          <DropdownMenuGroup>
-                            {group.items.map(item => {
-                              const ItemIcon = MENU_ICONS[item.key] ?? CircleIcon;
-                              return (
-                                <DropdownMenuItem
-                                  key={item.key}
-                                  render={<IntentLink href={item.href} />}
-                                >
-                                  <ItemIcon aria-hidden />
-                                  {item.label}
-                                </DropdownMenuItem>
-                              );
-                            })}
-                          </DropdownMenuGroup>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </SidebarMenuItem>
-                  );
-                }
-                return (
-                  <Collapsible key={group.key} defaultOpen render={<SidebarMenuItem />}>
-                    <CollapsibleTrigger
-                      render={
-                        <SidebarMenuButton
-                          tooltip={group.label}
-                          className={
-                            hasActive ? 'group/collapsible font-medium' : 'group/collapsible'
-                          }
-                        />
-                      }
-                    >
-                      <Icon aria-hidden />
-                      <span>{group.label}</span>
-                      <ChevronRightIcon
-                        aria-hidden
-                        className="ml-auto transition-transform duration-200 group-data-panel-open/collapsible:rotate-90"
-                      />
-                    </CollapsibleTrigger>
-                    <CollapsibleContent>
-                      <SidebarMenuSub>
-                        {group.items.map(item => {
-                          const isActive = item.key === active?.key;
-                          return (
-                            <SidebarMenuSubItem key={item.key}>
-                              <SidebarMenuSubButton
-                                isActive={isActive}
-                                render={
-                                  <IntentLink
-                                    href={item.href}
-                                    onClick={closeSheet}
-                                    aria-current={isActive ? 'page' : undefined}
-                                  />
-                                }
-                              >
-                                <span>{item.label}</span>
-                                <CountBadge count={item.badge} />
-                              </SidebarMenuSubButton>
-                            </SidebarMenuSubItem>
-                          );
-                        })}
-                      </SidebarMenuSub>
-                    </CollapsibleContent>
-                  </Collapsible>
-                );
-              })}
-            </SidebarMenu>
-          </SidebarGroup>
+                  ))}
+                </SidebarMenu>
+              </SidebarGroup>
+            );
+          })}
         </nav>
       </SidebarContent>
 
@@ -221,6 +141,154 @@ export const AdminSidebar = ({ nav, user, userName }: Props) => {
     </Sidebar>
   );
 };
+
+const SECTIONS: { key: NavSection; label: string }[] = [
+  { key: 'top', label: '' },
+  { key: 'site', label: '홈페이지' },
+  { key: 'manage', label: '관리' },
+];
+
+const NavGroup = ({
+  group,
+  activeKey,
+  collapsed,
+  onNavigate,
+}: {
+  group: AdminNavGroup;
+  activeKey: string | undefined;
+  collapsed: boolean;
+  onNavigate: () => void;
+}) => {
+  // 묶음 밖의 화면(대시보드 · 홈)은 바로 가는 항목
+  if (!group.label) {
+    return group.items.map(item => (
+      <LeafItem
+        key={item.key}
+        item={item}
+        active={item.key === activeKey}
+        onNavigate={onNavigate}
+      />
+    ));
+  }
+  const Icon = MENU_ICONS[group.key] ?? CircleIcon;
+  const hasActive = group.items.some(i => i.key === activeKey);
+  const hasBadge = group.items.some(i => (i.badge ?? 0) > 0);
+  const rows = navRows(group);
+  if (collapsed) {
+    return (
+      <SidebarMenuItem>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <SidebarMenuButton
+                tooltip={group.label}
+                className={hasActive ? 'font-medium' : undefined}
+              />
+            }
+          >
+            <Icon aria-hidden />
+            <span>{group.label}</span>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="right" align="start" sideOffset={16} className="min-w-56">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>{group.label}</DropdownMenuLabel>
+            </DropdownMenuGroup>
+            <DropdownMenuGroup>
+              {rows.map(row => {
+                const RowIcon = row.link ? null : (MENU_ICONS[row.key] ?? CircleIcon);
+                return (
+                  <DropdownMenuItem key={row.key} render={<IntentLink href={row.href} />}>
+                    {RowIcon && <RowIcon aria-hidden />}
+                    {row.label}
+                  </DropdownMenuItem>
+                );
+              })}
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </SidebarMenuItem>
+    );
+  }
+  return (
+    // 지금 화면이 속한 묶음과 처리할 건수(새가족 접수)가 있는 묶음만 펼친다 — 다른 묶음의 화면으로 가면 새로 그려 다시 정한다
+    <Collapsible
+      key={`${group.key}-${hasActive || hasBadge}`}
+      defaultOpen={hasActive || hasBadge}
+      render={<SidebarMenuItem />}
+    >
+      <CollapsibleTrigger
+        render={
+          <SidebarMenuButton
+            tooltip={group.label}
+            className={hasActive ? 'group/collapsible font-medium' : 'group/collapsible'}
+          />
+        }
+      >
+        <Icon aria-hidden />
+        <span>{group.label}</span>
+        <ChevronRightIcon
+          aria-hidden
+          className="ml-auto transition-transform duration-200 group-data-panel-open/collapsible:rotate-90"
+        />
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <SidebarMenuSub>
+          {rows.some(r => r.link) ? (
+            // 링크가 켜졌는지는 주소의 조건(?section=…)까지 봐야 한다 — 그 값을 읽는 동안은 켜짐 없이 그린다
+            <Suspense
+              fallback={<SubRows rows={rows} activeHref={undefined} onNavigate={onNavigate} />}
+            >
+              <LinkRows rows={rows} onNavigate={onNavigate} />
+            </Suspense>
+          ) : (
+            <SubRows
+              rows={rows}
+              activeHref={rows.find(r => r.key === activeKey)?.href}
+              onNavigate={onNavigate}
+            />
+          )}
+        </SidebarMenuSub>
+      </CollapsibleContent>
+    </Collapsible>
+  );
+};
+
+const LinkRows = ({ rows, onNavigate }: { rows: NavRow[]; onNavigate: () => void }) => {
+  const pathname = usePathname();
+  const search = useSearchParams().toString();
+  const hit = activeNavLink(pathname, search ? `?${search}` : '', rows);
+  return <SubRows rows={rows} activeHref={hit?.href} onNavigate={onNavigate} />;
+};
+
+const SubRows = ({
+  rows,
+  activeHref,
+  onNavigate,
+}: {
+  rows: NavRow[];
+  activeHref: string | undefined;
+  onNavigate: () => void;
+}) =>
+  rows.map(row => {
+    const isActive = row.href === activeHref;
+    return (
+      <SidebarMenuSubItem key={row.key}>
+        <SidebarMenuSubButton
+          isActive={isActive}
+          render={
+            <IntentLink
+              href={row.href}
+              onClick={onNavigate}
+              aria-current={isActive ? 'page' : undefined}
+            />
+          }
+        >
+          <span>{row.label}</span>
+          <CountBadge count={row.badge} />
+        </SidebarMenuSubButton>
+      </SidebarMenuSubItem>
+    );
+  });
 
 const LeafItem = ({
   item,
@@ -249,19 +317,22 @@ const LeafItem = ({
         <span>{item.label}</span>
       </SidebarMenuButton>
       {item.badge ? (
-        <SidebarMenuBadge aria-label={`처리할 것 ${item.badge}건`}>{item.badge}</SidebarMenuBadge>
+        <SidebarMenuBadge>
+          <span className="sr-only">처리할 것 </span>
+          {item.badge}
+          <span className="sr-only">건</span>
+        </SidebarMenuBadge>
       ) : null}
     </SidebarMenuItem>
   );
 };
 
-/** 처리할 건수(하위 메뉴용 — 원본 SidebarMenuBadge 는 대메뉴 단추 옆 자리라 하위 메뉴에서는 줄 끝 글자로) */
+/** 처리할 건수(하위 메뉴용 — 원본 SidebarMenuBadge 는 대메뉴 단추 옆 자리라 하위 메뉴에서는 줄 끝 Badge 로). 낭독기는 «처리할 것 3건» */
 const CountBadge = ({ count }: { count?: number }) =>
   count ? (
-    <span
-      aria-label={`처리할 것 ${count}건`}
-      className="bg-primary text-primary-foreground ml-auto rounded-full px-1.5 text-xs font-medium tabular-nums"
-    >
+    <Badge className="ml-auto tabular-nums">
+      <span className="sr-only">처리할 것 </span>
       {count}
-    </span>
+      <span className="sr-only">건</span>
+    </Badge>
   ) : null;

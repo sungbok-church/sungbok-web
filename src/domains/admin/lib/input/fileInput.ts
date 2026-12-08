@@ -3,16 +3,20 @@ import { z } from 'zod';
 
 import { isAllowedPath } from '../fileUpload';
 
-/** 파일을 올리는 메뉴 — 콘텐츠 5종 + 사이트 화면 셋(홈 히어로 · 부서 · 로고 · 파비콘 — Storage 경로의 첫 조각) */
+/** 파일을 올리는 메뉴 — 콘텐츠 5종 + 사이트 화면(홈 사진 띠 · 홈 히어로 · 부서 · 로고 · 파비콘 — Storage 경로의 첫 조각) */
 export const CONTENT_MENUS = [
   'bulletin',
   'announcements',
   'garden',
   'album',
   'resources',
+  'home',
   'home-hero',
   'departments',
   'brand',
+  'newcomer-guide',
+  'pastors',
+  'staff',
 ] as const;
 export type ContentMenu = (typeof CONTENT_MENUS)[number];
 

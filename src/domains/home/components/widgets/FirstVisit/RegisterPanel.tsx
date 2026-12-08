@@ -1,5 +1,6 @@
 // 새가족 등록·문의 패널 (채널톡식 모프). 홈 전용 플로팅 버튼(Fab) + 단계형 패널.
-// 단계: intent(의도 선택) → guide(등록절차·5주 과정 전체) | form(등록·문의 폼) → done.
+// 단계: intent(의도 선택) → guide(등록절차·새가족 과정 전체) | form(등록·문의 폼) → done.
+// 등록 절차 · 새가족 과정은 관리자 «새가족 › 안내»(DB newcomer_guide)의 값 — 홈이 읽어 넘긴다.
 'use client';
 
 import { ArrowRight, Check, ChevronLeft, Mail, Phone, UserPlus, X } from 'lucide-react';
@@ -10,17 +11,11 @@ import { useIsClient } from '@/shared/lib/hooks/useIsClient';
 import { cn } from '@/shared/lib/utils';
 
 import { submitNewcomerForm } from '../../../api/newcomerActions';
-import {
-  CONSENT,
-  CONTACT,
-  COURSE_WEEKS,
-  DONE,
-  FORM_FIELDS,
-  INTENTS,
-  REGISTER_STEPS,
-  SECTION,
-  type IntentKey,
-} from './data';
+import { CONSENT, DONE, FORM_FIELDS, INTENTS, SECTION, type IntentKey } from './data';
+import { GUIDE_TITLE, GuideLists, type GuideListsProps } from './GuideLists';
+
+/** 창의 전화 · 메일(관리자 «찾아오시는 길» 의 값 — 메일이 없으면 메일 단추를 그리지 않는다) */
+export type PanelContact = { phone: string; phoneHref: string; email: string | null };
 
 export type Step = 'intent' | 'guide' | 'form' | 'done';
 
@@ -90,7 +85,15 @@ function Fab({
 }
 
 /* ── 채널톡식 모프 패널 ──────────────────────────────────────────── */
-export function MorphPanel({ flow }: { flow: PanelFlow }) {
+export function MorphPanel({
+  flow,
+  guide,
+  contact,
+}: {
+  flow: PanelFlow;
+  guide: GuideListsProps;
+  contact: PanelContact;
+}) {
   const fabRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const wasOpen = useRef(false);
@@ -135,7 +138,7 @@ export function MorphPanel({ flow }: { flow: PanelFlow }) {
           flow.open ? 'scale-100 opacity-100' : 'pointer-events-none scale-50 opacity-0'
         )}
       >
-        <PanelContent flow={flow} />
+        <PanelContent flow={flow} guide={guide} contact={contact} />
       </div>
     </Portal>
   );
@@ -143,7 +146,7 @@ export function MorphPanel({ flow }: { flow: PanelFlow }) {
 
 /* ── 단계 내용 ──────────────────────────────────────────────────── */
 const STEP_TITLE = (flow: PanelFlow): string => {
-  if (flow.step === 'guide') return '새가족 과정 안내';
+  if (flow.step === 'guide') return GUIDE_TITLE;
   if (flow.step === 'form')
     return INTENTS.find(i => i.key === flow.intent)?.label ?? SECTION.ctaLabel;
   if (flow.step === 'done') return '';
@@ -204,41 +207,19 @@ function IntentMenu({ onSelect }: { onSelect: (k: IntentKey) => void }) {
   );
 }
 
-// 새가족 과정 전체 상세 — 홈 요약의 펼친 버전(등록절차 6단계 + 5주 과정).
-function GuidePanel({ onRegister }: { onRegister: () => void }) {
+// 새가족 과정 전체 상세 — 홈 요약의 펼친 버전(등록 절차 + 새가족 과정).
+function GuidePanel({
+  guide,
+  contact,
+  onRegister,
+}: {
+  guide: GuideListsProps;
+  contact: PanelContact;
+  onRegister: () => void;
+}) {
   return (
     <div className="flex flex-col gap-6">
-      <section>
-        <div className="b1-mono text-b1-accent text-caption mb-3 tracking-[0.12em]">등록절차</div>
-        <ol className="flex flex-col gap-3">
-          {REGISTER_STEPS.map(s => (
-            <li key={s.no} className="flex gap-3">
-              <span className="bg-b1-accent-soft text-b1-accent text-caption mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-bold">
-                {s.no}
-              </span>
-              <div>
-                <div className="text-b1-text text-caption font-bold">{s.title}</div>
-                <p className="text-b1-sub text-caption mt-0.5 leading-[1.55]">{s.desc}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </section>
-      <section>
-        <div className="b1-mono text-b1-accent text-caption mb-3 tracking-[0.12em]">
-          새가족 5주 과정
-        </div>
-        <ul className="flex flex-col gap-2">
-          {COURSE_WEEKS.map(w => (
-            <li key={w.wk} className="border-b1-border bg-b1-bg rounded-lg border px-3.5 py-2.5">
-              <div className="text-b1-text text-caption font-bold">
-                <span className="text-b1-accent">{w.wk}</span> {w.title}
-              </div>
-              <p className="text-b1-sub text-caption mt-0.5 leading-[1.5]">{w.desc}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <GuideLists steps={guide.steps} weeks={guide.weeks} />
       <button
         type="button"
         onClick={onRegister}
@@ -249,19 +230,21 @@ function GuidePanel({ onRegister }: { onRegister: () => void }) {
       </button>
       <div className="text-caption flex gap-2">
         <a
-          href={`tel:${CONTACT.phone}`}
-          className="border-b1-border text-b1-sub flex flex-1 items-center justify-center gap-1.5 rounded-lg border py-2.5 no-underline"
+          href={contact.phoneHref}
+          className="border-b1-border text-b1-sub flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border py-2.5 no-underline"
         >
           <Phone size={14} />
           전화
         </a>
-        <a
-          href={`mailto:${CONTACT.email}`}
-          className="border-b1-border text-b1-sub flex flex-1 items-center justify-center gap-1.5 rounded-lg border py-2.5 no-underline"
-        >
-          <Mail size={14} />
-          메일
-        </a>
+        {contact.email && (
+          <a
+            href={`mailto:${contact.email}`}
+            className="border-b1-border text-b1-sub flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border py-2.5 no-underline"
+          >
+            <Mail size={14} />
+            메일
+          </a>
+        )}
       </div>
     </div>
   );
@@ -282,7 +265,15 @@ const EMPTY: Values = { name: '', phone: '', visit: '', message: '' };
  * 등록 · 문의 폼(설계 6.11) — 서버(submitNewcomerForm)가 검증 · 횟수 제한 뒤 접수한다. 동의해야 보낼 수 있다.
  * 숨긴 칸(website)은 사람에게 보이지 않는다 — 채워지면 기계가 보낸 것으로 본다. 칸 오류는 칸 밑에, 그 밖의 실패는 폼 아래에.
  */
-function MiniForm({ intent, onSubmit }: { intent: IntentKey; onSubmit: () => void }) {
+function MiniForm({
+  intent,
+  onSubmit,
+  contact,
+}: {
+  intent: IntentKey;
+  onSubmit: () => void;
+  contact: PanelContact;
+}) {
   const fields = FORM_FIELDS.filter(f => !(intent === 'inquiry' && f.name === 'visit'));
   const [values, setValues] = useState<Values>(EMPTY);
   const [consent, setConsent] = useState(false);
@@ -428,8 +419,8 @@ function MiniForm({ intent, onSubmit }: { intent: IntentKey; onSubmit: () => voi
       {failure && (
         <p role="alert" className="text-b1-danger text-caption m-0">
           {failure} 급하시면 전화 주세요:{' '}
-          <a href={`tel:${CONTACT.phone}`} className="underline">
-            {CONTACT.phone}
+          <a href={contact.phoneHref} className="underline">
+            {contact.phone}
           </a>
         </p>
       )}
@@ -475,7 +466,15 @@ function DonePanel({ onClose }: { onClose: () => void }) {
   );
 }
 
-function PanelContent({ flow }: { flow: PanelFlow }) {
+function PanelContent({
+  flow,
+  guide,
+  contact,
+}: {
+  flow: PanelFlow;
+  guide: GuideListsProps;
+  contact: PanelContact;
+}) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PanelHeader flow={flow} />
@@ -485,8 +484,16 @@ function PanelContent({ flow }: { flow: PanelFlow }) {
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5"
       >
         {flow.step === 'intent' && <IntentMenu onSelect={flow.selectIntent} />}
-        {flow.step === 'guide' && <GuidePanel onRegister={() => flow.selectIntent('register')} />}
-        {flow.step === 'form' && <MiniForm intent={flow.intent} onSubmit={flow.submit} />}
+        {flow.step === 'guide' && (
+          <GuidePanel
+            guide={guide}
+            contact={contact}
+            onRegister={() => flow.selectIntent('register')}
+          />
+        )}
+        {flow.step === 'form' && (
+          <MiniForm intent={flow.intent} onSubmit={flow.submit} contact={contact} />
+        )}
         {flow.step === 'done' && <DonePanel onClose={flow.close} />}
       </div>
     </div>

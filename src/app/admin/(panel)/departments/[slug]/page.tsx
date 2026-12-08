@@ -1,3 +1,4 @@
+import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { loadDepartment, loadStaffRoles } from '@/domains/admin/api/server/department.server';
@@ -47,7 +48,19 @@ const departmentView = async (params: Params) => {
     loadDepartment(supabase, slug),
     loadWorshipGroups(supabase),
   ]);
-  if ((limit.data && limit.data !== toDbSlug(slug)) || !dept) notFound();
+  // 맡은 부서가 아니면 없는 페이지(있는지조차 드러내지 않는다), 맡은 부서인데 줄이 없으면 «정보 없음»
+  if (limit.data && limit.data !== toDbSlug(slug)) notFound();
+  // 담당 부서가 정해진 사람은 부서 목록이 다시 이 부서로 보내므로 대시보드로
+  if (!dept)
+    return (
+      <MissingItem
+        back={
+          limit.data
+            ? { href: '/admin', label: '대시보드로' }
+            : { href: '/admin/departments', label: '목록으로' }
+        }
+      />
+    );
   const [roles, names] = await Promise.all([
     loadStaffRoles(
       supabase,

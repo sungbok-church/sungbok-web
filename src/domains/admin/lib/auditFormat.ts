@@ -62,11 +62,32 @@ const EMPTY_LABELS: Record<string, string> = {
   label: '(기본 이름)',
 };
 
+/** 줄 목록 칸(새가족 안내의 절차 · 과정 · 섬기는 이들 · 양육·훈련 — jsonb)의 한 줄 — «제목(이름) — 설명». 없으면 JSON 그대로 */
+const listItem = (o: Record<string, unknown>): string => {
+  // 섬기는 이들은 이름(담당), 양육·훈련 코스는 제목(과정 · 주), 나머지는 제목 — 설명. 담당 · 주만 바꿔도 앞뒤가 다르게 보이게
+  const name = typeof o.title === 'string' ? o.title : typeof o.name === 'string' ? o.name : null;
+  if (name === null) return JSON.stringify(o);
+  const inner = Array.isArray(o.duties)
+    ? o.duties.filter(d => typeof d === 'string' && d).join(' · ')
+    : Array.isArray(o.courses)
+      ? o.courses
+          .map(c =>
+            c && typeof c === 'object'
+              ? `${(c as { name?: unknown }).name} ${(c as { weeks?: unknown }).weeks}주`
+              : ''
+          )
+          .filter(Boolean)
+          .join(', ')
+      : '';
+  if (inner) return `${name}(${inner})`;
+  return typeof o.desc === 'string' && o.desc ? `${name} — ${o.desc}` : name;
+};
+
 const show = (value: unknown, field = '', names: NameLookup = {}): string => {
   if (value === null || value === undefined) return EMPTY_LABELS[field] ?? '(없음)';
   if (typeof value === 'boolean') return value ? '예' : '아니오';
   if (Array.isArray(value)) return value.map(v => show(v, field, names)).join(', ');
-  if (typeof value === 'object') return JSON.stringify(value);
+  if (typeof value === 'object') return listItem(value as Record<string, unknown>);
   const text = String(value);
   if (REFERENCE_FIELDS.has(field)) return names[text] ?? text;
   if (TIME_OF_DAY_FIELDS.has(field)) return text.slice(0, 5);

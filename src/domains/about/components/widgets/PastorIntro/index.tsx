@@ -1,11 +1,11 @@
 // 교회소개 › 담임목사·원로목사 본문. 흰 편지지 한 장 — 왼쪽에 사진, 오른쪽에 붓글씨 인사로 여는 인사말, 아래 괘선 밑에 친필 서명.
-// 인물 데이터는 pastors.ts.
+// 값은 관리자 «교회소개 › 원로 · 담임목사»(DB pastors — about/api/pastors). 페이지가 읽어 넘긴다(관리자 미리보기는 고치는 중인 값).
 import { Photo } from '@/shared/components/features/Photo';
 import { PastorSignature } from './PastorSignature';
-import type { PastorProfile } from './pastors';
+import type { PastorData } from '../../../api/pastors';
 
 // 편지지가 첫 화면이고 사진이 가장 큰 그림(LCP)이라 처음부터 보이게 둔다 — 떠오르기만 CSS(b1-rise)로.
-export const PastorIntro = ({ pastor }: { pastor: PastorProfile }) => (
+export const PastorIntro = ({ pastor }: { pastor: PastorData }) => (
   <article
     className="b1-rise bg-b1-surface border-b1-border rounded-[28px] border p-6 shadow-[0_40px_70px_-50px_rgba(15,23,42,0.28)] md:p-9 lg:px-12 lg:py-10" /* design-lint-ignore: 편지지 낙하 그림자 1회성 */
   >
@@ -13,7 +13,7 @@ export const PastorIntro = ({ pastor }: { pastor: PastorProfile }) => (
       <div className="relative aspect-[4/5] w-[62%] overflow-hidden rounded-[16px] md:w-full">
         <Photo
           src={pastor.photo}
-          alt={`${pastor.role} ${pastor.name}`}
+          alt={`${pastor.roleLabel} ${pastor.name}`}
           fill
           preload
           className="object-cover object-top"
@@ -21,17 +21,17 @@ export const PastorIntro = ({ pastor }: { pastor: PastorProfile }) => (
         />
       </div>
       <div className="lg:py-4 lg:pr-6">
-        <p className="b1-brush text-b1-text text-[46px] leading-none md:text-[60px]">
-          {pastor.greeting.salutation}
+        <p className="b1-brush text-b1-text text-[46px] leading-none break-words md:text-[60px]">
+          {pastor.salutation}
         </p>
-        <h2 className="text-b1-text mt-5 text-[clamp(25px,2.4vw,34px)] leading-[1.3] font-bold tracking-[-0.025em]">
-          {pastor.greeting.headline}
+        <h2 className="text-b1-text mt-5 text-[clamp(25px,2.4vw,34px)] leading-[1.3] font-bold tracking-[-0.025em] break-words">
+          {pastor.headline}
         </h2>
-        <div className="text-b1-text text-title mt-9 space-y-7 leading-[2] font-normal md:mt-12 md:text-[19px]">
-          {pastor.greeting.paragraphs.map(lines => (
-            <p key={lines[0]}>
-              {lines.map(line => (
-                <span key={line} className="xl:block xl:[text-wrap:balance]">
+        <div className="text-b1-text text-title mt-9 space-y-7 leading-[2] font-normal break-words md:mt-12 md:text-[19px]">
+          {pastor.paragraphs.map((lines, p) => (
+            <p key={p}>
+              {lines.map((line, i) => (
+                <span key={i} className="xl:block xl:[text-wrap:balance]">
                   {line}{' '}
                 </span>
               ))}
@@ -43,7 +43,7 @@ export const PastorIntro = ({ pastor }: { pastor: PastorProfile }) => (
 
     <footer className="border-b1-border mt-10 flex justify-end border-t pt-6 lg:mt-12">
       <PastorSignature
-        label={`${pastor.church} ${pastor.role}`}
+        label={`${pastor.church} ${pastor.roleLabel}`}
         name={pastor.name}
         sign={pastor.sign}
       />

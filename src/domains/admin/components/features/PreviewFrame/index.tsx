@@ -13,13 +13,10 @@ import {
   toPreviewResource,
   toPreviewSermon,
 } from '@/domains/admin/lib/preview';
-import {
-  HOME_HERO_DEFAULT_ALT,
-  type HomeHeroData,
-  YOUTH_VIDEO_DEFAULT_ID,
-} from '@/domains/home/api/homeHero';
+import { HOME_HERO_DEFAULT_ALT, type HomeHeroData } from '@/domains/home/api/homeHero';
 import { HomeHero } from '@/domains/home/components/widgets/HomeHero';
-import { TurntableStage } from '@/domains/home/components/widgets/RecentSermons/TurntableStage';
+import { FirstVisitSection } from '@/domains/home/components/widgets/FirstVisit';
+import { GUIDE_TITLE, GuideLists } from '@/domains/home/components/widgets/FirstVisit/GuideLists';
 import { formatKoTime, WORSHIP_DAY_LABEL } from '@/domains/home/api/worshipSchedule';
 import { toDepartmentPage } from '@/domains/next-generation/api/departmentPage';
 import { parseYoutubeVideoId } from '@/shared/lib/youtube';
@@ -30,21 +27,20 @@ import { AlbumPage } from '@/domains/news/components/widgets/AlbumPage';
 import { BulletinPage } from '@/domains/news/components/widgets/BulletinPage';
 import { SermonWatchPage } from '@/domains/worship-video/components/features/SermonWatchPage';
 import { readSupabaseEnv } from '@/shared/api/supabase/env';
+import { toChurchLocation } from '@/shared/api/churchLocation';
+import { Directions } from '@/domains/location/components/widgets/Directions';
+import { toPastor } from '@/domains/about/api/pastors';
+import { PastorIntro } from '@/domains/about/components/widgets/PastorIntro';
+import { staffMembers } from '@/domains/about/api/staff';
+import { trainingStages } from '@/domains/about/api/training';
+import { StaffGrid } from '@/domains/about/components/widgets/StaffList';
+import { TrainingPath } from '@/domains/about/components/widgets/TrainingPath';
 import { useEffect, useState } from 'react';
-
 import { WorshipListPreview } from './WorshipListPreview';
-import { HOME_LP_STAGE } from '@/domains/home/components/widgets/RecentSermons/data';
 import { toAlbumRef, toIssueRef } from '@/domains/news/api/newsModel';
 
 /** 저장 전 값을 공개 화면 부품 그대로 — 주보는 주보 화면, 교회앨범은 앨범 화면, 주일광고 · 성복의 뜰은 «영상 한 편» 화면, 예배 영상은 «설교 목록» */
-const Preview = ({
-  payload,
-  target,
-}: {
-  payload: PreviewPayload;
-  /** 고치는 자리(수정 화면의 탭) — 홈 히어로는 그 부분만 그린다 */
-  target: PreviewTarget | null;
-}) => {
+const Preview = ({ payload }: { payload: PreviewPayload }) => {
   if (payload.menu === 'home-hero') {
     const v = payload.values;
     const photo = v.photo ? toUploadedPhoto(readSupabaseEnv()?.url ?? '', v.photo) : null;
@@ -55,32 +51,70 @@ const Preview = ({
       photo,
       alt: v.photo?.alt || HOME_HERO_DEFAULT_ALT,
       videoId,
-      youthVideoId: parseYoutubeVideoId(v.youthVideo) ?? YOUTH_VIDEO_DEFAULT_ID,
-      youthLabels: { eyebrow: v.youthEyebrow, title: v.youthTitle, channel: v.youthChannel },
     };
-    // 고치는 부분만(2026-12-01 사용자) — «첫 화면» 탭이면 히어로만, «LP 영상» 탭이면 LP 턴테이블만, 탭이 없는 [미리보기] 창은
-    // 둘 다. LP 는 홈처럼 넓은 화면에서만 보인다 — 좁은 폭(휴대폰)에서는 빈 화면 대신 그렇다고 알린다
-    const lp = (
-      <div data-preview-target="lp">
-        <p className="text-body-sm text-b1-sub px-[6vw] py-12 text-center md:hidden">
-          LP 턴테이블은 태블릿 · PC 화면에서만 보입니다.
-        </p>
-        <div className="hidden md:block">
-          <TurntableStage
-            key={hero.youthVideoId}
-            videoId={hero.youthVideoId}
-            labels={hero.youthLabels}
-            {...HOME_LP_STAGE}
-          />
-        </div>
-      </div>
+    // 첫 화면만(LP 턴테이블은 홈 화면 home_page 로 옮겼다 — 2026-12-07)
+    return <HomeHero hero={hero} />;
+  }
+  if (payload.menu === 'staff') {
+    // 섬기는 이들의 명단(맨 위 담임목사 칸은 «원로 · 담임목사» 에서 — 그리지 않는다). 공개 화면과 같은 변환(staffMembers)
+    const v = payload.values.members;
+    const members = staffMembers(
+      v.map(m => ({
+        role: m.role,
+        name: m.name,
+        duties: m.duties.split('\n').map(l => l.trim()),
+        photo: m.photo?.path ?? null,
+        legacy: m.photo ? null : m.legacy,
+      })),
+      v.flatMap(m => (m.photo ? [{ ...m.photo, variants: m.photo.variants ?? null }] : [])),
+      readSupabaseEnv()?.url ?? ''
     );
-    if (target === 'lp') return lp;
-    if (target === 'top') return <HomeHero hero={hero} />;
+    return <StaffGrid members={members} />;
+  }
+  if (payload.menu === 'training') {
+    // 양육·훈련 — 주가 비었거나 숫자가 아닌 과정은 빠진다(저장 때 막힌다). 남는 것이 없으면 공개 화면처럼 기본값
+    const stages = trainingStages(
+      payload.values.stages.map(s => ({
+        title: s.title,
+        courses: s.courses.map(c => ({ ...c, weeks: c.weeks.trim() ? Number(c.weeks) : NaN })),
+      }))
+    );
+    return <TrainingPath stages={stages} />;
+  }
+  if (payload.menu === 'pastors') {
+    const v = payload.values;
+    const base = readSupabaseEnv()?.url ?? '';
+    // 교회소개 › 원로목사 · 담임목사의 편지지(사진 · 서명을 올리지 않았으면 레포의 그림)
+    return (
+      <PastorIntro
+        pastor={toPastor({
+          ...v,
+          photo: v.photo ? toUploadedPhoto(base, v.photo) : null,
+          sign: v.sign ? toUploadedPhoto(base, v.sign) : null,
+        })}
+      />
+    );
+  }
+  if (payload.menu === 'location')
+    // 찾아오시는 길 › 오시는 길 본문(지도 · 주소 · 주차 · 대중교통 · 전화)
+    return <Directions location={toChurchLocation(payload.values)} />;
+  if (payload.menu === 'newcomer-guide') {
+    const v = payload.values;
+    const bg = v.bg ? toUploadedPhoto(readSupabaseEnv()?.url ?? '', v.bg) : null;
+    // 홈 «처음 오신 분께» 섹션 + 그 단추가 여는 창의 «새가족 과정 안내»(공개 홈에서는 떠 있는 창 — 여기서는 섹션 아래에 펼쳐 둔다)
     return (
       <>
-        <HomeHero hero={hero} />
-        {lp}
+        <FirstVisitSection guide={{ ...v, bg }} address={v.address} onOpen={() => {}} />
+        <div className="bg-b1-bg px-[6vw] py-12">
+          <div className="bg-b1-surface mx-auto flex max-w-[390px] flex-col overflow-hidden rounded-2xl shadow-2xl">
+            <div className="border-b1-border text-b1-text text-body-sm flex min-h-[4.5rem] items-center border-b px-5 font-bold">
+              {GUIDE_TITLE}
+            </div>
+            <div className="flex flex-col gap-6 px-5 py-5">
+              <GuideLists steps={v.steps} weeks={v.weeks} />
+            </div>
+          </div>
+        </div>
       </>
     );
   }
@@ -179,6 +213,14 @@ export const PreviewFrame = ({ menu }: { menu: PreviewMenu }) => {
       if (!el || el.getClientRects().length === 0) return;
       const pageY = (r: DOMRect, edge: 'top' | 'bottom') => r[edge] + window.scrollY;
       if (target === 'photos') window.scrollTo({ top: pageY(el.getBoundingClientRect(), 'top') });
+      // 새가족 안내의 등록 절차 · 과정, 섬기는 이들의 직함, 양육·훈련의 코스는 그 시작으로(머리가 틀 끝에 붙지 않게 조금 위 여유)
+      else if (
+        target === 'steps' ||
+        target === 'course' ||
+        target.startsWith('staff-') ||
+        target.startsWith('stage-')
+      )
+        window.scrollTo({ top: Math.max(0, pageY(el.getBoundingClientRect(), 'top') - 24) });
       else {
         const photos = target === 'info' ? at('photos') : null;
         const end = Math.min(
@@ -193,5 +235,5 @@ export const PreviewFrame = ({ menu }: { menu: PreviewMenu }) => {
     return () => window.removeEventListener('resize', go);
   }, [hasPayload, target]);
 
-  return payload ? <Preview payload={payload} target={target} /> : null;
+  return payload ? <Preview payload={payload} /> : null;
 };

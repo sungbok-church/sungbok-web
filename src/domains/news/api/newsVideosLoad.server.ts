@@ -64,3 +64,27 @@ export const loadNewsVideos = async (): Promise<NewsVideo[]> => {
   if (error) throw new Error(`교회소식 영상을 읽지 못했습니다: ${error.message}`);
   return toNewsVideos(data ?? []);
 };
+
+/**
+ * 한 곳(주일광고 · 성복의 뜰)의 최신 공개 영상 id — 최신 날짜부터 limit 개. 홈 «광고 영상» 이 주일광고 최신 영상을 쓴다
+ * (2026-12-07). 따로 캐시하지 않는다 — 홈 영상 피드의 서버 캐시(1분) 안에서 불린다. 읽기가 실패하면 던진다.
+ */
+export const loadLatestVideoIds = async (
+  feed: NewsVideo['feed'],
+  limit: number
+): Promise<string[]> => {
+  const client = readSupabaseEnv() ? createSupabaseReadClient() : null;
+  if (!client) return [];
+  const { data, error } = await client
+    .from('news_videos')
+    .select('video_id')
+    .eq('feed', feed === 'announcements' ? 'ANNOUNCEMENTS' : 'GARDEN')
+    .eq('status', 'PUBLISHED')
+    .is('deleted_at', null)
+    .not('video_id', 'is', null)
+    .order('date', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(limit);
+  if (error) throw new Error(`교회소식 영상을 읽지 못했습니다: ${error.message}`);
+  return (data ?? []).flatMap(r => (r.video_id ? [r.video_id] : []));
+};

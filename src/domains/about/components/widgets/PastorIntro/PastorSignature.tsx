@@ -4,6 +4,7 @@
 import { useScrollFadeIn } from '@/shared/lib/hooks/useScrollFadeIn';
 import { cn } from '@/shared/lib/utils';
 import { Photo } from '@/shared/components/features/Photo';
+import type { UploadedPhoto } from '@/shared/lib/photoVariant';
 import type { StaticImageData } from 'next/image';
 
 // 클립(바깥)은 왼쪽에서 들어오고 서명(안쪽)은 같은 거리만큼 되밀어, 서명은 제자리에서 왼쪽부터 드러난다.
@@ -17,7 +18,7 @@ export const PastorSignature = ({
 }: {
   label: string;
   name: string;
-  sign: StaticImageData;
+  sign: StaticImageData | UploadedPhoto;
 }) => {
   // 서명 줄이 화면에 조금이라도 보이면 쓴다 — 페이지 전환 직후 이미 보이는 자리여도 스크롤 없이 바로 시작.
   const { ref, isVisible: signed } = useScrollFadeIn({ threshold: 0 });

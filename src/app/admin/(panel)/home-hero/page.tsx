@@ -45,11 +45,11 @@ export default function AdminHomeHeroListPage({ searchParams }: { searchParams: 
     <>
       <ScreenHeader
         menuKey="home-hero"
-        fallback="홈 히어로"
+        fallback="첫 화면"
         actions={
           <IfCan menuKey="home-hero" action="CREATE">
             <Button nativeButton={false} render={<Link href={`${PATH}/new`} />}>
-              <PlusIcon data-icon="inline-start" />새 히어로 만들기
+              <PlusIcon data-icon="inline-start" />새 모습 만들기
             </Button>
           </IfCan>
         }
@@ -110,7 +110,7 @@ const heroList = async (searchParams: SearchParams) => {
         <ListThumb kind="image" file={file} />
       );
     const when = h.is_default
-      ? '기본 — 기간 히어로가 없을 때 보임'
+      ? '기본 — 기간 모습이 없을 때 보임'
       : h.show_from && h.show_until
         ? // 끝난 기간은 다시 보이지 않는다 — «지남» 으로 앞으로 올 기간과 가른다
           `${h.show_from} ~ ${h.show_until}${h.show_until < today ? ' · 지남' : ''}`
@@ -177,10 +177,8 @@ const heroList = async (searchParams: SearchParams) => {
           { key: 'actions', header: '작업', srOnly: true, className: 'w-12 text-right' },
         ]}
         empty={{
-          title: '홈 히어로가 없습니다',
-          create: allowed.canCreate
-            ? { href: `${PATH}/new`, label: '새 히어로 만들기' }
-            : undefined,
+          title: '모습이 없습니다',
+          create: allowed.canCreate ? { href: `${PATH}/new`, label: '새 모습 만들기' } : undefined,
         }}
       />
     </>

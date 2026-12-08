@@ -16,7 +16,7 @@ import { updateVersioned } from '../server/versionedUpdate.server';
 
 // 홈 히어로(설계 6.12) — 여러 모습을 만들어 두고 하나만 홈에 보인다(2026-12-01 사용자 — 시안 B). «기본» 은 늘 하나이고 기간이
 // 없다. 기간을 정한 모습은 그 기간에만 저절로 보인다(공개 홈이 고른다 — pickHomeHero). 설정이라 저장하면 바로 공개된다.
-// 한 모습 = 종류 · 대표 사진 · 유튜브 · LP 영상(홈 턴테이블 — 영상 · 위 글자 · 채널 칩). 대표 사진은 바뀌었을 때만 새 묶음.
+// 한 모습 = 종류 · 대표 사진 · 유튜브. LP 는 홈 화면(homePageActions)으로 옮겼다. 대표 사진은 바뀌었을 때만 새 묶음.
 
 const PATH = '/admin/home-hero';
 const idSchema = z.uuid();
@@ -36,15 +36,8 @@ const ownColumns = (v: Input) => ({
   kind: v.kind,
   youtube_video_id: v.videoId,
 });
-/** LP(홈 턴테이블) 칸 — 사이트에 하나라 «기본» 줄에서만 고친다 */
-const lpColumns = (v: Input) => ({
-  youth_video_id: v.youthVideoId,
-  youth_eyebrow: v.youthEyebrow,
-  youth_title: v.youthTitle,
-  youth_channel_label: v.youthChannel?.label ?? null,
-  youth_channel_href: v.youthChannel?.href ?? null,
-});
-const toColumns = (v: Input) => ({ ...ownColumns(v), ...lpColumns(v) });
+/** LP(홈 턴테이블)는 홈 화면(home_page)이 맡는다(2026-12-07) — youth_* 칸은 적지 않는다 */
+const toColumns = ownColumns;
 
 /** 한 모습 고치기 — 화면을 연 뒤 바뀌었으면 «충돌». «기본» 에는 기간을 저장하지 않는다 */
 export const saveHomeHero = async (
@@ -72,7 +65,7 @@ export const saveHomeHero = async (
   // 이 히어로의 이력에 «바뀜» 으로 남는다(2026-12-01 리뷰). «기본» 으로 정할 때 LP 는 앞 «기본» 에서 이어받는다
   const res = await updateVersioned(supabase, 'home_hero', row.id, input.data.updatedAt, {
     ...ownColumns(input.data),
-    ...(row.is_default ? { ...lpColumns(input.data), show_from: null, show_until: null } : {}),
+    ...(row.is_default ? { show_from: null, show_until: null } : {}),
     photo_list_id: list.data.listId,
   });
   if (res.ok) changed();
@@ -107,7 +100,7 @@ export const setHomeHeroDefault = async (rawId: unknown): Promise<ActionResult> 
   if (!data) return fail('NOT_FOUND');
   changed();
   // «기본» 이 바뀐 것 — 지금 기간이 걸린 모습이 있으면 홈은 그 기간이 끝난 뒤 이 모습이 된다
-  return { ok: true, message: '기본 히어로를 바꿨습니다.' };
+  return { ok: true, message: '기본 모습을 바꿨습니다.' };
 };
 
 /** 지우기 — «기본» 은 지울 수 없다(DB 도 막는다 — 0줄이면 «없음» 으로 보이므로 먼저 본다) */
@@ -124,7 +117,7 @@ export const deleteHomeHero = async (rawId: unknown): Promise<ActionResult> => {
   if (!row) return fail('NOT_FOUND');
   if (row.is_default)
     return fail('NOT_ALLOWED', {
-      detail: '기본 히어로는 지울 수 없습니다. 다른 히어로를 «기본으로 정하기» 한 뒤 지워 주세요.',
+      detail: '기본 모습은 지울 수 없습니다. 다른 모습을 «기본으로 정하기» 한 뒤 지워 주세요.',
     });
   const { data, error } = await supabase.from('home_hero').delete().eq('id', id.data).select('id');
   if (error) return { ok: false, error: toActionError(error) };
@@ -141,9 +134,7 @@ export const duplicateHomeHero = async (rawId: unknown): Promise<ActionResult<{ 
   const supabase = await createSupabaseServerClient();
   const { data: source } = await supabase
     .from('home_hero')
-    .select(
-      'name, kind, photo_list_id, youtube_video_id, youth_video_id, youth_eyebrow, youth_title, youth_channel_label, youth_channel_href'
-    )
+    .select('name, kind, photo_list_id, youtube_video_id')
     .eq('id', id.data)
     .maybeSingle();
   if (!source) return fail('NOT_FOUND');

@@ -1,3 +1,4 @@
+import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { loadNewcomer } from '@/domains/admin/api/server/newcomer.server';
@@ -38,7 +39,7 @@ const newcomerDetail = async (params: Params) => {
     requirePermission('newcomers', 'READ'),
     loadNewcomer(supabase, id),
   ]);
-  if (!n) notFound();
+  if (!n) return <MissingItem back={{ href: '/admin/newcomers', label: '목록으로' }} />;
   const names = await actorNameMap(supabase, [n.handled_by]);
   const canUpdate = can(ctx.permissions, 'newcomers', 'UPDATE');
 

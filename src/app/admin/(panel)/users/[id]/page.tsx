@@ -1,3 +1,4 @@
+import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { can } from '@/domains/admin/lib/adminNav';
 import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
@@ -54,7 +55,7 @@ const userDetail = async (params: Params) => {
     // 한 번도 쓰지 않은 계정이면 «더 보기» 에 [삭제](삭제 권한 + 관리할 수 있는 계정 — DB 가 판정)
     supabase.rpc('deletable', { p_table: 'profiles', p_ids: [id] }),
   ]);
-  if (!profile) notFound();
+  if (!profile) return <MissingItem back={{ href: PATH, label: '목록으로' }} />;
   // 다른 사람은 관리할 수 있을 때만 고친다(설계 6.4 — 남의 그룹 사람 · 내 부서 범위 밖은 DB 가 막는다). 자기 자신은 이름을 고친다
   const canEdit = canEditUser({
     canUpdate: can(ctx.permissions, 'users', 'UPDATE'),

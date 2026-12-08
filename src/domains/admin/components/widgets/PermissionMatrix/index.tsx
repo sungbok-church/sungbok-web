@@ -1,15 +1,19 @@
-import type { PermissionAction } from '@/domains/admin/lib/adminNav';
 import {
-  ACTION_LABELS,
-  bulkState,
   checkedKeys,
-  columnKeys,
+  hasExport,
+  type Level,
+  LEVEL_LABELS,
   type MatrixRow,
-  NO_ACTION,
   permissionKey,
-  rowKeys,
+  rowLevel,
+  rowLevels,
+  setAllLevels,
+  setExport,
+  setRowLevel,
 } from '@/domains/admin/lib/permissionMatrix';
 import { Checkbox } from '@/shared/components/ui/checkbox';
+import { Field, FieldLabel } from '@/shared/components/ui/field';
+import { RadioGroup, RadioGroupItem } from '@/shared/components/ui/radio-group';
 import {
   Table,
   TableBody,
@@ -18,43 +22,62 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/components/ui/table';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/components/ui/tooltip';
 import { CheckIcon } from 'lucide-react';
 import { Fragment } from 'react';
 
 interface Props {
   rows: MatrixRow[];
-  /** 체크된 칸(permissionKey). 주지 않으면 rows 의 처음 상태 */
+  /** 켜진 칸(permissionKey). 주지 않으면 rows 의 처음 상태 */
   checked?: ReadonlySet<string>;
-  /** 주면 고칠 수 있는 표(그룹 등록 · 수정 — «전체 관리» 만), 없으면 보기 전용(그룹 상세). 칸 하나 · 줄 · 기능 칸을 한꺼번에 켜고 끈다 */
-  onToggle?: (keys: string[], on: boolean) => void;
+  /** 주면 고칠 수 있는 표(그룹 등록 · 수정 — «전체 관리» 만), 없으면 보기 전용(그룹 상세). 새 칸 집합을 넘긴다 — 저장은 폼이 한다 */
+  onChange?: (next: Set<string>) => void;
 }
 
-const ACTIONS = Object.keys(ACTION_LABELS) as PermissionAction[];
+const LEVELS = Object.keys(LEVEL_LABELS) as Level[];
+const EXPORT_LABEL = '엑셀로 받기';
+
+/** 단계 고르기 — 없음 · 보기 · 관리(그 메뉴에 없는 단계는 그리지 않는다). 무엇의 권한인지는 묶음 이름(«주보 권한»)이 알린다 */
+const LevelPicker = ({
+  id,
+  name,
+  levels,
+  value,
+  onPick,
+}: {
+  id: string;
+  name: string;
+  levels: readonly Level[];
+  value: string;
+  onPick: (level: Level) => void;
+}) => (
+  <RadioGroup
+    value={value}
+    onValueChange={v => onPick(v as Level)}
+    aria-label={`${name} 권한`}
+    className="flex w-auto gap-4"
+  >
+    {levels.map(level => (
+      <Field key={level} orientation="horizontal" className="w-auto">
+        <RadioGroupItem value={level} id={`perm-${id}-${level}`} />
+        <FieldLabel htmlFor={`perm-${id}-${level}`} className="font-normal">
+          {LEVEL_LABELS[level]}
+        </FieldLabel>
+      </Field>
+    ))}
+  </RadioGroup>
+);
 
 /**
- * 그룹 × (메뉴 · 기능) 권한 표 — 줄은 메뉴(대메뉴로 묶음), 칸은 기능 7개. 그 메뉴에 없는 기능은 «–»(올리면 까닭을 띄운다).
- * 고칠 때는 메뉴 이름 옆 체크로 그 줄을, 기능 이름 아래 체크로 그 기능 칸을 한꺼번에 켜고 끈다. 저장은 폼이 한다.
- * 좁은 화면에서는 표 안에서 옆으로 밀리고 메뉴 이름 칸은 왼쪽에 붙어 있다.
+ * 그룹 권한 표(2026-12-07 ADR 0035) — 줄은 메뉴(대메뉴로 묶음, 왼쪽 메뉴와 같은 순서), 칸은 «없음 / 보기 / 관리» 와 엑셀.
+ * DB 의 기능 7개는 그대로 — 보기 = 조회 · 이력, 관리 = 보기 + 등록 · 수정 · 삭제 · 영구 삭제(permissionMatrix). 칸마다 따로 고른
+ * 예전 그룹은 «일부» 로 보이고, 단계를 고르면 맞춰진다. 맨 위 «모든 메뉴» 로 한꺼번에.
  */
-export const PermissionMatrix = ({ rows, checked, onToggle }: Props) => {
+export const PermissionMatrix = ({ rows, checked, onChange }: Props) => {
   const current = checked ?? new Set(checkedKeys(rows));
   const groups = [...new Set(rows.map(r => r.groupLabel))];
-
-  // 머리 체크(줄 · 기능 칸) — 칸이 없으면 자리만 둔다
-  const bulkBox = (keys: string[], label: string) => {
-    if (!onToggle) return null;
-    const state = bulkState(keys, current);
-    if (!state) return <span aria-hidden className="size-4 shrink-0" />;
-    return (
-      <Checkbox
-        aria-label={`${label} 모두`}
-        checked={state.checked}
-        indeterminate={state.indeterminate}
-        onCheckedChange={next => onToggle(keys, next)}
-      />
-    );
-  };
+  const exportCol = rows.some(hasExport);
+  const levels = rows.map(r => rowLevel(r, current));
+  const allSame = levels.every(l => l === levels[0]) && levels[0] !== 'partial' ? levels[0] : '';
 
   return (
     // 표가 카드 폭을 밀어내지 않게(옆으로 밀리는 것은 표 안에서만) 폭 계산에서 내용을 뺀다
@@ -63,23 +86,34 @@ export const PermissionMatrix = ({ rows, checked, onToggle }: Props) => {
         <TableHeader className="bg-muted">
           <TableRow>
             <TableHead className="bg-muted sticky left-0 z-10 min-w-32">메뉴</TableHead>
-            {ACTIONS.map(action => (
-              <TableHead key={action} className="h-auto py-2 text-center">
-                <div className="flex flex-col items-center gap-2">
-                  {ACTION_LABELS[action]}
-                  {bulkBox(columnKeys(rows, action), ACTION_LABELS[action])}
-                </div>
-              </TableHead>
-            ))}
+            <TableHead>권한</TableHead>
+            {exportCol && <TableHead className="text-center">{EXPORT_LABEL}</TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
+          {onChange && (
+            <TableRow className="hover:bg-transparent">
+              <TableCell className="bg-card sticky left-0 z-10 font-medium">모든 메뉴</TableCell>
+              <TableCell colSpan={exportCol ? 2 : 1}>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <LevelPicker
+                    id="all"
+                    name="모든 메뉴"
+                    levels={LEVELS}
+                    value={allSame}
+                    onPick={level => onChange(setAllLevels(rows, current, level))}
+                  />
+                  {!allSame && <span className="text-muted-foreground text-xs">일부</span>}
+                </div>
+              </TableCell>
+            </TableRow>
+          )}
           {groups.map(label => (
             <Fragment key={label || 'top'}>
               {label && (
                 <TableRow className="hover:bg-transparent">
                   <TableCell
-                    colSpan={ACTIONS.length + 1}
+                    colSpan={exportCol ? 3 : 2}
                     className="text-muted-foreground text-xs font-medium"
                   >
                     <span className="sticky left-2">{label}</span>
@@ -88,52 +122,56 @@ export const PermissionMatrix = ({ rows, checked, onToggle }: Props) => {
               )}
               {rows
                 .filter(r => r.groupLabel === label)
-                .map(row => (
-                  <TableRow key={row.menuKey}>
-                    <TableCell className="bg-card sticky left-0 z-10 font-medium">
-                      <div className="flex items-center gap-3">
-                        {bulkBox(rowKeys(row), row.label)}
+                .map(row => {
+                  const level = rowLevel(row, current);
+                  const exportOn = current.has(permissionKey(row.menuKey, 'EXPORT'));
+                  return (
+                    <TableRow key={row.menuKey}>
+                      <TableCell className="bg-card sticky left-0 z-10 font-medium">
                         {row.label}
-                      </div>
-                    </TableCell>
-                    {ACTIONS.map(action => {
-                      const cell = row.cells.find(c => c.action === action);
-                      const key = permissionKey(row.menuKey, action);
-                      if (!cell) {
-                        return (
-                          <TableCell key={action} className="text-muted-foreground text-center">
-                            {/* 터치에서는 뜨지 않는다 — 빈 칸 «–» 이라 고를 것이 없다는 것은 보인다 */}
-                            <Tooltip>
-                              <TooltipTrigger render={<span className="inline-flex" />}>
-                                <span aria-hidden>–</span>
-                              </TooltipTrigger>
-                              <TooltipContent>{NO_ACTION}</TooltipContent>
-                            </Tooltip>
-                            <span className="sr-only">{NO_ACTION}</span>
-                          </TableCell>
-                        );
-                      }
-                      const on = current.has(key);
-                      return (
-                        <TableCell key={action}>
+                      </TableCell>
+                      <TableCell>
+                        {onChange ? (
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                            <LevelPicker
+                              id={row.menuKey}
+                              name={row.label}
+                              levels={rowLevels(row)}
+                              value={level === 'partial' ? '' : level}
+                              onPick={l => onChange(setRowLevel(rows, current, row.menuKey, l))}
+                            />
+                            {level === 'partial' && (
+                              <span className="text-muted-foreground text-xs">일부</span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className={level === 'none' ? 'text-muted-foreground' : undefined}>
+                            {level === 'partial' ? '일부' : LEVEL_LABELS[level]}
+                          </span>
+                        )}
+                      </TableCell>
+                      {exportCol && (
+                        <TableCell>
                           <div className="flex justify-center">
-                            {onToggle ? (
+                            {!hasExport(row) ? null : onChange ? (
                               <Checkbox
-                                aria-label={`${row.label} ${cell.label}`}
-                                checked={on}
-                                onCheckedChange={next => onToggle([key], next)}
+                                aria-label={`${row.label} ${EXPORT_LABEL}`}
+                                checked={exportOn}
+                                onCheckedChange={on =>
+                                  onChange(setExport(rows, current, row.menuKey, on))
+                                }
                               />
-                            ) : on ? (
-                              <CheckIcon aria-label={`${cell.label} 있음`} className="size-4" />
+                            ) : exportOn ? (
+                              <CheckIcon aria-label={`${EXPORT_LABEL} 있음`} className="size-4" />
                             ) : (
-                              <span className="sr-only">{cell.label} 없음</span>
+                              <span className="sr-only">{EXPORT_LABEL} 없음</span>
                             )}
                           </div>
                         </TableCell>
-                      );
-                    })}
-                  </TableRow>
-                ))}
+                      )}
+                    </TableRow>
+                  );
+                })}
             </Fragment>
           ))}
         </TableBody>

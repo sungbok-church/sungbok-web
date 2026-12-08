@@ -1,6 +1,7 @@
 import { PreviewPane } from '@/domains/admin/components/features/PreviewPane';
 import type { PreviewPayload, PreviewTarget } from '@/domains/admin/lib/preview';
 import { Empty, EmptyDescription, EmptyHeader } from '@/shared/components/ui/empty';
+import { cn } from '@/shared/lib/utils';
 import type { ReactNode } from 'react';
 
 /**
@@ -12,8 +13,11 @@ export const EditWithPreview = ({
   empty,
   title,
   target,
+  stickyPreview = false,
   children,
 }: {
+  /** 편집 패널이 화면보다 길 때(섬기는 이들 · 양육·훈련) — 미리보기가 따라와 아래 칸을 고칠 때도 보이게 */
+  stickyPreview?: boolean;
   /** 고치는 자리(탭) — 미리보기가 그 자리로 옮긴다 */
   target?: PreviewTarget;
   /** 지금 값 — 그릴 수 없으면(사진이 아직 없음 등) null 과 empty 의 안내 */
@@ -25,7 +29,7 @@ export const EditWithPreview = ({
   children: ReactNode;
 }) => (
   <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
-    <div className="order-last min-w-0 lg:order-none">
+    <div className={cn('order-last min-w-0 lg:order-none', stickyPreview && 'lg:sticky lg:top-20')}>
       {payload ? (
         <PreviewPane payload={payload} title={title} target={target} />
       ) : (

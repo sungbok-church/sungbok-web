@@ -18,13 +18,7 @@ export type AdminHomeHero = {
   showUntil: string | null;
   kind: 'PHOTO' | 'YOUTUBE';
   videoId: string | null;
-  /** 청년 예배 영상(홈 LP 턴테이블) — 늘 있다 */
-  youthVideoId: string;
-  /** LP 영상 위 글자 · 채널 칩(칩이 없으면 둘 다 null) */
-  youthEyebrow: string;
-  youthTitle: string;
-  youthChannelLabel: string | null;
-  youthChannelHref: string | null;
+  /** 대표 사진(한 장) */
   photo: FileItem[];
   createdAt: string;
   createdBy: string | null;
@@ -33,7 +27,7 @@ export type AdminHomeHero = {
 };
 
 const COLUMNS =
-  'id, name, is_default, show_from, show_until, kind, youtube_video_id, youth_video_id, youth_eyebrow, youth_title, youth_channel_label, youth_channel_href, created_at, created_by, updated_at, updated_by, photo:file_lists(files(path, kind, width, height, bytes, original_name, alt, sort, variants))';
+  'id, name, is_default, show_from, show_until, kind, youtube_video_id, created_at, created_by, updated_at, updated_by, photo:file_lists(files(path, kind, width, height, bytes, original_name, alt, sort, variants))';
 
 /** DB 의 한 줄(COLUMNS) — 읽은 값을 그대로 받는다(칸이 바뀌면 타입 검사가 잡는다) */
 type HeroRow = {
@@ -44,11 +38,6 @@ type HeroRow = {
   show_until: string | null;
   kind: 'PHOTO' | 'YOUTUBE';
   youtube_video_id: string | null;
-  youth_video_id: string;
-  youth_eyebrow: string;
-  youth_title: string;
-  youth_channel_label: string | null;
-  youth_channel_href: string | null;
   created_at: string;
   created_by: string | null;
   updated_at: string;
@@ -65,11 +54,6 @@ const toAdminHomeHero = (d: HeroRow): AdminHomeHero => {
     showUntil: d.show_until,
     kind: d.kind,
     videoId: d.youtube_video_id,
-    youthVideoId: d.youth_video_id,
-    youthEyebrow: d.youth_eyebrow,
-    youthTitle: d.youth_title,
-    youthChannelLabel: d.youth_channel_label,
-    youthChannelHref: d.youth_channel_href,
     photo: toFileItems(d.photo?.files ?? []),
     createdAt: d.created_at,
     createdBy: d.created_by,

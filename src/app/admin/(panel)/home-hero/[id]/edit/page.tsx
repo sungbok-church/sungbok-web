@@ -1,9 +1,9 @@
+import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
-import { loadAdminHomeHero, loadAdminHomeHeroes } from '@/domains/admin/api/server/homeHero.server';
+import { loadAdminHomeHero } from '@/domains/admin/api/server/homeHero.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
 import { PageHeader } from '@/domains/admin/components/features/PageHeader';
 import { FormScreenSkeleton } from '@/domains/admin/components/features/ScreenSkeleton';
-import { YOUTH_LABELS_DEFAULT } from '@/domains/home/api/homeHero';
 import { HomeHeroForm } from '@/domains/admin/components/widgets/HomeHeroForm';
 import { can } from '@/domains/admin/lib/adminNav';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
@@ -26,15 +26,12 @@ const homeHeroScreen = async (params: Params) => {
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
   const supabase = await createSupabaseServerClient();
-  const [ctx, hero, heroes] = await Promise.all([
+  const [ctx, hero] = await Promise.all([
     requirePermission('home-hero', 'READ'),
     loadAdminHomeHero(supabase, id),
-    loadAdminHomeHeroes(supabase),
   ]);
   if (!can(ctx.permissions, 'home-hero', 'UPDATE')) redirect(`/admin/home-hero/${id}`);
-  if (!hero) notFound();
-  // LP 영상은 사이트에 하나(«기본» 줄) — «기본» 이 아닌 모습은 «기본» 의 LP 를 보이고 그대로 보낸다
-  const base = hero.isDefault ? hero : (heroes.find(h => h.isDefault) ?? hero);
+  if (!hero) return <MissingItem back={{ href: '/admin/home-hero', label: '목록으로' }} />;
   return (
     <>
       <PageHeader title={hero.name} />
@@ -45,7 +42,6 @@ const homeHeroScreen = async (params: Params) => {
         isDefault={hero.isDefault}
         updatedAt={hero.updatedAt}
         cancelHref={`/admin/home-hero/${hero.id}`}
-        baseEditHref={hero.isDefault ? undefined : `/admin/home-hero/${base.id}/edit`}
         initial={{
           name: hero.name,
           periodOn: hero.showFrom !== null,
@@ -54,13 +50,6 @@ const homeHeroScreen = async (params: Params) => {
           kind: hero.kind,
           photo: hero.photo,
           video: hero.videoId ? `https://youtu.be/${hero.videoId}` : '',
-          youthVideo: `https://youtu.be/${base.youthVideoId}`,
-          youthEyebrow: base.youthEyebrow,
-          youthTitle: base.youthTitle,
-          // 칩을 꺼 둔 채면 켤 때 채울 글자 · 주소는 처음 값(청년부 채널)
-          youthChannelOn: base.youthChannelLabel !== null,
-          youthChannelLabel: base.youthChannelLabel ?? YOUTH_LABELS_DEFAULT.channel?.label ?? '',
-          youthChannelHref: base.youthChannelHref ?? YOUTH_LABELS_DEFAULT.channel?.href ?? '',
         }}
       />
     </>

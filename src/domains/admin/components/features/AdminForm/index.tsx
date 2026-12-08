@@ -283,12 +283,19 @@ export const zodFormValidator =
     if (parsed.success) return undefined;
     const fields: Record<string, { message: string }> = {};
     for (const issue of parsed.error.issues) {
-      const [head, index, prop] = issue.path;
-      // 배열 칸(nested — 담당자 목록 등)은 항목의 칸(«staff[0].name»)에 단다. 그 밖은 첫 칸 이름에.
-      const name =
-        nested.includes(String(head)) && typeof index === 'number' && prop !== undefined
-          ? `${String(head)}[${index}].${String(prop)}`
-          : String(head ?? '');
+      // 배열 칸(nested — 담당자 목록 등)은 항목의 칸(«staff[0].name»)에 단다. 두 겹은 안쪽 배열도 적어 둔 것만
+      // («stages.courses» → «stages[0].courses[1].name») — 파일 칸(«staff[0].photo[0]»)은 그 칸(«staff[0].photo»)에. 그 밖은 첫 칸에.
+      const path = issue.path;
+      let key = String(path[0] ?? '');
+      let name = key;
+      for (
+        let i = 0;
+        nested.includes(key) && typeof path[i + 1] === 'number' && path[i + 2] !== undefined;
+        i += 2
+      ) {
+        name += `[${String(path[i + 1])}].${String(path[i + 2])}`;
+        key += `.${String(path[i + 2])}`;
+      }
       if (name && !fields[name]) fields[name] = { message: issue.message };
     }
     return { fields };

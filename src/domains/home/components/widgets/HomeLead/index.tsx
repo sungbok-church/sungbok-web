@@ -11,7 +11,7 @@
  * 시계는 무대가 화면에 있을 때만 돈다. 프레임당 레이아웃 읽기는 트랙 rect 1회(칸 기하는 리사이즈 때만 측정).
  * reduced-motion: 띠 자율 흐름만 정지(정지 띠), 스크롤 연동은 유지. 셋째 줄은 모바일(<768px)에서 숨김(표어가 길게 꺾여 100svh 초과).
  *
- * 표어 카피는 placeholder — 사무국 검수 필요.
+ * 표어 · 사진 띠는 관리자 «홈» 화면에서 고친다(home_page, 2026-12-07 — 사진 띠가 비면 레포의 사진).
  */
 'use client';
 
@@ -19,6 +19,8 @@ import { Photo } from '@/shared/components/features/Photo';
 import { Fragment, useEffect, useRef } from 'react';
 
 import type { HomeHeroData } from '@/domains/home/api/homeHero';
+import { type HomePageData, mottoLines, stripRows } from '@/domains/home/api/homePage';
+import type { UploadedPhoto } from '@/shared/lib/photoVariant';
 import { useHeroVideoShowing } from '@/domains/home/components/widgets/HomeHero/HeroVideo';
 import { heroImageSizes } from '@/domains/home/components/widgets/HomeHero/imageConfig';
 
@@ -26,6 +28,7 @@ import { FLOW_PHOTOS, THIRD_PHOTOS } from './flowPhotos';
 import { EXT_G, MorphFrame, type MorphFrameHandle } from './MorphFrame';
 import { fullRect, mixRect, seg, shortest, smooth, wrap } from './morphMath';
 import { PastorStatic } from './PastorStatic';
+import type { PastorData } from '@/domains/about/api/pastors';
 
 /** 줄별 높이(svh 비율)·흐름 방향·속도(px/s)·시작 오프셋(한 벌 너비 비율, 윗줄은 착지 칸 중앙이 우선). 간격·모서리(px), 가장자리 페이드(%), 히어로가 내려앉는 윗줄 칸 */
 const ROWS = [
@@ -46,7 +49,7 @@ const CSS = `
   .is-landed .hl-hero .hl-land{opacity:1}
 `;
 
-type Tile = { src?: (typeof FLOW_PHOTOS)[number]; hero?: boolean };
+type Tile = { src?: (typeof FLOW_PHOTOS)[number] | UploadedPhoto; hero?: boolean };
 const TOP: Tile[] = [
   ...FLOW_PHOTOS.slice(0, HERO_AT).map((src): Tile => ({ src })),
   { hero: true },
@@ -54,14 +57,29 @@ const TOP: Tile[] = [
 ];
 const BOTTOM: Tile[] = [...FLOW_PHOTOS.slice(5), ...FLOW_PHOTOS.slice(0, 5)].map(src => ({ src }));
 const THIRD: Tile[] = THIRD_PHOTOS.map(src => ({ src }));
-const TILES = [TOP, BOTTOM, THIRD];
+/** 관리자가 사진 띠를 올리지 않았을 때 — 레포의 사진(위 두 줄 · 예배 전경이 든 셋째 줄) */
+const REPO_TILES = [TOP, BOTTOM, THIRD];
 const MASK = `linear-gradient(to right, transparent, #000 ${EDGE}%, #000 ${100 - EDGE}%, transparent)`;
 
 /**
  * hero: 관리자에서 고른 홈 히어로(설계 6.12). 유튜브 영상이 돌면 영상이 카드로 줄어드는 동안 그대로 보이고 내려앉기 직전에
  * 사진으로 바뀐다(시안 B). 사진이거나 영상이 꺼진 화면이면 줄어들기 시작할 무렵 바뀐다(변형은 진행도 0.05~0.8).
  */
-export const HomeLead = ({ hero }: { hero: HomeHeroData }) => {
+export const HomeLead = ({
+  hero,
+  motto,
+  strip,
+  pastor,
+}: {
+  /** 담임목사 인사 — 관리자 «원로 · 담임목사» */
+  pastor: PastorData;
+  hero: HomeHeroData;
+  /** 표어 — 관리자 «홈»(home_page) */
+  motto: HomePageData['motto'];
+  /** 사진 띠 — 관리자가 올린 사진(없으면 레포의 사진) */
+  strip: HomePageData['strip'];
+}) => {
+  const tiles: Tile[][] = strip ? stripRows(strip, HERO_AT) : REPO_TILES;
   // 영상이 실제로 보이는 동안만 늦게 바꾼다 — 대표 사진만 보일 때(좁은 화면 · 동작 줄이기 · 재생 전 · 멈춤 · 재생 실패)는
   // 사진처럼 일찍(같은 사진이 다른 구도로 오래 겹쳐 보이지 않게, 전경 레이어는 MorphFrame 이 대표 사진 구도에 맞춘다)
   const videoOn = useHeroVideoShowing() && hero.kind === 'youtube';
@@ -249,21 +267,32 @@ export const HomeLead = ({ hero }: { hero: HomeHeroData }) => {
           <div className="mx-auto w-full max-w-[1320px] px-[6vw] pb-[4vh]">
             <span className="text-b1-sub text-label inline-flex items-center gap-2 font-semibold">
               <span className="bg-b1-accent block h-1.5 w-1.5 rounded-full" />
-              2026년 표어
+              {motto.eyebrow}
             </span>
             <h2 className="text-b1-text mt-3 text-[clamp(34px,5vw,76px)] leading-[1.08] font-extrabold tracking-[-0.04em] text-balance">
-              새 사람을 입고
-              <br />
-              <span className="text-b1-accent">묵은 땅</span>을 기경하라
+              {mottoLines(motto.text, motto.accent).map((line, i) => (
+                <Fragment key={i}>
+                  {i > 0 && <br />}
+                  {line.map((piece, j) =>
+                    piece.accent ? (
+                      <span key={j} className="text-b1-accent">
+                        {piece.text}
+                      </span>
+                    ) : (
+                      <Fragment key={j}>{piece.text}</Fragment>
+                    )
+                  )}
+                </Fragment>
+              ))}
             </h2>
-            <p className="b1-mono text-b1-sub text-body-sm mt-4">에베소서 4:22–24 · 호세아 10:12</p>
+            {motto.verse && <p className="b1-mono text-b1-sub text-body-sm mt-4">{motto.verse}</p>}
           </div>
-          {TILES.map(row)}
+          {tiles.map(row)}
           {/* 히어로 — 전체화면에서 윗줄 빈 칸으로 변형 */}
           <MorphFrame ref={frame} className="absolute inset-0 z-10" radius={RADIUS} hero={hero} />
         </div>
       </div>
-      <PastorStatic />
+      <PastorStatic pastor={pastor} />
     </>
   );
 };

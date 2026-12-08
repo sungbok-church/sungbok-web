@@ -1,3 +1,4 @@
+import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { can } from '@/domains/admin/lib/adminNav';
 import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
@@ -53,7 +54,7 @@ const groupDetail = async (params: Params) => {
       .eq('id', id)
       .maybeSingle(),
   ]);
-  if (!group) notFound();
+  if (!group) return <MissingItem back={{ href: PATH, label: '목록으로' }} />;
   const canSeeUsers = can(ctx.permissions, 'users', 'READ');
 
   const [{ data: members }, names, matrix, { fullAdmin }, { data: deletable }] = await Promise.all([

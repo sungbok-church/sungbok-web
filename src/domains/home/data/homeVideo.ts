@@ -4,8 +4,6 @@
 export const CHANNEL_ID = process.env.NEXT_PUBLIC_YOUTUBE_CHANNEL_ID ?? 'UClz4pOT6Kmuy8MvR3cyHPjA';
 /** 채널 업로드 재생목록 (UC… → UU…) */
 export const UPLOADS_PLAYLIST_ID = 'UU' + CHANNEL_ID.slice(2);
-/** 광고 재생목록 stand-in — 채널에 "홈 광고" 목록이 생기면 이 ID만 교체. 현재: "예배 찬양"(52개, 16:9) */
-export const NOTICE_PLAYLIST_ID = 'PLE3XUsm60vXQqVUmssxKMcqBV8SrrobsT';
 /** 최신 설교 판별 기준 설교자(제목 마지막 분절 / 설명 `*설교:`) */
 export const SERMON_PREACHER = '이요셉 목사';
 

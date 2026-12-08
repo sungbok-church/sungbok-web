@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -44,12 +44,16 @@ describe('GroupCreateForm — 두 단계 새 그룹', () => {
     await user.type(screen.getByLabelText(/그룹 이름/), '주보 담당');
     await user.click(screen.getByRole('button', { name: /다음/ }));
     expect(await screen.findByText('이미 있는 그룹 이름입니다.')).toBeInTheDocument();
-    expect(screen.queryByRole('checkbox', { name: '주보 수정' })).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: '주보 권한' })).toBeNull();
     expect(m.createGroup).not.toHaveBeenCalled();
 
     await user.type(screen.getByLabelText(/그룹 이름/), '2');
     await user.click(screen.getByRole('button', { name: /다음/ }));
-    expect(await screen.findByRole('checkbox', { name: '주보 수정' })).toBeInTheDocument();
+    expect(
+      within(await screen.findByRole('radiogroup', { name: '주보 권한' })).getByRole('radio', {
+        name: '관리',
+      })
+    ).toBeInTheDocument();
     expect(screen.queryByText('이미 있는 그룹 이름입니다.')).toBeNull();
   });
 
@@ -67,7 +71,7 @@ describe('GroupCreateForm — 두 단계 새 그룹', () => {
         expect.objectContaining({ ok: false, error: expect.objectContaining({ code: 'INTERNAL' }) })
       )
     );
-    expect(screen.queryByRole('checkbox', { name: '주보 수정' })).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: '주보 권한' })).toBeNull();
   });
 
   it('묻다가 실패해도(배포 뒤 예전 화면 · 망 끊김) «다음» 이 잠기지 않는다 — 알리고 다시 누를 수 있다', async () => {
@@ -83,7 +87,11 @@ describe('GroupCreateForm — 두 단계 새 그룹', () => {
     );
     expect(screen.getByRole('button', { name: /다음/ })).toBeEnabled();
     await user.click(screen.getByRole('button', { name: /다음/ }));
-    expect(await screen.findByRole('checkbox', { name: '주보 수정' })).toBeInTheDocument();
+    expect(
+      within(await screen.findByRole('radiogroup', { name: '주보 권한' })).getByRole('radio', {
+        name: '관리',
+      })
+    ).toBeInTheDocument();
   });
 
   it('묻는 동안은 «다음» 을 다시 눌러도 한 번만 묻는다', async () => {
@@ -98,7 +106,11 @@ describe('GroupCreateForm — 두 단계 새 그룹', () => {
     await user.keyboard('{Control>}s{/Control}');
     expect(m.checkGroupName).toHaveBeenCalledTimes(1);
     answer({ ok: true });
-    expect(await screen.findByRole('checkbox', { name: '주보 수정' })).toBeInTheDocument();
+    expect(
+      within(await screen.findByRole('radiogroup', { name: '주보 권한' })).getByRole('radio', {
+        name: '관리',
+      })
+    ).toBeInTheDocument();
   });
 
   it('이름이 없으면 권한 단계로 가지 않는다', async () => {
@@ -106,10 +118,10 @@ describe('GroupCreateForm — 두 단계 새 그룹', () => {
     render(<GroupCreateForm userId="me" matrix={MATRIX} />);
     await user.click(screen.getByRole('button', { name: /다음/ }));
     expect(await screen.findByText('그룹 이름을 넣어 주세요.')).toBeInTheDocument();
-    expect(screen.queryByRole('checkbox', { name: '주보 수정' })).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: '주보 권한' })).toBeNull();
   });
 
-  it('이름 → 권한 표 → 만들기: 고른 권한(조회 함께)과 함께 만들고 상세로 간다', async () => {
+  it('이름 → 권한 표 → 만들기: 고른 단계(관리 = 조회 · 수정)로 만들고 상세로 간다', async () => {
     m.createGroup.mockResolvedValue({ ok: true, data: { id: GROUP_ID } });
     const user = userEvent.setup();
     render(<GroupCreateForm userId="me" matrix={MATRIX} />);
@@ -120,15 +132,22 @@ describe('GroupCreateForm — 두 단계 새 그룹', () => {
     expect(await screen.findByRole('button', { name: '그룹 만들기' })).not.toBe(nextButton);
 
     // «다음» 은 이름만 서버에 물어보고 만들지는 않는다
-    await user.click(await screen.findByRole('checkbox', { name: '주보 수정' }));
+    await user.click(
+      within(await screen.findByRole('radiogroup', { name: '주보 권한' })).getByRole('radio', {
+        name: '관리',
+      })
+    );
     expect(m.checkGroupName).toHaveBeenCalledWith({ name: '주보 담당' });
     expect(m.createGroup).not.toHaveBeenCalled();
-    expect(screen.getByRole('checkbox', { name: '주보 조회' })).toBeChecked();
     // 이전으로 돌아가도 쓴 이름은 그대로
     await user.click(screen.getByRole('button', { name: /이전/ }));
     expect(screen.getByLabelText(/그룹 이름/)).toHaveValue('주보 담당');
     await user.click(screen.getByRole('button', { name: /다음/ }));
-    expect(screen.getByRole('checkbox', { name: '주보 수정' })).toBeChecked();
+    expect(
+      within(screen.getByRole('radiogroup', { name: '주보 권한' })).getByRole('radio', {
+        name: '관리',
+      })
+    ).toHaveAttribute('aria-checked', 'true');
     await user.click(screen.getByRole('button', { name: '그룹 만들기' }));
 
     await waitFor(() => expect(m.createGroup).toHaveBeenCalledTimes(1));

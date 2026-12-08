@@ -28,14 +28,14 @@ insert into public.user_groups (user_id, group_id) values
 update public.menus set is_active = false where area = 'ADMIN' and key = 'bulletin';
 update public.menus set is_active = true where area = 'ADMIN' and key = 'album';
 
--- 시험할 메뉴 무리: «시스템» 아래 메뉴(지금 순서대로)
+-- 시험할 메뉴 무리: «사이트 설정» 아래 메뉴(지금 순서대로)
 create temp table sys_menus on commit drop as
 select m.id, row_number() over (order by m.sort, m.created_at) as n
   from public.menus m
   join public.menus p on p.id = m.parent_id
- where m.area = 'ADMIN' and p.key = 'system';
+ where m.area = 'ADMIN' and p.key = 'admin-settings';
 grant select on sys_menus to authenticated;
-select cmp_ok((select count(*)::integer from sys_menus), '>=', 2, '준비: «시스템» 아래 메뉴가 두 개 이상');
+select cmp_ok((select count(*)::integer from sys_menus), '>=', 2, '준비: «사이트 설정» 아래 메뉴가 두 개 이상');
 
 -- ----------------------------------------------------------------------------
 -- «전체 관리» 가 아닌 메뉴 담당(m) — 켜고 끄지 못하고, 이름 · 순서는 바꾼다

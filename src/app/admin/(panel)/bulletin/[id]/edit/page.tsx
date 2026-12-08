@@ -1,3 +1,4 @@
+import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { loadBulletin, loadOtherBulletins } from '@/domains/admin/api/server/bulletin.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
@@ -30,7 +31,11 @@ const bulletinEdit = async (params: Params) => {
     loadBulletin(supabase, id),
     loadOtherBulletins(supabase, id),
   ]);
-  if (!bulletin || bulletin.trashed) notFound();
+  if (!bulletin) return <MissingItem back={{ href: '/admin/bulletin', label: '목록으로' }} />;
+  if (bulletin.trashed)
+    return (
+      <MissingItem reason="trashed" back={{ href: `/admin/bulletin/${id}`, label: '상세로' }} />
+    );
 
   return (
     <>

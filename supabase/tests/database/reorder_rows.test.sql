@@ -39,14 +39,14 @@ insert into public.codes (id, group_key, code, label, sort) values
   ('00000000-0000-7000-8000-00000000ed01', 'REORDER_LOCKED', 'A', '가', 10),
   ('00000000-0000-7000-8000-00000000ed02', 'REORDER_LOCKED', 'B', '나', 20);
 
--- 시험할 메뉴 무리: «시스템» 아래 메뉴(지금 순서대로)
+-- 시험할 메뉴 무리: «사이트 설정» 아래 메뉴(지금 순서대로)
 create temp table sys_menus on commit drop as
 select m.id, m.sort, row_number() over (order by m.sort, m.created_at) as n
   from public.menus m
   join public.menus p on p.id = m.parent_id
- where m.area = 'ADMIN' and p.key = 'system';
+ where m.area = 'ADMIN' and p.key = 'admin-settings';
 grant select on sys_menus to authenticated;
-select cmp_ok((select count(*)::integer from sys_menus), '>=', 3, '준비: «시스템» 아래 메뉴가 세 개 이상(빈 무리로 아래 검사가 저절로 통과하지 않게)');
+select cmp_ok((select count(*)::integer from sys_menus), '>=', 3, '준비: «사이트 설정» 아래 메뉴가 세 개 이상(빈 무리로 아래 검사가 저절로 통과하지 않게)');
 
 select ok(not has_function_privilege('anon', 'public.reorder_rows(text, uuid[])', 'execute'),
   'reorder_rows: 방문자는 부를 수 없다');

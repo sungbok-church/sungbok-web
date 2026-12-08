@@ -1,5 +1,8 @@
 // 콘텐츠 미리보기(설계 6.10 — 사용자 결정 2026-11-20) — 등록 · 수정 화면이 저장하지 않은 지금 값을 미리보기 틀(iframe)에 보낸다.
 // 서버에 아무것도 남기지 않는다. 틀은 같은 출처(관리자 주소 아래)이고, 같은 출처의 메시지만 받는다.
+import type { PastorRole } from '@/domains/about/api/pastors';
+import type { StaffRole } from '@/domains/about/api/staff';
+import type { GuideStep, GuideWeek } from '@/domains/home/api/newcomerGuide';
 import type { WorshipDayCode } from '@/domains/home/api/worshipSchedule';
 import type { Album, BulletinIssue } from '@/domains/news/api/news.types';
 import type { DepartmentSlug } from '@/domains/next-generation/config/departmentSlug';
@@ -21,8 +24,23 @@ export const PREVIEW_READY = 'admin:preview-ready';
 export const PREVIEW_VALUES = 'admin:preview-values';
 /** 고치는 자리로 옮기기(화면 → 틀) — 수정 화면 C안에서 탭을 바꾸면 미리보기가 그 자리로 간다 */
 export const PREVIEW_SCROLL = 'admin:preview-scroll';
-/** 옮길 수 있는 자리 — 맨 위 · LP 턴테이블(홈 히어로) · 정보 · 사진(다음세대 부서). 공개 화면의 data-preview-target */
-export const PREVIEW_TARGETS = ['top', 'lp', 'info', 'photos'] as const;
+/**
+ * 옮길 수 있는 자리 — 맨 위 · 정보 · 사진(다음세대 부서) · 등록 절차 · 새가족 과정(새가족 안내) · 직함마다 첫 사람(섬기는 이들) ·
+ * 코스마다(양육·훈련, 첫 셋). 공개 화면의 data-preview-target
+ */
+export const PREVIEW_TARGETS = [
+  'top',
+  'info',
+  'photos',
+  'steps',
+  'course',
+  'staff-pastor',
+  'staff-evangelist',
+  'staff-coordinator',
+  'stage-1',
+  'stage-2',
+  'stage-3',
+] as const;
 export type PreviewTarget = (typeof PREVIEW_TARGETS)[number];
 
 /** 미리보기 폭 — 실제 기기처럼 배치가 바뀌게 틀의 폭을 바꾼다 */
@@ -83,11 +101,56 @@ export type HomeHeroPreviewValues = {
   kind: 'PHOTO' | 'YOUTUBE';
   photo: FileItem | null;
   video: string;
-  /** LP 영상(유튜브 주소 · 글자 그대로) — 틀이 영상 id 로 바꾼다. 채널 칩은 끄면 null */
-  youthVideo: string;
-  youthEyebrow: string;
-  youthTitle: string;
-  youthChannel: { label: string; href: string } | null;
+};
+
+/** 새가족 안내 — 배경 사진(없으면 레포의 사진) · 글 · 등록 절차 · 새가족 과정 */
+export type NewcomerGuidePreviewValues = {
+  bg: FileItem | null;
+  /** 카드 아래 주소 한 줄(«찾아오시는 길» 의 값 — 여기서 고치지 않는다) */
+  address: string;
+  eyebrow: string;
+  heading: string;
+  lead: string;
+  steps: GuideStep[];
+  weeks: GuideWeek[];
+};
+
+/** 찾아오시는 길 — 폼의 글자 그대로(여러 줄 칸은 줄바꿈 그대로 — 틀이 화면 값으로 바꾼다) */
+export type ChurchLocationPreviewValues = {
+  address: string;
+  addressDetail: string;
+  phone: string;
+  phoneHours: string;
+  email: string;
+  parking: string;
+  transit: string;
+};
+
+/** 원로 · 담임목사 — 글 · 사진 · 서명(없으면 null — 틀이 레포의 그림을 쓴다) */
+export type PastorPreviewValues = {
+  role: PastorRole;
+  name: string;
+  salutation: string;
+  headline: string;
+  greeting: string;
+  photo: FileItem | null;
+  sign: FileItem | null;
+};
+
+/** 섬기는 이들 — 폼의 줄 그대로(담당은 줄바꿈 글자, 사진은 한 장 또는 null — 없으면 레포 사진 legacy) */
+export type StaffPreviewValues = {
+  members: {
+    role: StaffRole;
+    name: string;
+    duties: string;
+    photo: FileItem | null;
+    legacy: string | null;
+  }[];
+};
+
+/** 양육·훈련 — 폼의 줄 그대로(주는 글자 — 숫자가 아니면 틀이 그 과정을 뺀다) */
+export type TrainingPreviewValues = {
+  stages: { title: string; courses: { name: string; weeks: string; description: string }[] }[];
 };
 
 /**
@@ -104,6 +167,11 @@ export type WorshipVideoPreviewValues = {
 export type PreviewPayload =
   | { menu: 'worship-videos'; values: WorshipVideoPreviewValues }
   | { menu: 'home-hero'; values: HomeHeroPreviewValues }
+  | { menu: 'newcomer-guide'; values: NewcomerGuidePreviewValues }
+  | { menu: 'location'; values: ChurchLocationPreviewValues }
+  | { menu: 'pastors'; values: PastorPreviewValues }
+  | { menu: 'staff'; values: StaffPreviewValues }
+  | { menu: 'training'; values: TrainingPreviewValues }
   | { menu: 'departments'; values: DepartmentPreviewValues }
   | { menu: 'resources'; values: ResourcePreviewValues }
   | { menu: 'bulletin'; values: BulletinPreviewValues }
@@ -120,6 +188,11 @@ const PREVIEW_MENUS: readonly string[] = [
   'resources',
   'departments',
   'home-hero',
+  'newcomer-guide',
+  'location',
+  'pastors',
+  'staff',
+  'training',
   'worship-videos',
 ];
 

@@ -69,20 +69,35 @@ insert into public.codes (group_key, code, label, sort) values
 on conflict do nothing;
 
 -- ----------------------------------------------------------------------------
--- 관리자 메뉴 — 설계 6.4 의 표와 같다. 묶음 머리(주소 없음) → 그 아래 화면 순서로 넣는다.
+-- 관리자 메뉴 — 홈페이지 구조를 따른다(2026-12-07, ADR 0035 · 설계 2026-12-07-admin-site-content-design 3.1).
+-- 위쪽 줄(묶음 머리 · 묶음 밖 화면) → 그 아래 화면 순서로 넣는다. 묶음 머리 key 는 화면 key 와 겹치지 않게 site- · admin- 로 시작한다.
+-- «홈페이지» 묶음(site-*) 다음에 «관리» 묶음(admin-*) — 왼쪽 메뉴의 구역 이름은 화면 코드(adminNav)가 key 로 정한다.
+-- 순서(sort)는 처음 넣을 때 · 다른 묶음으로 옮길 때만 이 값으로 — 그 밖에는 메뉴 관리에서 바꾼 순서를 지킨다.
 -- ----------------------------------------------------------------------------
 
 with spec (key, parent_key, default_label, path, sort, is_locked, actions) as (
   values
-    ('dashboard',     null,       '대시보드',     '/admin',               0,  true,  '{}'::public.permission_action[]),
-    ('content',       null,       '콘텐츠',       null,                   10, false, '{}'),
-    ('site-screens',  null,       '사이트 화면',  null,                   20, false, '{}'),
-    ('intake',        null,       '접수',         null,                   30, false, '{}'),
-    ('system',        null,       '시스템',       null,                   40, true,  '{}')
+    ('dashboard',            null, '대시보드',      '/admin',           0,  true,  '{}'::public.permission_action[]),
+    -- «홈» — 홈 화면(구역 지도 · 표어 · 사진 띠 · LP, 2026-12-07)
+    ('home',                 null, '홈',            '/admin/home',      5,  false, '{READ,UPDATE,HISTORY}'),
+    -- 첫 화면(홈 히어로의 여러 모습) — 왼쪽 메뉴에는 없다(adminNav 의 NAV_HIDDEN), 홈 화면 1번 구역에서 들어간다
+    ('home-hero',            null, '첫 화면',       '/admin/home-hero', 10, false, '{READ,CREATE,UPDATE,DELETE,HISTORY}'),
+    ('site-about',           null, '교회소개',      null,               20, false, '{}'),
+    ('site-worship',         null, '예배',          null,               30, false, '{}'),
+    ('site-next-generation', null, '다음세대',      null,               40, false, '{}'),
+    ('site-news',            null, '교회소식',      null,               50, false, '{}'),
+    ('site-resources',       null, '자료실',        null,               60, false, '{}'),
+    -- 찾아오시는 길(2026-12-07) — 주소 · 주차 · 대중교통 · 전화(꼬리말 · 홈 «처음 오신 분께» 도 같은 값)
+    ('location',             null, '찾아오시는 길', '/admin/location',  65, false, '{READ,UPDATE,HISTORY}'),
+    ('admin-newcomers',      null, '새가족',        null,               70, false, '{}'),
+    ('admin-settings',       null, '사이트 설정',   null,               80, false, '{}'),
+    ('admin-people',         null, '사용자 · 권한', null,               90, true,  '{}')
 )
 insert into public.menus (area, key, parent_id, default_label, path, sort, is_locked, actions)
 select 'ADMIN', s.key, null, s.default_label, s.path, s.sort, s.is_locked, s.actions from spec s
 on conflict (area, key) do update set
+  sort          = case when public.menus.parent_id is distinct from excluded.parent_id
+                       then excluded.sort else public.menus.sort end,
   parent_id     = excluded.parent_id,
   default_label = excluded.default_label,
   path          = excluded.path,
@@ -92,37 +107,45 @@ on conflict (area, key) do update set
 
 with spec (key, parent_key, default_label, path, sort, is_locked, actions) as (
   values
-    ('bulletin',      'content',      '주보',         '/admin/bulletin',      10, false,
-       '{READ,CREATE,UPDATE,DELETE,PURGE,HISTORY}'::public.permission_action[]),
-    ('announcements', 'content',      '주일광고',     '/admin/announcements', 20, false,
-       '{READ,CREATE,UPDATE,DELETE,PURGE,HISTORY}'),
-    ('garden',        'content',      '성복의 뜰',    '/admin/garden',        30, false,
-       '{READ,CREATE,UPDATE,DELETE,PURGE,HISTORY}'),
-    ('album',         'content',      '교회앨범',     '/admin/album',         40, false,
-       '{READ,CREATE,UPDATE,DELETE,PURGE,HISTORY}'),
-    ('resources',     'content',      '설교 시트지',  '/admin/resources',     50, false,
-       '{READ,CREATE,UPDATE,DELETE,PURGE,HISTORY}'),
-    ('categories',    'content',      '분류 관리',    '/admin/categories',    60, false,
-       '{READ,CREATE,UPDATE,DELETE,HISTORY}'),
-    ('home-hero',     'site-screens', '홈 히어로',    '/admin/home-hero',     10, false,
-       '{READ,CREATE,UPDATE,DELETE,HISTORY}'),
-    ('departments',   'site-screens', '다음세대 부서', '/admin/departments',  20, false,
+    -- 원로 · 담임목사(2026-12-07) — 권한은 하나, 왼쪽 메뉴에는 «원로목사 · 담임목사» 두 줄(adminNavLinks)
+    ('pastors',       'site-about',           '원로 · 담임목사', '/admin/pastors',     10, false,
+       '{READ,UPDATE,HISTORY}'::public.permission_action[]),
+    ('staff',         'site-about',           '섬기는 이들',   '/admin/staff',         20, false, '{READ,UPDATE,HISTORY}'),
+    ('training',      'site-about',           '양육·훈련',     '/admin/training',      30, false, '{READ,UPDATE,HISTORY}'),
+    -- 예배 영상(2026-12-04, 분류마다 카테고리 · 재생목록 — ADR 0034) — 공개 «예배» 메뉴가 곧 영상 페이지라 먼저
+    ('worship-videos', 'site-worship',        '예배 영상',     '/admin/worship-videos', 10, false,
+       '{READ,UPDATE,HISTORY}'::public.permission_action[]),
+    ('worship',       'site-worship',         '예배 시간표',   '/admin/worship',       20, false,
        '{READ,UPDATE,HISTORY}'),
-    ('worship',       'site-screens', '예배 시간표',  '/admin/worship',       30, false,
+    ('departments',   'site-next-generation', '다음세대 부서', '/admin/departments',   10, false,
        '{READ,UPDATE,HISTORY}'),
-    ('worship-videos', 'site-screens', '예배 영상',   '/admin/worship-videos', 35, false,
-       '{READ,UPDATE,HISTORY}'),
-    ('brand',         'site-screens', '로고 · 파비콘', '/admin/brand',        40, false,
-       '{READ,UPDATE,HISTORY}'),
-    ('newcomers',     'intake',       '새가족',       '/admin/newcomers',     10, false,
+    ('announcements', 'site-news',            '주일광고',      '/admin/announcements', 10, false,
+       '{READ,CREATE,UPDATE,DELETE,PURGE,HISTORY}'),
+    ('bulletin',      'site-news',            '주보',          '/admin/bulletin',      20, false,
+       '{READ,CREATE,UPDATE,DELETE,PURGE,HISTORY}'),
+    ('garden',        'site-news',            '성복의 뜰',     '/admin/garden',        30, false,
+       '{READ,CREATE,UPDATE,DELETE,PURGE,HISTORY}'),
+    ('album',         'site-news',            '교회앨범',      '/admin/album',         40, false,
+       '{READ,CREATE,UPDATE,DELETE,PURGE,HISTORY}'),
+    ('resources',     'site-resources',       '설교 시트지',   '/admin/resources',     10, false,
+       '{READ,CREATE,UPDATE,DELETE,PURGE,HISTORY}'),
+    ('newcomers',     'admin-newcomers',      '접수',          '/admin/newcomers',     10, false,
        '{READ,UPDATE,EXPORT,PURGE,HISTORY}'),
-    ('users',         'system',       '사용자',       '/admin/users',         10, true,
-       '{READ,CREATE,UPDATE,DELETE,HISTORY}'),
-    ('groups',        'system',       '그룹 · 권한',  '/admin/groups',        20, true,
-       '{READ,CREATE,UPDATE,DELETE,HISTORY}'),
-    ('menus',         'system',       '메뉴 관리',    '/admin/menus',         30, true,
+    -- 새가족 안내(2026-12-07) — 홈 «처음 오신 분께» · 등록·문의 창 «새가족 과정 안내»
+    ('newcomer-guide', 'admin-newcomers',     '안내',          '/admin/newcomer-guide', 20, false,
        '{READ,UPDATE,HISTORY}'),
-    ('codes',         'system',       '코드 관리',    '/admin/codes',         40, false,
+    ('brand',         'admin-settings',       '로고 · 파비콘', '/admin/brand',         10, false,
+       '{READ,UPDATE,HISTORY}'),
+    ('menus',         'admin-settings',       '메뉴 관리',     '/admin/menus',         20, true,
+       '{READ,UPDATE,HISTORY}'),
+    -- 분류 · 코드 관리는 왼쪽 메뉴에 그리지 않는다(adminNav 의 NAV_HIDDEN) — 행은 권한 규칙이 본다
+    ('categories',    'admin-settings',       '분류 관리',     '/admin/categories',    30, false,
+       '{READ,CREATE,UPDATE,DELETE,HISTORY}'),
+    ('codes',         'admin-settings',       '코드 관리',     '/admin/codes',         40, false,
+       '{READ,CREATE,UPDATE,DELETE,HISTORY}'),
+    ('users',         'admin-people',         '사용자',        '/admin/users',         10, true,
+       '{READ,CREATE,UPDATE,DELETE,HISTORY}'),
+    ('groups',        'admin-people',         '그룹 · 권한',   '/admin/groups',        20, true,
        '{READ,CREATE,UPDATE,DELETE,HISTORY}')
 )
 insert into public.menus (area, key, parent_id, default_label, path, sort, is_locked, actions)
@@ -130,12 +153,18 @@ select 'ADMIN', s.key, p.id, s.default_label, s.path, s.sort, s.is_locked, s.act
   from spec s
   join public.menus p on p.area = 'ADMIN' and p.key = s.parent_key
 on conflict (area, key) do update set
+  sort          = case when public.menus.parent_id is distinct from excluded.parent_id
+                       then excluded.sort else public.menus.sort end,
   parent_id     = excluded.parent_id,
   default_label = excluded.default_label,
   path          = excluded.path,
   is_locked     = excluded.is_locked,
   is_active     = public.menus.is_active or excluded.is_locked,
   actions       = excluded.actions;
+
+-- 예전 묶음 머리(하는 일 종류 — 콘텐츠 · 사이트 화면 · 접수 · 시스템)는 지운다(2026-12-07). 화면은 위에서 새 묶음으로 옮겼고,
+-- 묶음 머리에는 권한이 없다(actions 가 비어 권한 줄이 없다).
+delete from public.menus where area = 'ADMIN' and key in ('content', 'site-screens', 'intake', 'system');
 
 -- 전체 «변경 이력» 화면은 없앴다(2026-11-26, 사용자 결정 — 이력은 각 화면의 «변경 이력» 창에서 그 글만). 메뉴와 그 권한을 지운다.
 delete from public.menus where area = 'ADMIN' and key = 'audit';
@@ -247,6 +276,162 @@ end
 $$;
 
 -- ----------------------------------------------------------------------------
+-- 홈 화면 한 줄(2026-12-07) — 없을 때만 만든다. LP 칸은 홈 히어로 «기본» 줄의 값을 옮긴다(없으면 표의 기본값).
+-- ----------------------------------------------------------------------------
+
+-- 홈 화면이 처음 생길 때 한 번만(아래 home_page 줄이 아직 없을 때) — 첫 화면(홈 히어로)을 볼 · 고칠 수 있던 그룹에 홈 화면도
+-- 같은 만큼(2026-12-07). 뒤에 화면에서 «홈» 권한을 빼도 다음 마이그레이션이 되살리지 않는다.
+insert into public.group_permissions (group_id, menu_id, action)
+select gp.group_id, home.id, gp.action
+  from public.group_permissions gp
+  join public.menus hero on hero.id = gp.menu_id and hero.area = 'ADMIN' and hero.key = 'home-hero'
+  join public.menus home on home.area = 'ADMIN' and home.key = 'home'
+ where gp.action in ('READ', 'UPDATE', 'HISTORY')
+   and not exists (select 1 from public.home_page)
+on conflict do nothing;
+
+insert into public.home_page (youth_video_id, youth_eyebrow, youth_title, youth_channel_label, youth_channel_href)
+select coalesce(h.youth_video_id, 'HYruCseVKZo'),
+       coalesce(h.youth_eyebrow, '● 청년 예배 · YOUTH WORSHIP'),
+       coalesce(h.youth_title, '청년 예배'),
+       case when h.id is null then '청년부 유튜브 채널' else h.youth_channel_label end,
+       case when h.id is null then 'https://www.youtube.com/@allliveworship' else h.youth_channel_href end
+  from (select 1) as one
+  left join public.home_hero h on h.is_default
+ where not exists (select 1 from public.home_page);
+
+-- ----------------------------------------------------------------------------
+-- 새가족 안내 한 줄(2026-12-07) — 없을 때만 만든다. 처음 값은 코드(FirstVisit/data.ts)에 있던 그대로.
+-- ----------------------------------------------------------------------------
+
+-- 새가족 안내가 처음 생길 때 한 번만 — 새가족 접수를 볼 수 있던 그룹에 안내도(조회 → 조회, 처리 → 수정 · 이력 → 이력).
+-- 안내는 새가족 담당자가 고치는 것이라(설계 3.4). 뒤에 화면에서 빼도 다음 마이그레이션이 되살리지 않는다.
+insert into public.group_permissions (group_id, menu_id, action)
+select gp.group_id, guide.id, gp.action
+  from public.group_permissions gp
+  join public.menus intake on intake.id = gp.menu_id and intake.area = 'ADMIN' and intake.key = 'newcomers'
+  join public.menus guide on guide.area = 'ADMIN' and guide.key = 'newcomer-guide'
+ where gp.action in ('READ', 'UPDATE', 'HISTORY')
+   and not exists (select 1 from public.newcomer_guide)
+on conflict do nothing;
+
+insert into public.newcomer_guide (lead, steps, weeks)
+select '등록부터 교구 편성까지, 새가족이 교회에 정착하는 과정을 안내합니다.',
+       $json$[
+         {"title": "등록카드", "desc": "교회에 소속되기 위한 등록카드를 작성합니다. 예배당 내 안내위원의 안내를 받으실 수 있습니다."},
+         {"title": "담당교역자 만남", "desc": "새가족 담당교역자와 만나 신앙상담과 교회에 대한 간략한 소개를 받습니다."},
+         {"title": "새가족 심방", "desc": "등록을 마친 후 이른 시일 내 가정을 심방합니다."},
+         {"title": "새가족 5주 과정", "desc": "5주 과정(새생명의 길·새생활의 길)을 통해 하나님과 교회, 이웃을 알아갑니다."},
+         {"title": "새가족 수료식", "desc": "5주 과정을 마친 분들은 수료식을 통해 각 교구로 편성됩니다."},
+         {"title": "교구 편성", "desc": "상황에 맞는 교구로 편성되어 새로운 가족들과 교제하며 신앙이 성장하도록 돕습니다."}
+       ]$json$::jsonb,
+       $json$[
+         {"title": "교회 소개", "desc": "성복교회의 목회자와 기관, 부서 등을 소개합니다."},
+         {"title": "우리가 믿는 하나님", "desc": "창조주 성부, 구원자 성자, 구원을 완성하시는 성령 하나님을 배웁니다."},
+         {"title": "우리가 믿는 성경", "desc": "성경이 무엇인지 배워 인생을 살아가는 기준을 세웁니다."},
+         {"title": "우리가 섬기는 교회", "desc": "공동체인 교회를 배우고 좋은 구성원이 되기 위해 훈련합니다."},
+         {"title": "우리의 신앙생활", "desc": "기독교인의 삶과 신앙생활의 어려움을 이기는 힘을 배웁니다."}
+       ]$json$::jsonb
+ where not exists (select 1 from public.newcomer_guide);
+
+-- ----------------------------------------------------------------------------
+-- 원로 · 담임목사 두 줄(2026-12-07) — 없을 때만 만든다. 처음 값은 코드(PastorIntro/pastors.ts)에 있던 그대로 — 인사말은 빈 줄이
+-- 문단, 줄바꿈이 줄. 사진 · 서명은 묶음 없이(화면이 레포의 그림). 처음 생길 때 한 번 «교역자» 에 이 메뉴의 권한을 준다.
+-- ----------------------------------------------------------------------------
+
+insert into public.group_permissions (group_id, menu_id, action)
+select g.id, m.id, a.action
+  from public.groups g
+  join public.menus m on m.area = 'ADMIN' and m.key = 'pastors'
+  cross join lateral unnest(m.actions) as a (action)
+ where g.key = 'pastors'
+   and not exists (select 1 from public.pastors)
+on conflict do nothing;
+
+insert into public.pastors (role, name, salutation, headline, greeting)
+select v.role, v.name, '할렐루야!', v.headline, v.greeting
+  from (values
+    ('LEAD', '이요셉', '예수님의 이름으로 환영합니다.',
+     E'성복교회의 모든 가족들은\n예배를 통해 예수님의 은혜를 전 인격적으로 경험하고\n말씀 교제를 통해 성령 안에서 삶의 소망을 회복하여\n진정한 자유를 누립니다.\n\n'
+     || E'전도와 선교를 통해 하늘의 기쁨과 행복을 세상에 나누고\n다음 세대를 거룩하게 세워 세상을 변화시켜 나갑니다.\n이러한 아름다운 공동체에 여러분들을 초대합니다.\n\n'
+     || E'언제나 하나님의 축복과 예수님의 은혜와 성령님의 평강이\n여러분들의 인생 가운데 온전히 임하시길 진심으로 기원합니다.'),
+    ('EMERITUS', '이태희', '성복교회 홈페이지에 방문하여 주신 여러분들을 주님의 이름으로 환영합니다.',
+     E'지금까지 하나님의 인도하심으로 부흥 성장해 온 저희 성복교회는\n지친 인생 속에서 잠시 쉬어갈 수 있는 쉼터가 되어드릴 것이며\n예수 그리스도로 말미암아 천국에 이르는 구원의 방주가 될 것입니다.\n\n'
+     || E'성복교회는 언제나 열려있습니다.\n성복교회는 여러분을 기다리고 있습니다.\n여러분을 환영합니다.\n여러분들의 심령과 가정과 일터 위에\n하나님의 크신 은혜와 축복이 충만하기를 축원합니다.')
+  ) as v (role, name, headline, greeting)
+ where not exists (select 1 from public.pastors);
+
+-- ----------------------------------------------------------------------------
+-- 섬기는 이들 · 양육·훈련 한 줄씩(2026-12-07) — 없을 때만 만든다. 처음 값은 코드(StaffList/staff.ts · TrainingPath/courses.ts)에
+-- 있던 그대로 — 사진은 묶음 없이 legacy(레포 사진 이름). 처음 생길 때 한 번 «교역자» 에 이 메뉴들의 권한을 준다.
+-- ----------------------------------------------------------------------------
+
+insert into public.group_permissions (group_id, menu_id, action)
+select g.id, m.id, a.action
+  from public.groups g
+  join public.menus m on m.area = 'ADMIN' and m.key = 'staff'
+  cross join lateral unnest(m.actions) as a (action)
+ where g.key = 'pastors'
+   and not exists (select 1 from public.staff_page)
+on conflict do nothing;
+
+insert into public.staff_page (members)
+select $json$[
+         {"role": "PASTOR", "name": "이원효", "duties": ["수석목사", "4교구"], "photo": null, "legacy": "lee-wonhyo"},
+         {"role": "PASTOR", "name": "조정한", "duties": ["5교구", "실버대학", "미디어"], "photo": null, "legacy": "cho-junghan"},
+         {"role": "PASTOR", "name": "김정한", "duties": ["교육부 총괄", "청년부"], "photo": null, "legacy": "kim-junghan"},
+         {"role": "PASTOR", "name": "김민기", "duties": ["2교구"], "photo": null, "legacy": "kim-minki"},
+         {"role": "PASTOR", "name": "박병욱", "duties": ["3교구", "고등부"], "photo": null, "legacy": "park-byungwook"},
+         {"role": "PASTOR", "name": "최원재", "duties": ["1교구", "중등부"], "photo": null, "legacy": "choi-wonjae"},
+         {"role": "PASTOR", "name": "임경일", "duties": ["찬양 디렉터"], "photo": null, "legacy": "lim-kyungil"},
+         {"role": "EVANGELIST", "name": "최미정", "duties": ["1-6교구"], "photo": null, "legacy": "choi-mijung"},
+         {"role": "EVANGELIST", "name": "최주찬", "duties": ["초등부", "영어예배부"], "photo": null, "legacy": "choi-juchan"},
+         {"role": "COORDINATOR", "name": "심흥숙", "duties": ["1교구"], "photo": null, "legacy": "shim-heungsook"},
+         {"role": "COORDINATOR", "name": "양영복", "duties": ["2교구"], "photo": null, "legacy": "yang-youngbok"},
+         {"role": "COORDINATOR", "name": "정화경", "duties": ["3교구"], "photo": null, "legacy": "jung-hwakyung"},
+         {"role": "COORDINATOR", "name": "이옥근", "duties": ["4교구", "유치부 부장"], "photo": null, "legacy": "lee-okgeun"},
+         {"role": "COORDINATOR", "name": "신미자", "duties": ["5교구"], "photo": null, "legacy": "shin-mija"},
+         {"role": "COORDINATOR", "name": "이진희", "duties": ["영아부", "행정"], "photo": null, "legacy": "lee-jinhee"},
+         {"role": "COORDINATOR", "name": "이명화", "duties": ["유치부"], "photo": null, "legacy": "lee-myunghwa"},
+         {"role": "COORDINATOR", "name": "천지현", "duties": ["유년부", "예배지원"], "photo": null, "legacy": "chun-jihyun"}
+       ]$json$::jsonb
+ where not exists (select 1 from public.staff_page);
+
+insert into public.group_permissions (group_id, menu_id, action)
+select g.id, m.id, a.action
+  from public.groups g
+  join public.menus m on m.area = 'ADMIN' and m.key = 'training'
+  cross join lateral unnest(m.actions) as a (action)
+ where g.key = 'pastors'
+   and not exists (select 1 from public.training_page)
+on conflict do nothing;
+
+insert into public.training_page (stages)
+select $json$[
+         {"title": "기초코스", "courses": [{"name": "새가족 훈련", "weeks": 5, "description": "새로 방문하신 교우와 한가족이 되기 위한 훈련 과정입니다. 훈련을 통해 교회를 소개받고 교구에 배정되며, 복음의 기초를 쌓게 됩니다."}]},
+         {"title": "성장코스", "courses": [{"name": "일대일 양육", "weeks": 16, "description": "일대일 리더와 함께하는 훈련과정입니다. 훈련을 통해서 복음의 핵심을 배우고 신앙인의 삶을 함께 살아보며 체득하는 시간입니다. 또한 일대일 양육을 통해 평생을 동역하게 될 신앙의 동역자를 만나는 귀한 경험을 하게 될 것입니다."}]},
+         {"title": "섬김코스", "courses": [{"name": "교사대학", "weeks": 8, "description": "교육부서의 선생님들과 리더들을 세우기 위한 훈련과정입니다. 훈련을 통해 학습자를 이해하고 교수자로서 개발되며, 소그룹 진행과 소통 방법 등을 연습합니다. 훈련을 마치게 되면 맡겨진 영혼들을 사랑으로 품고 믿음의 도약을 돕는 교사로 설 수 있게 됩니다."}, {"name": "임직자 학교", "weeks": 8, "description": "임직자들을 길러내기 위한 훈련과정입니다. 훈련으로 교회를 섬기고 이끌 귀한 리더십을 세웁니다. 교회의 임직자가 되기 위해서 예배와 기도로 다른 이들의 본이 되며, 말씀을 통해 하나님을 배우고, 형제자매에게 사랑을 실천합니다."}]}
+       ]$json$::jsonb
+ where not exists (select 1 from public.training_page);
+
+-- ----------------------------------------------------------------------------
+-- 찾아오시는 길 한 줄(2026-12-07) — 없을 때만 만든다(처음 값은 표의 기본값 = 코드에 있던 그대로).
+-- 처음 생길 때 한 번 «교역자» 그룹에 이 메뉴의 권한을 준다(설계 3.7 — 홈페이지 메뉴 전부). 이름만 같은 그룹은 건드리지 않는다.
+-- ----------------------------------------------------------------------------
+
+insert into public.group_permissions (group_id, menu_id, action)
+select g.id, m.id, a.action
+  from public.groups g
+  join public.menus m on m.area = 'ADMIN' and m.key = 'location'
+  cross join lateral unnest(m.actions) as a (action)
+ where g.key = 'pastors'
+   and not exists (select 1 from public.church_location)
+on conflict do nothing;
+
+insert into public.church_location (singleton)
+select true where not exists (select 1 from public.church_location);
+
+-- ----------------------------------------------------------------------------
 -- 예배 시간표 처음 줄(2026-11-30 — 코드의 표를 옮긴다). 표가 비어 있을 때만 넣는다(화면에서 고친 값을 덮지 않는다).
 -- 부서가 비면 장년 예배. 순서(sort)는 무리(장년 · 부서) 안의 순서.
 -- ----------------------------------------------------------------------------
@@ -303,7 +488,7 @@ select c.id, m.id, a.action
 
 with created as (
   insert into public.groups (key, name, description)
-  values ('newcomer', '새가족 담당', '새가족 접수 처리 · 엑셀 다운로드')
+  values ('newcomer', '새가족 담당', '새가족 접수 처리 · 엑셀 다운로드 · 새가족 안내')
   on conflict (key) do nothing
   returning id
 )
@@ -312,7 +497,31 @@ select c.id, m.id, a.action
   from created c
   cross join public.menus m
   cross join lateral unnest(m.actions) as a (action)
- where m.area = 'ADMIN' and m.key = 'newcomers';
+ where m.area = 'ADMIN' and m.key in ('newcomers', 'newcomer-guide');
+
+-- «교역자»(2026-12-07, 설계 2026-12-07 3.7) — 지금은 목사님들이 거의 다 한다. 홈페이지 메뉴 전부 + 새가족, 사용자 · 권한 ·
+-- 사이트 설정(로고 · 메뉴 관리)은 뺀다. 분류는 쓰는 화면의 [편집] 창에서 더하기 · 이름 바꾸기까지(콘텐츠 담당과 같다).
+-- 새로 만들 때만 처음 권한을 준다 — 홈페이지 화면이 늘면(홈 화면 · 교회소개 …) 그 단계에서 이 그룹에 붙인다.
+-- 이름도 겹치지 않을 때만 — 화면에서 같은 이름의 그룹을 이미 만들었으면(key 없음) 건드리지 않는다(이름은 unique).
+-- 분류는 «일부»(조회 · 더하기 · 이름 바꾸기 — 지우기 · 이력 없음, 콘텐츠 담당과 같다)로 보인다 — 의도한 것.
+with created as (
+  insert into public.groups (key, name, description)
+  select 'pastors', '교역자', '홈페이지 메뉴 전부와 새가족. 사용자 · 권한 · 사이트 설정은 빼고'
+   where not exists (select 1 from public.groups where key = 'pastors' or name = '교역자')
+  on conflict do nothing
+  returning id
+)
+insert into public.group_permissions (group_id, menu_id, action)
+select c.id, m.id, a.action
+  from created c
+  cross join public.menus m
+  cross join lateral unnest(m.actions) as a (action)
+ where m.area = 'ADMIN'
+   and (
+     m.key in ('home', 'home-hero', 'worship', 'worship-videos', 'departments', 'announcements', 'bulletin', 'garden', 'album',
+               'resources', 'newcomers', 'newcomer-guide', 'location', 'pastors', 'staff', 'training')
+     or (m.key = 'categories' and a.action in ('READ', 'CREATE', 'UPDATE'))
+   );
 
 -- ----------------------------------------------------------------------------
 -- Storage 버킷 — 공개 읽기 하나. 영상 파일은 받지 않는다(설계 6.12). 한 파일 50MB(무료 요금제 한도).

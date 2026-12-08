@@ -1,3 +1,4 @@
+import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { loadBulletin } from '@/domains/admin/api/server/bulletin.server';
@@ -44,7 +45,7 @@ const bulletinDetail = async (params: Params) => {
     requirePermission('bulletin', 'READ'),
     loadBulletin(supabase, id),
   ]);
-  if (!bulletin) notFound();
+  if (!bulletin) return <MissingItem back={{ href: PATH, label: '목록으로' }} />;
   const names = await actorNameMap(supabase, [bulletin.createdBy, bulletin.updatedBy]);
   const title = `${issueLongDate(bulletin.date)} 주보`;
   const live = bulletin.status === 'PUBLISHED' && !bulletin.trashed;

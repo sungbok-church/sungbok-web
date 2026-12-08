@@ -14,6 +14,8 @@ const db = vi.hoisted(() => ({
   menus: [] as unknown[],
   failed: false,
   newcomers: 0,
+  /** 담당 부서(rpc my_department_limit — DB 값) */
+  departmentLimit: null as string | null,
   /** 읽은 표 — 권한 확인이 메뉴 · 숫자까지 읽지 않는지 본다 */
   reads: [] as string[],
 }));
@@ -35,8 +37,13 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('@/shared/api/supabase/serverClient.server', () => ({
   createSupabaseServerClient: vi.fn(async () => ({
-    rpc: vi.fn(async () =>
-      db.failed ? { data: null, error: { message: 'x' } } : { data: db.permissions, error: null }
+    rpc: vi.fn(async (name: string) =>
+      db.failed
+        ? { data: null, error: { message: 'x' } }
+        : {
+            data: name === 'my_department_limit' ? db.departmentLimit : db.permissions,
+            error: null,
+          }
     ),
     from: (table: string) => {
       db.reads.push(table);
@@ -63,6 +70,7 @@ afterEach(() => {
   db.menus = [];
   db.failed = false;
   db.newcomers = 0;
+  db.departmentLimit = null;
   db.reads = [];
   db.profile = { name: '홍길동', must_change_password: false, is_active: true };
   vi.clearAllMocks();
@@ -81,10 +89,10 @@ const MENUS = [
   },
   {
     id: 'g',
-    key: 'system',
+    key: 'admin-people',
     parent_id: null,
     label: null,
-    default_label: '시스템',
+    default_label: '사용자 · 권한',
     path: null,
     sort: 40,
     is_active: true,
@@ -109,7 +117,7 @@ describe('loadAdminContext', () => {
     expect(ctx.user.id).toBe('u1');
     expect(ctx.profile).toEqual({ name: '홍길동', mustChangePassword: false });
     expect(ctx.permissions).toEqual([{ menuKey: 'users', action: 'READ' }]);
-    expect(ctx.nav.map(g => g.key)).toEqual(['dashboard', 'system']);
+    expect(ctx.nav.map(g => g.key)).toEqual(['dashboard', 'admin-people']);
   });
 
   it.each([
@@ -125,7 +133,7 @@ describe('loadAdminContext', () => {
     db.permissions = [{ menu_key: 'newcomers', action: 'READ' }];
     db.menus = [
       MENUS[0],
-      { ...MENUS[1], id: 'i', key: 'intake', default_label: '접수', sort: 30 },
+      { ...MENUS[1], id: 'i', key: 'admin-newcomers', default_label: '새가족', sort: 70 },
       {
         ...MENUS[2],
         id: 'n',
@@ -145,6 +153,28 @@ describe('loadAdminContext', () => {
       .flatMap(g => g.items)
       .find(i => i.key === 'newcomers');
     expect(none?.badge).toBeUndefined();
+  });
+
+  it('다음세대 부서 메뉴 아래 링크는 8부서 — 담당 부서가 정해진 사람은 그 부서만(2026-12-07)', async () => {
+    db.permissions = [{ menu_key: 'departments', action: 'READ' }];
+    db.menus = [
+      MENUS[0],
+      { ...MENUS[1], id: 'ng', key: 'site-next-generation', default_label: '다음세대', sort: 40 },
+      {
+        ...MENUS[2],
+        id: 'd',
+        key: 'departments',
+        parent_id: 'ng',
+        default_label: '다음세대 부서',
+        path: '/admin/departments',
+      },
+    ];
+    const links = async () =>
+      (await loadAdminContext()).nav.flatMap(g => g.items).find(i => i.key === 'departments')
+        ?.links;
+    expect(await links()).toHaveLength(8);
+    db.departmentLimit = 'YOUNG_ADULT';
+    expect(await links()).toEqual([{ label: '청년부', href: '/admin/departments/young-adult' }]);
   });
 
   it('DB 를 읽지 못하면 권한 없음 + 대시보드도 없음(오류 화면을 내지 않는다)', async () => {

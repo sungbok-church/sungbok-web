@@ -171,6 +171,15 @@ describe('referenceNames', () => {
   });
 });
 
+describe('LIST_FIELDS', () => {
+  it('이력에서 이름표로 바꾸는 묶음 칸(…_list_id)은 모두 «파일 n개» 로 읽는다 — 빠지면 uuid 가 그대로 보인다', async () => {
+    const { REFERENCE_FIELDS } = await import('../../lib/auditLabels');
+    const { LIST_FIELDS } = await import('./auditRows.server');
+    const lists = [...REFERENCE_FIELDS].filter(f => f.endsWith('_list_id'));
+    expect(lists.filter(f => !LIST_FIELDS.has(f))).toEqual([]);
+  });
+});
+
 describe('menuRowNames — 메뉴 관리 전체 이력에서 줄 id → 메뉴 이름', () => {
   it('지금 메뉴는 바꾼 이름(없으면 기본 이름), 지워진 메뉴는 그 기록의 기본 이름', async () => {
     const client = {

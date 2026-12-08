@@ -65,7 +65,7 @@ const EMPTY: Values = { name: '', description: '' };
 const NONE: ReadonlySet<string> = new Set();
 
 /**
- * 새 그룹 — 두 단계(설계 6.10 «등록»): 1 이름 · 설명 → 2 메뉴 권한 표(PermissionMatrix — 줄 · 기능 칸 한꺼번에, 조회 함께 켜기).
+ * 새 그룹 — 두 단계(설계 6.10 «등록»): 1 이름 · 설명 → 2 메뉴 권한 표(PermissionMatrix — 메뉴마다 없음 / 보기 / 관리 · 엑셀, «모든 메뉴» 로 한꺼번에).
  * «전체 관리» 만 여는 화면이다(페이지가 404 로 막고 DB 가 다시 막는다). 만들면 상세로 간다.
  * 쓰던 내용은 임시 보관한다(이름 · 설명 · 고른 권한).
  */
@@ -206,11 +206,7 @@ export const GroupCreateForm = ({ userId, matrix }: Props) => {
               </form.Field>
             </FieldGroup>
           ) : matrix ? (
-            <PermissionMatrix
-              rows={matrix}
-              checked={keys}
-              onToggle={(toggled, on) => setKeys(prev => toggleCells(matrix, prev, toggled, on))}
-            />
+            <PermissionMatrix rows={matrix} checked={keys} onChange={setKeys} />
           ) : (
             <div role="status" aria-label="불러오는 중" className="flex flex-col gap-2">
               {Array.from({ length: 6 }, (_, i) => (

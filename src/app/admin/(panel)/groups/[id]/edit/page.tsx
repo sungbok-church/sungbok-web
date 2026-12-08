@@ -1,3 +1,4 @@
+import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { loadGroupMatrix } from '@/domains/admin/api/server/groupMatrix.server';
 import { requireFullAdmin } from '@/domains/admin/api/server/myGroups.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
@@ -33,7 +34,7 @@ const groupEdit = async (params: Params) => {
       .eq('id', id)
       .maybeSingle(),
   ]);
-  if (!group) notFound();
+  if (!group) return <MissingItem back={{ href: '/admin/groups', label: '목록으로' }} />;
   // 시스템 그룹(«전체 관리»)은 표가 없다(모든 권한)
   const matrix = group.is_system ? undefined : await loadGroupMatrix(supabase, group.id);
 

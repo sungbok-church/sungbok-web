@@ -1,4 +1,4 @@
-// 청년 예배 영상(홈 LP 턴테이블)의 임베드 · 포스터 주소 — 영상은 관리자 «홈 히어로» 화면에서 고른다(home_hero.youth_video_id).
+// 청년 예배 영상(홈 LP 턴테이블)의 임베드 · 포스터 주소 — 영상은 관리자 «홈» 화면에서 고른다(home_page.youth_video_id).
 import { youtubeThumbUrl } from '@/shared/lib/youtube';
 
 const BASE_PARAMS = {

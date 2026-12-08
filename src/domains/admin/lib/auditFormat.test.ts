@@ -159,6 +159,74 @@ describe('formatChanges', () => {
     ]);
   });
 
+  it('새가족 안내의 절차 · 과정(줄 목록)은 JSON 이 아니라 «제목 — 설명» 으로, 칸 이름은 그 표의 이름', () => {
+    expect(
+      formatChanges({
+        table_name: 'newcomer_guide',
+        action: 'UPDATE',
+        changes: {
+          steps: [
+            [{ title: '등록카드', desc: '' }],
+            [
+              { title: '등록카드', desc: '' },
+              { title: '심방', desc: '가정을 찾습니다.' },
+            ],
+          ],
+          weeks: [[{ title: '교회 소개', desc: '' }], [{ title: '소개', desc: '' }]],
+          heading: ['처음 오신 분께', '어서 오세요'],
+        },
+      })
+    ).toEqual([
+      { field: '등록 절차', before: '등록카드', after: '등록카드, 심방 — 가정을 찾습니다.' },
+      { field: '새가족 과정', before: '교회 소개', after: '소개' },
+      { field: '제목', before: '처음 오신 분께', after: '어서 오세요' },
+    ]);
+  });
+
+  it('섬기는 이들 명단 · 양육·훈련 코스는 이름(담당) · 제목(과정 · 주)으로 — 담당 · 주만 바꿔도 앞뒤가 다르게', () => {
+    expect(
+      formatChanges({
+        table_name: 'staff_page',
+        action: 'UPDATE',
+        changes: {
+          members: [
+            [{ name: '이원효', duties: ['4교구'] }],
+            [{ name: '이원효', duties: ['5교구'] }, { name: '최미정', duties: [] }],
+          ],
+        },
+      })
+    ).toEqual([
+      { field: '명단', before: '이원효(4교구)', after: '이원효(5교구), 최미정' },
+    ]);
+    expect(
+      formatChanges({
+        table_name: 'training_page',
+        action: 'UPDATE',
+        changes: {
+          stages: [
+            [{ title: '기초코스', courses: [{ name: '새가족 훈련', weeks: 5 }] }],
+            [{ title: '기초코스', courses: [{ name: '새가족 훈련', weeks: 6 }] }],
+          ],
+        },
+      })
+    ).toEqual([
+      { field: '코스', before: '기초코스(새가족 훈련 5주)', after: '기초코스(새가족 훈련 6주)' },
+    ]);
+  });
+
+  it('찾아오시는 길 — 전화 칸 이름은 «전화»(새가족의 «연락처» 와 다르다)', () => {
+    expect(
+      formatChanges({
+        table_name: 'church_location',
+        action: 'UPDATE',
+        changes: { phone: ['02-1', '02-2'], parking: [null, '교회 주차장'] },
+      })
+    ).toEqual([
+      { field: '전화', before: '02-1', after: '02-2' },
+      { field: '주차', before: '(없음)', after: '교회 주차장' },
+    ]);
+  });
+
   it('엑셀로 받기는 건수', () => {
     expect(
       formatChanges({ table_name: 'newcomers', action: 'EXPORT', changes: { count: 12 } })

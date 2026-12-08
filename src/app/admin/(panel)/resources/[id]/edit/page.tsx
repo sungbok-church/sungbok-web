@@ -1,3 +1,4 @@
+import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { loadResource } from '@/domains/admin/api/server/resource.server';
 import { loadSeriesBySection } from '@/domains/admin/api/server/resourceSeries.server';
@@ -29,7 +30,11 @@ const resourceEdit = async (params: Params) => {
     requirePermission('resources', 'UPDATE'),
     loadResource(supabase, id),
   ]);
-  if (!resource || resource.trashed) notFound();
+  if (!resource) return <MissingItem back={{ href: '/admin/resources', label: '목록으로' }} />;
+  if (resource.trashed)
+    return (
+      <MissingItem reason="trashed" back={{ href: `/admin/resources/${id}`, label: '상세로' }} />
+    );
   const seriesBySection = await loadSeriesBySection(resource.seriesId);
   return (
     <>

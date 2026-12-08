@@ -100,6 +100,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"church_location": {
+                  Row: {
+                    "address": string,"address_detail": string | null,"created_at": string,"created_by": string | null,"email": string | null,"id": string,"parking": string | null,"phone": string,"phone_hours": string | null,"singleton": boolean,"transit": string | null,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "address"?: string,"address_detail"?: string | null,"created_at"?: string,"created_by"?: string | null,"email"?: string | null,"id"?: string,"parking"?: string | null,"phone"?: string,"phone_hours"?: string | null,"singleton"?: boolean,"transit"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "address"?: string,"address_detail"?: string | null,"created_at"?: string,"created_by"?: string | null,"email"?: string | null,"id"?: string,"parking"?: string | null,"phone"?: string,"phone_hours"?: string | null,"singleton"?: boolean,"transit"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"code_groups": {
                   Row: {
                     "description": string | null,"is_locked": boolean,"key": string,"name": string,"sort": number
@@ -286,6 +300,26 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"home_page": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"id": string,"motto_accent": string | null,"motto_eyebrow": string,"motto_text": string,"motto_verse": string | null,"singleton": boolean,"strip_list_id": string | null,"updated_at": string,"updated_by": string | null,"youth_channel_href": string | null,"youth_channel_label": string | null,"youth_eyebrow": string,"youth_title": string,"youth_video_id": string,"youth_when": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"motto_accent"?: string | null,"motto_eyebrow"?: string,"motto_text"?: string,"motto_verse"?: string | null,"singleton"?: boolean,"strip_list_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"youth_channel_href"?: string | null,"youth_channel_label"?: string | null,"youth_eyebrow"?: string,"youth_title"?: string,"youth_video_id"?: string,"youth_when"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"motto_accent"?: string | null,"motto_eyebrow"?: string,"motto_text"?: string,"motto_verse"?: string | null,"singleton"?: boolean,"strip_list_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"youth_channel_href"?: string | null,"youth_channel_label"?: string | null,"youth_eyebrow"?: string,"youth_title"?: string,"youth_video_id"?: string,"youth_when"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "home_page_strip_list_id_fkey"
+      columns: ["strip_list_id"]
+isOneToOne: true
+      referencedRelation: "file_lists"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"menus": {
                   Row: {
                     "actions": (Database["public"]['Enums']["permission_action"])[],"area": Database["public"]['Enums']["menu_area"],"child_kinds": (Database["public"]['Enums']["site_page_kind"])[],"created_at": string,"created_by": string | null,"default_label": string,"id": string,"is_active": boolean,"is_locked": boolean,"key": string,"kind": Database["public"]['Enums']["site_page_kind"],"label": string | null,"parent_id": string | null,"path": string | null,"sort": number,"updated_at": string,"updated_by": string | null
@@ -304,6 +338,26 @@ isOneToOne: true
 isOneToOne: false
       referencedRelation: "menus"
       referencedColumns: ["id","area"]
+    }
+                  ]
+                },"newcomer_guide": {
+                  Row: {
+                    "bg_list_id": string | null,"created_at": string,"created_by": string | null,"eyebrow": string,"heading": string,"id": string,"lead": string,"singleton": boolean,"steps": NonNullable<Json>,"updated_at": string,"updated_by": string | null,"weeks": NonNullable<Json>
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bg_list_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"eyebrow"?: string,"heading"?: string,"id"?: string,"lead": string,"singleton"?: boolean,"steps": NonNullable<Json>,"updated_at"?: string,"updated_by"?: string | null,"weeks": NonNullable<Json>
+                  }
+                  Update: {
+                    "bg_list_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"eyebrow"?: string,"heading"?: string,"id"?: string,"lead"?: string,"singleton"?: boolean,"steps"?: NonNullable<Json>,"updated_at"?: string,"updated_by"?: string | null,"weeks"?: NonNullable<Json>
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "newcomer_guide_bg_list_id_fkey"
+      columns: ["bg_list_id"]
+isOneToOne: true
+      referencedRelation: "file_lists"
+      referencedColumns: ["id"]
     }
                   ]
                 },"newcomers": {
@@ -338,6 +392,32 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "categories"
       referencedColumns: ["group_key","id"]
+    }
+                  ]
+                },"pastors": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"greeting": string,"headline": string,"id": string,"name": string,"photo_list_id": string | null,"role": string,"salutation": string,"sign_list_id": string | null,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"greeting": string,"headline": string,"id"?: string,"name": string,"photo_list_id"?: string | null,"role": string,"salutation": string,"sign_list_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"greeting"?: string,"headline"?: string,"id"?: string,"name"?: string,"photo_list_id"?: string | null,"role"?: string,"salutation"?: string,"sign_list_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pastors_photo_list_id_fkey"
+      columns: ["photo_list_id"]
+isOneToOne: true
+      referencedRelation: "file_lists"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pastors_sign_list_id_fkey"
+      columns: ["sign_list_id"]
+isOneToOne: true
+      referencedRelation: "file_lists"
+      referencedColumns: ["id"]
     }
                   ]
                 },"profiles": {
@@ -432,6 +512,26 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"staff_page": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"id": string,"members": NonNullable<Json>,"photos_list_id": string | null,"singleton": boolean,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"members": NonNullable<Json>,"photos_list_id"?: string | null,"singleton"?: boolean,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"members"?: NonNullable<Json>,"photos_list_id"?: string | null,"singleton"?: boolean,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "staff_page_photos_list_id_fkey"
+      columns: ["photos_list_id"]
+isOneToOne: true
+      referencedRelation: "file_lists"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"submission_attempts": {
                   Row: {
                     "at": string,"id": number,"key_hash": string
@@ -442,6 +542,20 @@ isOneToOne: true
                   }
                   Update: {
                     "at"?: string,"id"?: never,"key_hash"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"training_page": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"id": string,"singleton": boolean,"stages": NonNullable<Json>,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"singleton"?: boolean,"stages": NonNullable<Json>,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"singleton"?: boolean,"stages"?: NonNullable<Json>,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     

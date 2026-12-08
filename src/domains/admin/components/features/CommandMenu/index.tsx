@@ -70,22 +70,32 @@ export const CommandMenu = ({ nav }: { nav: AdminNavGroup[] }) => {
             <CommandEmpty>
               {pending ? <Spinner className="mx-auto" /> : '찾는 것이 없습니다.'}
             </CommandEmpty>
-            {nav.map(group => (
-              <CommandGroup key={group.key} heading={group.label || '바로 가기'}>
-                {group.items.map(item => (
-                  <CommandItem
-                    key={item.key}
-                    value={`${item.label} ${item.key}`}
-                    onSelect={() => {
-                      setOpen(false);
-                      guardLeave(() => navigate(item.href));
-                    }}
-                  >
-                    {item.label}
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            ))}
+            {/* 묶음 밖 화면(대시보드 · 홈)은 «바로 가기» 하나로. 묶음 이름으로도 찾는다(«새가족» → 접수) */}
+            {[
+              {
+                key: 'top',
+                label: '바로 가기',
+                items: nav.filter(g => !g.label).flatMap(g => g.items),
+              },
+              ...nav.filter(g => g.label),
+            ]
+              .filter(group => group.items.length > 0)
+              .map(group => (
+                <CommandGroup key={group.key} heading={group.label}>
+                  {group.items.map(item => (
+                    <CommandItem
+                      key={item.key}
+                      value={`${item.label} ${group.label} ${item.key}`}
+                      onSelect={() => {
+                        setOpen(false);
+                        guardLeave(() => navigate(item.href));
+                      }}
+                    >
+                      {item.label}
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              ))}
             {hits.length > 0 && (
               <CommandGroup heading="글">
                 {hits.map(hit => (

@@ -42,7 +42,9 @@
 │   ├── 2026-11-25-admin-pd-sitemenu-plan.md
 │   ├── 2026-11-25-videos-from-youtube-plan.md
 │   ├── 2026-12-02-optimize-refactor-plan.md
-│   └── 2026-12-02-menu-categories-plan.md
+│   ├── 2026-12-02-menu-categories-plan.md
+│   ├── 2026-12-03-image-quality-plan.md
+│   └── 2026-12-07-admin-site-content-design.md
 └── decisions/                      # 의사결정 기록 (ADR — 불변)
     ├── 0001-sky-palette.md
     ├── 0002-home-ia-and-tone.md
@@ -77,7 +79,8 @@
     ├── 0031-admin-date-picker.md
     ├── 0032-worship-schedule-db.md
     ├── 0033-home-hero-versions-and-site-brand.md
-    └── 0034-menu-categories-from-admin.md
+    ├── 0034-menu-categories-from-admin.md
+    └── 0035-admin-menu-follows-site.md
 ```
 
 향후 추가될 카테고리(빈 폴더는 미리 만들지 않음):
@@ -110,7 +113,7 @@
 - [architecture/api-response.md](architecture/api-response.md) — 요청 · 응답 모양(Server Action · Route Handler 공통)과 오류 코드 표(HTTP 상태 · 기본 문장 · 언제 · 사용자가 할 일). 정본은 `src/shared/api/result.ts` · `errorCodes.ts`
 - [admin.md](domains/admin.md) — 관리자(`/admin`)에 **지금 있는 것**: 로그인 흐름(proxy 는 `/admin/*` 만 · `getClaims()` · `next` 는 `/admin` 안 경로만), 관리자 틀, Supabase 연결(환경변수·서버 클라이언트·DB 타입·enum 일치 검사), 가입 차단, 공개 쪽과의 lint 경계. 전체 설계는 specs 의 admin-design
 - [home.md](domains/home.md) — 홈(`/`) 페이지의 섹션 IA·섹션별 사양·CTA·모바일 적응·미결 사항(지도는 홈에 없다 — location.md)
-- [location.md](domains/location.md) — 찾아오시는 길(`/location`): 오시는 길(지도·주소 복사·네이버/카카오 지도·주차·대중교통·전화) + 예배 시간표, 화면 규칙, 값의 위치(`shared/config/church.ts`), 교회 확인이 필요한 문구
+- [location.md](domains/location.md) — 찾아오시는 길(`/location`): 오시는 길(지도·주소 복사·네이버/카카오 지도·주차·대중교통·전화) + 예배 시간표, 화면 규칙, 값의 위치(관리자 «찾아오시는 길» — DB `church_location`), 교회 확인이 필요한 문구
 - [news.md](domains/news.md) — 교회소식(`/news/*`): 주일광고·성복의 뜰은 예배와 같은 영상 화면(등록한 게시글의 유튜브 영상 id), 주보 B안 «바로 읽기»(연도별 접이식 목록·휴대폰 바텀시트·한 면/양면), 교회앨범 C안 «목록 + 미리보기», 공용 «크게 보기» 뷰어, 관리자 연동 때 바꿀 곳
 - [resources.md](domains/resources.md) — 자료실 설교 시트지(`/resources/*`): A안 목록·문서 열람 화면 규칙(확장자·용량 표시 안 함, 자료 형태별 처리), 저장소 구조, **관리자 등록 → 유튜브 영상 id 연결 → 자료실·예배 시트지 공통 사용** 구조와 연동할 때 할 일
 - [worship-video.md](domains/worship-video.md) — 예배 설교 영상(`/worship/sunday` 목록 · `/worship/sunday/영상id` 설교 한 편): 유튜브에 올리는 규칙(재생목록·제목·설명 첫 줄 날짜), 서버 수집·캐시 구조, 두 페이지의 화면 규칙
@@ -140,6 +143,7 @@
 - [2026-12-02-optimize-refactor-plan.md](specs/2026-12-02-optimize-refactor-plan.md) — 기능 개발 뒤 최적화 · 공통화 리팩토링 계획(동작은 그대로). 운영 빌드 기준선(공개 페이지 JS · 관리자 화면 JS · CSS) + R0 측정 도구 → R1 빠른 묶음(사진 크기표의 흐린 미리보기 · 첫 화면 사진 · 미리보기 어긋남 · 관리자 달력 늦게 · 권한/메뉴 쿼리 분리 · 죽은 코드) → R2 공통화(서울 날짜 · 유튜브 · 캐시 태그 · 파일 행 · 미리보기 변환 · 서버 액션 헬퍼 · 테스트 환경) → R3 홈페이지 성능 → R4 관리자 폼 저장 흐름 통합
 - [2026-12-02-menu-categories-plan.md](specs/2026-12-02-menu-categories-plan.md) — 메뉴 안 분류를 관리자에서 더하고 빼기, 예배(영상)부터. 분류마다 종류(BUILTIN · VIDEO), 예배 분류 = 유튜브 재생목록 연결(`worship/[분류]` 한 라우트), 기존 예배 게시판 4개 대조표, 쿼터는 «영상 수가 바뀐 재생목록만 받기». 카테고리 · 재생목록은 관리자 «예배 영상»(2026-12-04 구현)
 - [2026-12-03-image-quality-plan.md](specs/2026-12-03-image-quality-plan.md) — 주보 · 교회앨범 · 설교 시트지 그림 화질. 지금 크기(운영 1200 · 700px, 예전 홈페이지 원본 최대 3144px) → A 코드(확대해서 보는 그림은 3000px · 90%, 시트지 PDF 2600px, 공개 화면은 폭별 파일 · «크게 보기» 만 원본) → B 이미 올라간 그림 다시 받기(운영 변경 — 승인 뒤, 드라이런 · 되돌리기)
+- [2026-12-07-admin-site-content-design.md](specs/2026-12-07-admin-site-content-design.md) — 관리자에서 홈페이지 내용 전부 관리 · 메뉴를 홈페이지 구조로: 왼쪽 메뉴(홈페이지 순서 + «관리»), 대시보드 = 홈페이지 지도, 홈 화면 구역 지도(첫 화면 합침 · 사진 띠 · 표어 · LP · 광고 영상 = 주일광고 · 교회 소식 = 성복의 뜰 + 교회앨범), 새가족 › 안내, 교회소개 · 찾아오시는 길, 권한은 구조 그대로 화면만 3단계. **승인(2026-12-07), 구현 전** — 순서: 교회 소식 · 광고 영상 → 메뉴 + 권한 화면 → 홈 화면 → 새가족 안내 → 교회소개 → 연혁
 
 ### Decisions
 
@@ -177,6 +181,7 @@
 - [0032-worship-schedule-db.md](decisions/0032-worship-schedule-db.md) — 2026-11-30 — 예배 시간표를 DB(`worship_services`)로. 장년 · 부서 무리째 저장(충돌 막기), «예배 시간표» 화면 + 부서 수정 화면, 부서 담당자는 자기 부서 줄만. 홈 · 찾아오시는 길 · 부서 페이지가 같은 목록(캐시 태그 `worship`)
 - [0033-home-hero-versions-and-site-brand.md](decisions/0033-home-hero-versions-and-site-brand.md) — 2026-12-01 — 홈 히어로를 여러 모습으로(«기본» + 기간, LP 는 «기본» 의 것) · 로고 · 파비콘을 설정 한 줄(`site_brand`)로
 - [0034-menu-categories-from-admin.md](decisions/0034-menu-categories-from-admin.md) — 2026-12-02 — 메뉴(상위)는 코드 + 덮어쓰기 그대로, 메뉴 안의 분류는 DB 정본 · 종류를 갖는다. 관리자에서 새로 더하는 것은 화면이 있는 종류만(이번엔 예배 › 영상). ADR 0026 «코드에 없는 줄 무시» · 0028 «메뉴는 지우지 않는다» 를 바꿈. **제안(승인 대기)**
+- [0035-admin-menu-follows-site.md](decisions/0035-admin-menu-follows-site.md) — 2026-12-07 — 관리자 왼쪽 메뉴를 홈페이지 구조로(대시보드 = 홈페이지 지도, 권한 있는 메뉴만), 홈페이지의 사진 · 글 · 영상은 모두 관리자에서(같은 내용은 한 곳에서), 권한 구조(그룹 × 메뉴 × 기능 + 담당 부서)는 그대로 · 화면만 «없음 / 보기 / 관리» 3단계
 
 ## 컨벤션
 

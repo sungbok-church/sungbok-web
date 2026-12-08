@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useInViewport } from '@/shared/lib/hooks/useInViewport';
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 
-import { EYEBROW, ORDERED, STAGE_OF, TITLE } from './data';
+import { EYEBROW, type NextGenerationCovers, ORDERED, STAGE_OF, TITLE } from './data';
 import {
   bandField,
   nebula,
@@ -86,7 +86,7 @@ const twinkleGroups = (
     </div>
   ));
 
-export const NextGeneration = () => {
+export const NextGeneration = ({ covers = {} }: { covers?: NextGenerationCovers }) => {
   const router = useRouter();
   const lineRef = useRef<SVGLineElement>(null);
   // 화면 밖이면 반짝임을 멈춘다(ng-paused) — 지나간 뒤에도 수백 개의 반짝임이 계속 돌던 것(2026-11-29)
@@ -361,7 +361,13 @@ export const NextGeneration = () => {
             style={{ opacity: engaged ? 1 : 0, transform: engaged ? 'scale(1)' : 'scale(0.94)' }}
           >
             <div className="relative aspect-[16/10] w-full">
-              <Photo src={a.image} alt={a.name} fill sizes="232px" className="object-cover" />
+              <Photo
+                src={covers[a.href.split('/').pop() ?? ''] ?? a.image}
+                alt={a.name}
+                fill
+                sizes="232px"
+                className="object-cover"
+              />
               <div className="absolute inset-0 bg-gradient-to-t from-black/65 to-transparent" />
             </div>
             <div className="p-4">
