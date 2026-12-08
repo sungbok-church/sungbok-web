@@ -1,6 +1,6 @@
 'use client';
 
-import { type AdminNavGroup } from '@/domains/admin/lib/adminNav';
+import { type AdminNavGroup, navRows } from '@/domains/admin/lib/adminNav';
 import { guardLeave } from '@/domains/admin/lib/leaveGuard';
 import { useAdminNavigate } from '@/domains/admin/hooks/useAdminNavigate';
 import { useContentSearch } from '@/domains/admin/hooks/useContentSearch';
@@ -82,10 +82,12 @@ export const CommandMenu = ({ nav }: { nav: AdminNavGroup[] }) => {
               .filter(group => group.items.length > 0)
               .map(group => (
                 <CommandGroup key={group.key} heading={group.label}>
-                  {group.items.map(item => (
+                  {/* 왼쪽 메뉴와 같은 줄 — 링크가 있는 메뉴는 링크로(원로목사 · 담임목사, 다음세대 부서, 시트지 3종) */}
+                  {navRows(group).map(item => (
                     <CommandItem
                       key={item.key}
-                      value={`${item.label} ${group.label} ${item.key}`}
+                      // «홈» 은 «첫 화면» 으로도 찾는다(첫 화면은 왼쪽 메뉴에 없고 홈 화면에서 들어간다)
+                      value={`${item.label} ${group.label} ${item.key}${item.key === 'home' ? ' 첫 화면' : ''}`}
                       onSelect={() => {
                         setOpen(false);
                         guardLeave(() => navigate(item.href));

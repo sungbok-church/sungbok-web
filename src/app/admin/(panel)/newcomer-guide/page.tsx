@@ -1,5 +1,5 @@
 import { MissingItem } from '@/domains/admin/components/features/MissingItem';
-import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
+import { loadAdminNav, requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { loadAdminNewcomerGuide } from '@/domains/admin/api/server/newcomerGuide.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
@@ -10,7 +10,7 @@ import { IntentLink as Link } from '@/domains/admin/components/features/IntentLi
 import { PageHeader } from '@/domains/admin/components/features/PageHeader';
 import { DetailScreenSkeleton } from '@/domains/admin/components/features/ScreenSkeleton';
 import { actorLabel } from '@/domains/admin/lib/actorLabel';
-import { can } from '@/domains/admin/lib/adminNav';
+import { can, screenLabel } from '@/domains/admin/lib/adminNav';
 import { loadChurchLocation } from '@/shared/api/churchLocationLoad.server';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
 import { Button } from '@/shared/components/ui/button';
@@ -27,8 +27,9 @@ export default function AdminNewcomerGuidePage() {
 
 const guideView = async () => {
   const supabase = await createSupabaseServerClient();
-  const [ctx, guide, location] = await Promise.all([
+  const [ctx, nav, guide, location] = await Promise.all([
     requirePermission('newcomer-guide', 'READ'),
+    loadAdminNav(),
     loadAdminNewcomerGuide(supabase),
     // 미리보기 카드 아래 주소 한 줄 — 못 읽어도 화면이 열리게 기본값(관리자 화면은 «직전 페이지» 가 없다)
     loadChurchLocation({ keepPrevious: false }),
@@ -39,7 +40,7 @@ const guideView = async () => {
   return (
     <>
       <PageHeader
-        title="새가족 안내"
+        title={screenLabel(nav, 'newcomer-guide', '새가족 안내')}
         actions={
           <>
             <Button
@@ -51,7 +52,11 @@ const guideView = async () => {
               사이트에서 보기
             </Button>
             {can(ctx.permissions, 'newcomer-guide', 'HISTORY') && (
-              <HistorySheet table="newcomer_guide" rowId={guide.id} subject="새가족 안내" />
+              <HistorySheet
+                table="newcomer_guide"
+                rowId={guide.id}
+                subject={screenLabel(nav, 'newcomer-guide', '새가족 안내')}
+              />
             )}
             {can(ctx.permissions, 'newcomer-guide', 'UPDATE') && (
               <Button

@@ -63,6 +63,18 @@ const EMPTY_LABELS: Record<string, string> = {
 };
 
 /** 줄 목록 칸(새가족 안내의 절차 · 과정 · 섬기는 이들 · 양육·훈련 — jsonb)의 한 줄 — «제목(이름) — 설명». 없으면 JSON 그대로 */
+/** 설명은 앞 20자 — 설명만 바꿔도 앞뒤가 다르게 보이게, 줄이 너무 길지 않게 */
+const SNIPPET = 20;
+const snippet = (t: string) => (t.length > SNIPPET ? `${t.slice(0, SNIPPET)}…` : t);
+
+/** 양육·훈련 과정 한 줄 — «이름 N주 — 설명 앞 20자» */
+const courseItem = (c: Record<string, unknown>): string => {
+  const head = `${String(c.name)} ${String(c.weeks)}주`;
+  return typeof c.description === 'string' && c.description
+    ? `${head} — ${snippet(c.description)}`
+    : head;
+};
+
 const listItem = (o: Record<string, unknown>): string => {
   // 섬기는 이들은 이름(담당), 양육·훈련 코스는 제목(과정 · 주), 나머지는 제목 — 설명. 담당 · 주만 바꿔도 앞뒤가 다르게 보이게
   const name = typeof o.title === 'string' ? o.title : typeof o.name === 'string' ? o.name : null;
@@ -71,11 +83,7 @@ const listItem = (o: Record<string, unknown>): string => {
     ? o.duties.filter(d => typeof d === 'string' && d).join(' · ')
     : Array.isArray(o.courses)
       ? o.courses
-          .map(c =>
-            c && typeof c === 'object'
-              ? `${(c as { name?: unknown }).name} ${(c as { weeks?: unknown }).weeks}주`
-              : ''
-          )
+          .map(c => (c && typeof c === 'object' ? courseItem(c as Record<string, unknown>) : ''))
           .filter(Boolean)
           .join(', ')
       : '';

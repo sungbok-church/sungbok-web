@@ -153,92 +153,99 @@ export const StaffForm = ({
                 <TabsContent key={role} value={role} keepMounted>
                   <form.Field name={role} mode="array">
                     {list => (
-                      <RowList
-                        rows={list.state.value}
-                        nameOf={r => r.name}
-                        noun={STAFF_ROLE_LABEL[role]}
-                        idPrefix={`staff-${role}`}
-                        addLabel={`${STAFF_ROLE_LABEL[role]} 더하기`}
-                        max={Math.min(
-                          MAX_PER_ROLE,
-                          MAX_STAFF - all.length + list.state.value.length
+                      <>
+                        {list.state.value.length === 0 && (
+                          <p className="text-muted-foreground m-0 mb-4 text-sm">
+                            {STAFF_ROLE_LABEL[role]}가 없으면 홈페이지에 이 직함이 보이지 않습니다.
+                          </p>
                         )}
-                        allowEmpty
-                        firstFieldId={key => `staff-${key}-name`}
-                        disabled={life.submitting}
-                        onMove={(i, j) => list.moveValue(i, j)}
-                        onRemove={i => list.removeValue(i)}
-                        onAdd={() =>
-                          list.pushValue({
-                            key: newKey(),
-                            role,
-                            name: '',
-                            duties: '',
-                            photo: [],
-                            legacy: null,
-                          })
-                        }
-                        error={<FieldError errors={list.state.meta.errors} />}
-                      >
-                        {(row, i) => (
-                          <>
-                            <form.Field name={`${role}[${i}].name`}>
-                              {field => (
-                                <TextField
-                                  field={field}
-                                  id={`staff-${row.key}-name`}
-                                  label="이름"
-                                  required
-                                  max={20}
-                                />
-                              )}
-                            </form.Field>
-                            <form.Field name={`${role}[${i}].duties`}>
-                              {field => (
-                                <TextField
-                                  field={field}
-                                  id={`staff-${row.key}-duties`}
-                                  label="담당"
-                                  multiline
-                                  description="한 줄에 하나씩 적습니다(여섯 줄까지)."
-                                />
-                              )}
-                            </form.Field>
-                            <form.Field name={`${role}[${i}].photo`}>
-                              {field => (
-                                <Field data-invalid={!field.state.meta.isValid || undefined}>
-                                  <FieldLabel
-                                    id={`staff-${row.key}-photo-label`}
-                                    htmlFor={`staff-${row.key}-photo`}
-                                  >
-                                    사진
-                                  </FieldLabel>
-                                  <FileListField
-                                    id={`staff-${row.key}-photo`}
-                                    labelId={`staff-${row.key}-photo-label`}
-                                    menuKey="staff"
-                                    kinds={['IMAGE']}
-                                    max={1}
-                                    itemLabel="번째 사진"
-                                    variants
-                                    value={field.state.value}
-                                    onChange={next => field.handleChange(next)}
-                                    onBusyChange={onBusy(row.key)}
-                                    disabled={life.submitting}
-                                    invalid={!field.state.meta.isValid}
+                        <RowList
+                          rows={list.state.value}
+                          nameOf={r => r.name}
+                          noun={STAFF_ROLE_LABEL[role]}
+                          idPrefix={`staff-${role}`}
+                          addLabel={`${STAFF_ROLE_LABEL[role]} 더하기`}
+                          max={Math.min(
+                            MAX_PER_ROLE,
+                            MAX_STAFF - all.length + list.state.value.length
+                          )}
+                          allowEmpty
+                          firstFieldId={key => `staff-${key}-name`}
+                          disabled={life.submitting}
+                          onMove={(i, j) => list.moveValue(i, j)}
+                          onRemove={i => list.removeValue(i)}
+                          onAdd={() =>
+                            list.pushValue({
+                              key: newKey(),
+                              role,
+                              name: '',
+                              duties: '',
+                              photo: [],
+                              legacy: null,
+                            })
+                          }
+                          error={<FieldError errors={list.state.meta.errors} />}
+                        >
+                          {(row, i) => (
+                            <>
+                              <form.Field name={`${role}[${i}].name`}>
+                                {field => (
+                                  <TextField
+                                    field={field}
+                                    id={`staff-${row.key}-name`}
+                                    label="이름"
+                                    required
+                                    max={20}
                                   />
-                                  <FieldDescription>
-                                    {row.legacy
-                                      ? '비우면 기본 사진이 보입니다.'
-                                      : '비우면 사진 자리가 비어 보입니다.'}
-                                  </FieldDescription>
-                                  <FieldError errors={field.state.meta.errors} />
-                                </Field>
-                              )}
-                            </form.Field>
-                          </>
-                        )}
-                      </RowList>
+                                )}
+                              </form.Field>
+                              <form.Field name={`${role}[${i}].duties`}>
+                                {field => (
+                                  <TextField
+                                    field={field}
+                                    id={`staff-${row.key}-duties`}
+                                    label="담당"
+                                    multiline
+                                    description="한 줄에 하나씩 적습니다(여섯 줄까지)."
+                                  />
+                                )}
+                              </form.Field>
+                              <form.Field name={`${role}[${i}].photo`}>
+                                {field => (
+                                  <Field data-invalid={!field.state.meta.isValid || undefined}>
+                                    <FieldLabel
+                                      id={`staff-${row.key}-photo-label`}
+                                      htmlFor={`staff-${row.key}-photo`}
+                                    >
+                                      사진
+                                    </FieldLabel>
+                                    <FileListField
+                                      id={`staff-${row.key}-photo`}
+                                      labelId={`staff-${row.key}-photo-label`}
+                                      menuKey="staff"
+                                      kinds={['IMAGE']}
+                                      max={1}
+                                      itemLabel="번째 사진"
+                                      variants
+                                      value={field.state.value}
+                                      onChange={next => field.handleChange(next)}
+                                      onBusyChange={onBusy(row.key)}
+                                      disabled={life.submitting}
+                                      invalid={!field.state.meta.isValid}
+                                    />
+                                    <FieldDescription>
+                                      {row.legacy
+                                        ? '비우면 기본 사진이 보입니다.'
+                                        : '비우면 사진 자리가 비어 보입니다.'}
+                                    </FieldDescription>
+                                    <FieldError errors={field.state.meta.errors} />
+                                  </Field>
+                                )}
+                              </form.Field>
+                            </>
+                          )}
+                        </RowList>
+                      </>
                     )}
                   </form.Field>
                 </TabsContent>

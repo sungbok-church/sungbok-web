@@ -80,11 +80,11 @@ const view = async () => {
           },
         }}
         items={[
+          { label: '보이는 곳', value: '교회소개 › 양육·훈련' },
           {
             label: '과정',
             value: page.stages.map(s => `${s.title} ${s.courses.length}개`).join(' · '),
           },
-          { label: '보이는 곳', value: '교회소개 › 양육·훈련' },
         ]}
         meta={
           <RecordMeta

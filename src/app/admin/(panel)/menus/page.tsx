@@ -192,7 +192,8 @@ function AreaMenus({
   editable: boolean;
   toggleable: boolean;
 }) {
-  const tops = menus.filter(m => m.parent_id === null);
+  // 왼쪽 메뉴에 그리지 않는 대메뉴(첫 화면 — «홈» 화면에서 들어간다)도 뺀다 — 여기서 끄면 그 화면의 권한이 모두 막힌다
+  const tops = menus.filter(m => m.parent_id === null && !hidden(area, m));
   return (
     <MenuTree
       caption={area === 'SITE' ? '홈페이지 대메뉴' : '관리자 대메뉴'}

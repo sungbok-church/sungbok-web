@@ -46,7 +46,7 @@ const dashboard = async () => {
         <Empty className="border">
           <EmptyHeader>
             <EmptyTitle>쓸 수 있는 메뉴가 없습니다</EmptyTitle>
-            <EmptyDescription>관리 담당자에게 권한을 요청해 주세요</EmptyDescription>
+            <EmptyDescription>관리 담당자에게 권한을 요청해 주세요.</EmptyDescription>
           </EmptyHeader>
         </Empty>
       )}

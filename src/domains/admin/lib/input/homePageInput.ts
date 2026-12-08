@@ -37,8 +37,8 @@ export const homePageSaveSchema = z
     youthTitle: z
       .string()
       .trim()
-      .min(1, 'LP 영상 제목을 넣어 주세요.')
-      .max(40, 'LP 영상 제목은 40자까지입니다.'),
+      .min(1, '청년 예배 영상의 제목을 넣어 주세요.')
+      .max(40, '청년 예배 영상의 제목은 40자까지입니다.'),
     /** 오른쪽 아래 채널 링크 — 끄면 이름 · 주소를 저장하지 않는다 */
     youthChannelOn: z.boolean(),
     youthChannelLabel: z.string().trim().max(40, '채널 이름은 40자까지입니다.'),

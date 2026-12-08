@@ -74,55 +74,65 @@ const LevelPicker = ({
  */
 export const PermissionMatrix = ({ rows, checked, onChange }: Props) => {
   const current = checked ?? new Set(checkedKeys(rows));
-  const groups = [...new Set(rows.map(r => r.groupLabel))];
+  // 이어진 줄끼리 묶는다 — 묶음 밖 메뉴(홈 · 찾아오시는 길)가 맨 위 한 덩어리로 모이지 않고 왼쪽 메뉴의 제자리에 서게
+  const groups = rows.reduce<{ label: string; rows: MatrixRow[] }[]>((acc, row) => {
+    const last = acc.at(-1);
+    if (last && last.label === row.groupLabel) last.rows.push(row);
+    else acc.push({ label: row.groupLabel, rows: [row] });
+    return acc;
+  }, []);
   const exportCol = rows.some(hasExport);
   const levels = rows.map(r => rowLevel(r, current));
   const allSame = levels.every(l => l === levels[0]) && levels[0] !== 'partial' ? levels[0] : '';
 
   return (
-    // 표가 카드 폭을 밀어내지 않게(옆으로 밀리는 것은 표 안에서만) 폭 계산에서 내용을 뺀다
-    <div className="overflow-hidden rounded-lg border contain-inline-size">
-      <Table>
-        <TableHeader className="bg-muted">
-          <TableRow>
-            <TableHead className="bg-muted sticky left-0 z-10 min-w-32">메뉴</TableHead>
-            <TableHead>권한</TableHead>
-            {exportCol && <TableHead className="text-center">{EXPORT_LABEL}</TableHead>}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {onChange && (
-            <TableRow className="hover:bg-transparent">
-              <TableCell className="bg-card sticky left-0 z-10 font-medium">모든 메뉴</TableCell>
-              <TableCell colSpan={exportCol ? 2 : 1}>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                  <LevelPicker
-                    id="all"
-                    name="모든 메뉴"
-                    levels={LEVELS}
-                    value={allSame}
-                    onPick={level => onChange(setAllLevels(rows, current, level))}
-                  />
-                  {!allSame && <span className="text-muted-foreground text-xs">일부</span>}
-                </div>
-              </TableCell>
+    <div className="flex flex-col gap-3">
+      {/* 단계가 무엇을 여는지 — «관리» 는 완전히 지우기까지 열린다 */}
+      <p className="text-muted-foreground m-0 text-sm">
+        보기: 내용과 변경 이력을 봅니다. 관리: 보기에 더해 만들고 · 고치고 · 지웁니다(완전히
+        지우기까지).
+      </p>
+      {/* 표가 카드 폭을 밀어내지 않게(옆으로 밀리는 것은 표 안에서만) 폭 계산에서 내용을 뺀다 */}
+      <div className="overflow-hidden rounded-lg border contain-inline-size">
+        <Table>
+          <TableHeader className="bg-muted">
+            <TableRow>
+              <TableHead className="bg-muted sticky left-0 z-10 min-w-32">메뉴</TableHead>
+              <TableHead>권한</TableHead>
+              {exportCol && <TableHead className="text-center">{EXPORT_LABEL}</TableHead>}
             </TableRow>
-          )}
-          {groups.map(label => (
-            <Fragment key={label || 'top'}>
-              {label && (
-                <TableRow className="hover:bg-transparent">
-                  <TableCell
-                    colSpan={exportCol ? 3 : 2}
-                    className="text-muted-foreground text-xs font-medium"
-                  >
-                    <span className="sticky left-2">{label}</span>
-                  </TableCell>
-                </TableRow>
-              )}
-              {rows
-                .filter(r => r.groupLabel === label)
-                .map(row => {
+          </TableHeader>
+          <TableBody>
+            {onChange && (
+              <TableRow className="hover:bg-transparent">
+                <TableCell className="bg-card sticky left-0 z-10 font-medium">모든 메뉴</TableCell>
+                <TableCell colSpan={exportCol ? 2 : 1}>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <LevelPicker
+                      id="all"
+                      name="모든 메뉴"
+                      levels={LEVELS}
+                      value={allSame}
+                      onPick={level => onChange(setAllLevels(rows, current, level))}
+                    />
+                    {!allSame && <span className="text-muted-foreground text-xs">일부</span>}
+                  </div>
+                </TableCell>
+              </TableRow>
+            )}
+            {groups.map(({ label, rows: groupRows }, gi) => (
+              <Fragment key={`${gi}-${label}`}>
+                {label && (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell
+                      colSpan={exportCol ? 3 : 2}
+                      className="text-muted-foreground text-xs font-medium"
+                    >
+                      <span className="sticky left-2">{label}</span>
+                    </TableCell>
+                  </TableRow>
+                )}
+                {groupRows.map(row => {
                   const level = rowLevel(row, current);
                   const exportOn = current.has(permissionKey(row.menuKey, 'EXPORT'));
                   return (
@@ -172,10 +182,11 @@ export const PermissionMatrix = ({ rows, checked, onChange }: Props) => {
                     </TableRow>
                   );
                 })}
-            </Fragment>
-          ))}
-        </TableBody>
-      </Table>
+              </Fragment>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
     </div>
   );
 };
