@@ -30,7 +30,13 @@ import { ITEM_KINDS, type ItemKind } from './itemKinds';
 
 type Client = SupabaseClient<Database>;
 type Group = { key: string; name: string; description: string | null; locked: boolean };
-type Item = { id: string; label: string; detail: string; isActive: boolean; updatedAt: string };
+export type Item = {
+  id: string;
+  label: string;
+  detail: string;
+  isActive: boolean;
+  updatedAt: string;
+};
 
 /** 왼쪽 묶음 — 코드 묶음만 설명 · 잠금이 있다 */
 const readGroups = async (supabase: Client, kind: ItemKind): Promise<Group[]> => {

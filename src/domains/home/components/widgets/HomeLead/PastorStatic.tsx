@@ -12,6 +12,9 @@
  */
 'use client';
 
+// 붓글씨(.b1-brush) 예비 조각 폰트 — 평소엔 globals.css 의 'Sungbok Brush'(쓰는 글자만)로 끝나고, 관리자가 고친 낯선 글자만 여기서
+// 받는다. 쓰는 부품에서만 가져온다(모든 페이지의 첫 CSS 에 16KB 가 실리지 않게 — 2026-12-08 점검, 경로별로 나뉜다)
+import '@fontsource/nanum-brush-script/400.css';
 import { Photo } from '@/shared/components/features/Photo';
 
 import type { PastorData } from '@/domains/about/api/pastors';

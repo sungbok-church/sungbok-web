@@ -38,6 +38,9 @@ export default function Intro({ dept, door, children }: IntroProps) {
 
   /* 스크럽: scroll 이벤트 + rAF. 자체 보간 없음 — Lenis 가 움직인 실제 스크롤 값을 그대로 읽는다(관성 한 겹)
      첫 사진 정책: 자기 픽셀보다 커지지 않는다 — 상자 = min(뷰포트, 원본 크기). 고해상은 전폭, 저해상은 원본 크기로 선다 */
+  const doorW = door?.src.width;
+  const doorH = door?.src.height;
+  // 크기(원시값)로 본다 — 사진 객체로 보면 관리자 미리보기가 값을 보낼 때마다(새 객체) 재기 · 스크롤 감지를 다시 붙였다(2026-12-08 점검)
   useLayoutEffect(() => {
     const stage = stageRef.current;
     const pin = pinRef.current;
@@ -49,13 +52,13 @@ export default function Intro({ dept, door, children }: IntroProps) {
       const vw = document.documentElement.clientWidth; // 스크롤바 제외 폭 — CSS 의 calc(100vw - var(--sbw)) 와 맞춘다
       const vh = window.innerHeight;
       const mobile = vw < 900;
-      const w0 = Math.min(vw, door?.src.width ?? vw);
+      const w0 = Math.min(vw, doorW ?? vw);
       // 휴대폰·세로 화면: 화면 높이로 꽉 채우면(cover) 가로 사진의 양옆이 크게 잘린다(사용자 지적 2026-11-06).
       // 사진 비율 그대로 헤더 아래에 통째로 세우고, 시트는 사진 바로 아래에서 올라오게 한다(--en-peek).
-      const ratio = door ? door.src.height / door.src.width : vh / vw;
+      const ratio = doorW && doorH ? doorH / doorW : vh / vw;
       const h0 = mobile
         ? Math.min(vh - HEADER_H - vh * MIN_PEEK, Math.round(w0 * ratio))
-        : Math.min(vh, door?.src.height ?? vh);
+        : Math.min(vh, doorH ?? vh);
       const x0 = (vw - w0) / 2;
       // 데스크톱: 가운데 두되 독(64px) 아래까지만 — 머리 바로 아래에서 바로 들어선다
       // 휴대폰: 무대 맨 위에 붙인다. 헤더 높이만큼 띄우는 일은 핀(top)이 한다 — 여기서 또 띄우면
@@ -122,7 +125,7 @@ export default function Intro({ dept, door, children }: IntroProps) {
       window.removeEventListener('resize', measure);
       if (raf) cancelAnimationFrame(raf);
     };
-  }, [door]);
+  }, [doorW, doorH]);
 
   const info = (variant: 'desk' | 'mob') => (
     <div className={`en-info en-info--${variant}`}>

@@ -35,7 +35,7 @@ import { staffMembers } from '@/domains/about/api/staff';
 import { trainingStages } from '@/domains/about/api/training';
 import { StaffGrid } from '@/domains/about/components/widgets/StaffList';
 import { TrainingPath } from '@/domains/about/components/widgets/TrainingPath';
-import { useEffect, useState } from 'react';
+import { startTransition, useEffect, useState } from 'react';
 import { WorshipListPreview } from './WorshipListPreview';
 import { toAlbumRef, toIssueRef } from '@/domains/news/api/newsModel';
 
@@ -190,7 +190,9 @@ export const PreviewFrame = ({ menu }: { menu: PreviewMenu }) => {
     const onMessage = (event: MessageEvent) => {
       if (event.source !== window.parent) return;
       const message = readPreviewMessage(event, window.location.origin);
-      if (message?.type === PREVIEW_VALUES && message.menu === menu) setPayload(message);
+      // 전환으로 — 공개 화면을 통째로 다시 그리는 일이 같은 일꾼(메인 스레드)의 타이핑을 막지 않게 뒤로 미룬다(2026-12-08 점검)
+      if (message?.type === PREVIEW_VALUES && message.menu === menu)
+        startTransition(() => setPayload(message));
       if (message?.type === PREVIEW_SCROLL) setTarget(message.target);
     };
     window.addEventListener('message', onMessage);

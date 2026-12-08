@@ -12,25 +12,52 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/shared/components/ui/
 import { Spinner } from '@/shared/components/ui/spinner';
 import { cn } from '@/shared/lib/utils';
 import { CalendarIcon } from 'lucide-react';
-import dynamic from 'next/dynamic';
-import { type ComponentProps, type ReactNode, useState } from 'react';
+import { type ComponentProps, type ReactNode, useEffect, useState } from 'react';
 
 /**
  * 날짜 고르기 — 누르면 달력(shadcn Calendar + Popover, 스타터의 date-picker-field 와 같은 짜임)이 열린다. 브라우저마다
  * 모양이 다른 기본 날짜 칸(type="date") 대신(2026-11-30 사용자). 값은 «YYYY-MM-DD» 글자(빈 글자 = 없음)로 주고받는다 —
  * 달력에 넘길 때만 Date 로(calendarDate). 한글 달력 · 낭독기 문장은 react-day-picker 의 ko.
  * 달력은 팝오버를 열 때 불러온다(KoCalendar) — 단추에 마우스를 올리거나 포커스가 가면 미리 받아 둔다.
+ * next/dynamic(Suspense + lazy)을 쓰지 않는다: 받은 뒤에도 처음 그릴 때 한 번 멈춰 자리 표시가 보이고, React 는 한 번 보인 자리 표시를
+ * 0.3초는 두어 미리 받아 두어도 달력이 0.3초 늦게 떴다(2026-12-08 점검). 받은 모듈을 들고 있다가 있으면 바로 그린다.
  */
-const loadCalendar = () => import('./KoCalendar');
-const KoCalendar = dynamic(loadCalendar, {
-  ssr: false,
-  // 달력과 같은 크기의 자리(칸 28px × 7 + 여백 16 = 212px, 6주 달 높이) — 받는 사이 팝오버 크기가 바뀌지 않게
-  loading: () => (
-    <div className="flex h-[300px] w-[212px] items-center justify-center">
-      <Spinner />
-    </div>
-  ),
-});
+type CalendarModule = typeof import('./KoCalendar');
+let calendar: CalendarModule | null = null;
+let calendarLoading: Promise<CalendarModule> | null = null;
+const loadCalendar = () =>
+  (calendarLoading ??= import('./KoCalendar')
+    .then(m => (calendar = m))
+    .catch(e => {
+      calendarLoading = null;
+      throw e;
+    }));
+
+const KoCalendar = (props: ComponentProps<CalendarModule['default']>) => {
+  const [loaded, setLoaded] = useState(calendar);
+  useEffect(() => {
+    if (loaded) return;
+    let live = true;
+    loadCalendar().then(
+      m => {
+        if (live) setLoaded(m);
+      },
+      () => {}
+    );
+    return () => {
+      live = false;
+    };
+  }, [loaded]);
+  if (!loaded)
+    return (
+      // 달력과 같은 크기의 자리(칸 28px × 7 + 여백 16 = 212px, 6주 달 높이) — 받는 사이 팝오버 크기가 바뀌지 않게
+      <div className="flex h-[300px] w-[212px] items-center justify-center">
+        <Spinner />
+      </div>
+    );
+  const Calendar = loaded.default;
+  return <Calendar {...props} />;
+};
 
 export const DatePicker = ({
   id,
@@ -80,8 +107,8 @@ export const DatePicker = ({
             disabled={disabled}
             aria-invalid={invalid || undefined}
             aria-label={ariaLabel}
-            onPointerEnter={loadCalendar}
-            onFocus={loadCalendar}
+            onPointerEnter={() => void loadCalendar().catch(() => {})}
+            onFocus={() => void loadCalendar().catch(() => {})}
             className={cn('justify-start font-normal', !date && 'text-muted-foreground', className)}
           />
         }

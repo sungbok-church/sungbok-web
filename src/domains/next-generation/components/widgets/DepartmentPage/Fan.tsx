@@ -39,6 +39,9 @@ export default function Fan({ photos }: { photos: Photo[] }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const pinRef = useRef<HTMLDivElement>(null);
   const deck = photos.slice(1); // 첫 장은 도입부가 들어선다
+  // 카드가 바뀌었을 때만 다시 잰다 — 사진 배열로 보면 관리자 미리보기가 값을 보낼 때마다(새 배열) 재기 · 스크롤 감지를 다시 붙였다
+  // (2026-12-08 점검). 카드는 사진 id 로 그리므로 id 목록이 같으면 같은 카드다
+  const deckKey = deck.map(p => p.id).join('|');
 
   useLayoutEffect(() => {
     const stage = stageRef.current;
@@ -114,7 +117,7 @@ export default function Fan({ photos }: { photos: Photo[] }) {
       window.removeEventListener('resize', onResize);
       if (raf) cancelAnimationFrame(raf);
     };
-  }, [photos]);
+  }, [deckKey]);
 
   return (
     <>

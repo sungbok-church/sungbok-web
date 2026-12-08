@@ -1,6 +1,6 @@
 'use client';
 
-import { DEPARTMENTS } from '@/domains/admin/lib/input/userInput';
+import { DEPARTMENTS } from '@/domains/admin/lib/departments';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/shared/components/ui/field';
 import {
   Select,

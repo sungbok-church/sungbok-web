@@ -314,7 +314,7 @@
 }
 
 /* 붓글씨 서예체 — 화면에 쓰는 글자만 담은 작은 파일(scripts/subset-brush-font.mjs 가 만든다, ~3KB).
-   여기 없는 글자는 뒤 순서의 조각 폰트(layout.tsx 의 @fontsource/nanum-brush-script)에서 받는다. */
+   여기 없는 글자는 뒤 순서의 조각 폰트(@fontsource/nanum-brush-script — 쓰는 부품 PastorStatic · PastorIntro 가 가져온다)에서 받는다. */
 @font-face {
   font-family: 'Sungbok Brush';
   font-style: normal;
