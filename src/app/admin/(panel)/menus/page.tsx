@@ -1,3 +1,5 @@
+import { videoMenuShown } from '@/shared/config/siteMenu';
+import { VideoMenuRowActions } from '@/domains/admin/components/features/VideoMenuRowActions';
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { loadMyGroups } from '@/domains/admin/api/server/myGroups.server';
 import { can, NAV_HIDDEN } from '@/domains/admin/lib/adminNav';
@@ -30,16 +32,35 @@ type MenuRow = {
   path: string | null;
   is_active: boolean;
   is_locked: boolean;
+  kind: 'BUILTIN' | 'VIDEO';
+  child_kinds: ('BUILTIN' | 'VIDEO')[];
   updated_at: string;
+  video_categories: { video_playlists: { playlist_id: string }[] }[];
 };
 
-const toRow = (m: MenuRow): SortableRow => ({
+const toRow = (m: MenuRow, editable: boolean): SortableRow => ({
   id: m.id,
   label: m.label ?? '',
   defaultLabel: m.default_label,
   isActive: m.is_active,
   locked: m.is_locked,
   updatedAt: m.updated_at,
+  // 관리자에서 더한 영상 분류(ADR 0034) — 이름을 누르면 수정 화면(이름 · 지우기 — 카테고리는 «예배 영상»), 줄 끝 «⋯»
+  ...(m.kind === 'VIDEO' && {
+    href: `/admin/menus/video/${m.id}/edit`,
+    // 재생목록이 없어 홈페이지 메뉴에 아직 안 보이는 분류(siteNavLoad 와 같은 판정)
+    note: videoMenuShown(m) ? '영상' : '영상 · 재생목록 없음(숨김)',
+    ...(editable && {
+      actions: (
+        <VideoMenuRowActions
+          id={m.id}
+          name={m.label ?? m.default_label}
+          updatedAt={m.updated_at}
+          locked={m.is_locked}
+        />
+      ),
+    }),
+  }),
   ...(m.area === 'SITE' && {
     lockedNote: '홈 화면이 가리키는 메뉴라 끌 수 없습니다.',
     // 대메뉴는 한 줄에 여섯 개가 로고와 함께 놓인다(DB check 와 같다)
@@ -48,7 +69,8 @@ const toRow = (m: MenuRow): SortableRow => ({
 });
 
 // 메뉴 관리(설계 6.5) — 관리자 메뉴 · 홈페이지 메뉴의 이름 · 사용 여부 · 순서(두 탭). 홈페이지 메뉴는 저장하면 공개 사이트의
-// 헤더 · 휴대폰 메뉴 · 페이지 제목에 바로 반영되고, 끈 메뉴의 주소는 없는 페이지가 된다.
+// 헤더 · 휴대폰 메뉴 · 페이지 제목에 바로 반영되고, 끈 메뉴의 주소는 없는 페이지가 된다. 예배 메뉴에는 영상 분류를 더하고
+// (재생목록 연결 — /admin/menus/video), 더한 분류는 이름을 눌러 고치거나 지운다(ADR 0034).
 export default function AdminMenusPage() {
   return (
     <>
@@ -78,7 +100,7 @@ const menuBody = async () => {
     supabase
       .from('menus')
       .select(
-        'id, area, key, parent_id, label, default_label, path, is_active, is_locked, updated_at'
+        'id, area, key, parent_id, label, default_label, path, is_active, is_locked, kind, child_kinds, updated_at, video_categories(video_playlists(playlist_id))'
       )
       .order('sort')
       .order('created_at'),
@@ -95,12 +117,13 @@ const menuBody = async () => {
           <AlertDescription>메뉴 켜기 · 끄기는 «전체 관리» 만 합니다.</AlertDescription>
         </Alert>
       )}
-      <Tabs defaultValue="ADMIN">
+      {/* 홈페이지가 먼저(2026-12-07 사용자 — 자주 고치는 쪽) */}
+      <Tabs defaultValue="SITE">
         <TabsList>
-          <TabsTrigger value="ADMIN">관리자</TabsTrigger>
           <TabsTrigger value="SITE">홈페이지</TabsTrigger>
+          <TabsTrigger value="ADMIN">관리자</TabsTrigger>
         </TabsList>
-        {(['ADMIN', 'SITE'] as const).map(area => (
+        {(['SITE', 'ADMIN'] as const).map(area => (
           <TabsContent key={area} value={area} className="flex flex-col gap-6">
             <AreaMenus
               area={area}
@@ -140,12 +163,16 @@ const MenusBodySkeleton = () => (
 /** 관리자 메뉴 중 왼쪽 메뉴에 그리지 않는 것(분류 관리 · 코드 관리) */
 const hidden = (area: 'ADMIN' | 'SITE', m: MenuRow) => area === 'ADMIN' && NAV_HIDDEN.has(m.key);
 
-const childRows = (area: 'ADMIN' | 'SITE', children: MenuRow[]): SortableRow[] => {
+const childRows = (
+  area: 'ADMIN' | 'SITE',
+  children: MenuRow[],
+  editable: boolean
+): SortableRow[] => {
   const lastOn = area === 'SITE' && children.filter(c => c.is_active).length === 1;
   return children.map(c =>
     lastOn && c.is_active
-      ? { ...toRow(c), locked: true, lockedNote: '하나 남은 하위 메뉴는 끌 수 없습니다.' }
-      : toRow(c)
+      ? { ...toRow(c, editable), locked: true, lockedNote: '하나 남은 하위 메뉴는 끌 수 없습니다.' }
+      : toRow(c, editable)
   );
 };
 
@@ -174,12 +201,18 @@ function AreaMenus({
       tops={tops.map(top => {
         const kids = menus.filter(m => m.parent_id === top.id);
         return {
-          row: toRow(top),
+          row: toRow(top, editable),
           children: childRows(
             area,
-            kids.filter(m => !hidden(area, m))
+            kids.filter(m => !hidden(area, m)),
+            editable
           ),
           hiddenIds: kids.filter(m => hidden(area, m)).map(m => m.id),
+          // 이 메뉴 밑에 화면에서 분류를 더할 수 있으면(예배 = 영상 분류) [분류 더하기]
+          ...(editable &&
+            top.child_kinds.includes('VIDEO') && {
+              addHref: `/admin/menus/video/new?parent=${encodeURIComponent(top.key)}`,
+            }),
         };
       })}
     />

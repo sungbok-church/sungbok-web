@@ -1,5 +1,5 @@
 import { FOCUS, OUTLINE_BTN } from '@/shared/components/ui/controlStyles';
-import { VIDEO_PAGE_PROFILE } from '@/domains/worship-video/config/videoPageProfile';
+import { videoPageProfile } from '@/domains/worship-video/config/videoPageProfile';
 import { sermonPath, type VideoPage } from '@/domains/worship-video/config/worshipPages';
 import { cn } from '@/shared/lib/utils';
 import Link from 'next/link';
@@ -9,7 +9,7 @@ import Link from 'next/link';
  * 각 영상 페이지의 `[videoId]/not-found.tsx` 와, 화면이 직접 받은 목록에 없을 때(SermonWatchPage)가 같이 쓴다.
  */
 export const VideoNotFound = ({ page }: { page: VideoPage }) => {
-  const { item, videoNoun } = VIDEO_PAGE_PROFILE[page];
+  const { item, videoNoun } = videoPageProfile(page);
   return (
     <div className="text-b1-sub flex flex-wrap items-center gap-x-4 gap-y-3 py-10">
       <p role="status">이 {videoNoun}을 찾을 수 없습니다.</p>

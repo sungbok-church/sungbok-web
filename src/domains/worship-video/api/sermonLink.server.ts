@@ -1,10 +1,12 @@
 // 유튜브 영상 id → 그 영상을 볼 주소 — 서버 전용. 자료실의 «설교 영상 보기» 와 홈 최신 설교 썸네일(홈 영상 피드)이 쓴다.
 // 자료와 영상은 유튜브 영상 id 로만 이어져 있다(자료실 resource.types). 그 영상이 사이트의 어느 예배 페이지에 있는지는
-// 여기서 찾는다 — 예배 페이지 목록은 서버 캐시(받아 둔 DB 사본)라 유튜브를 더 부르지 않는다.
+// 여기서 찾는다 — 예배 페이지 목록은 서버 캐시(받아 둔 DB 사본)라 유튜브를 더 부르지 않는다. 예배 분류는 메뉴 순서대로
+// (주일예배가 먼저 — 관리자에서 더한 분류 포함, ADR 0034).
 
 import 'server-only'; // 화면(클라이언트) 코드가 가져다 쓰면 빌드가 실패한다 — 키·쿼터는 서버에만
 
-import { PLAYLIST_PAGES, sermonPath } from '../config/worshipPages';
+import { sermonPath } from '../config/worshipPages';
+import { worshipPages } from './videoPages.server';
 import { fetchSermonLibrary } from './worshipVideo.server';
 
 export type SermonLink = {
@@ -21,7 +23,8 @@ export type SermonLink = {
  */
 export const sermonLinkFor = async (videoId: string): Promise<SermonLink> => {
   let unknown = false;
-  for (const page of PLAYLIST_PAGES) {
+  const pages = await worshipPages();
+  for (const page of pages) {
     try {
       if ((await fetchSermonLibrary(page)).some(s => s.id === videoId)) {
         return { videoId, href: sermonPath(page, videoId), external: false };
@@ -31,7 +34,7 @@ export const sermonLinkFor = async (videoId: string): Promise<SermonLink> => {
     }
   }
   return unknown
-    ? { videoId, href: sermonPath(PLAYLIST_PAGES[0], videoId), external: false }
+    ? { videoId, href: sermonPath(pages[0], videoId), external: false }
     : {
         videoId,
         href: `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`,

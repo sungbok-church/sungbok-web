@@ -23,7 +23,7 @@ const AUTO_ROWS: Readonly<Record<string, readonly { label: string; source: strin
 const TITLES: Record<Exclude<NavSection, 'top'>, string> = { site: '홈페이지', manage: '관리' };
 
 /**
- * 대시보드의 홈페이지 지도(2026-12-07 ADR 0034) — 왼쪽 메뉴와 같은 묶음을 칸으로. «홈페이지» 칸은 홈페이지 메뉴와 같은 이름 · 순서,
+ * 대시보드의 홈페이지 지도(2026-12-07 ADR 0035) — 왼쪽 메뉴와 같은 묶음을 칸으로. «홈페이지» 칸은 홈페이지 메뉴와 같은 이름 · 순서,
  * 아래 «관리» 칸은 홈페이지에 없는 것. 왼쪽 메뉴처럼 권한 있는 메뉴만(nav 가 이미 거른 것) 보인다.
  */
 export const NavMap = ({ nav }: { nav: readonly AdminNavGroup[] }) => (

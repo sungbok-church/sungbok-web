@@ -18,7 +18,7 @@ import { ExternalLinkIcon, PencilIcon } from 'lucide-react';
 // 머리 · 미리보기 · 기록이 그 줄을 알아야 해 화면 전체가 서버에서 오는 대로(Deferred — ADR 0027)
 export const instant = true;
 
-// 양육·훈련 보기(2026-12-07 — ADR 0034 · 설계 2026-12-07 3.5). 왼쪽은 공개 화면 그대로, 오른쪽 «기록». 머리의 [수정] 으로 고친다.
+// 양육·훈련 보기(2026-12-07 — ADR 0035 · 설계 2026-12-07 3.5). 왼쪽은 공개 화면 그대로, 오른쪽 «기록». 머리의 [수정] 으로 고친다.
 export default function Page() {
   return <Deferred content={view()} fallback={<DetailScreenSkeleton />} />;
 }

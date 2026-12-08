@@ -45,8 +45,9 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { ArrowDownIcon, ArrowUpIcon, GripVerticalIcon, LockIcon, Trash2Icon } from 'lucide-react';
+import { IntentLink } from '@/domains/admin/components/features/IntentLink';
 import { useRouter } from 'next/navigation';
-import { useEffect, useId, useOptimistic, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useOptimistic, useRef, useState } from 'react';
 
 import { SORT_INSTRUCTIONS, sortAnnouncements } from './sortAnnouncements';
 
@@ -68,6 +69,12 @@ export type SortableRow = {
   updatedAt: string;
   /** 지울 수 있는 줄(한 번도 쓰이지 않음 + 삭제 권한 — DB 의 deletable) — 분류 · 코드만 */
   deletable?: boolean;
+  /** 이름을 누르면 여는 수정 화면(관리자에서 더한 홈페이지 분류 — ADR 0034). 이름을 줄에서 고치지 않을 때만 */
+  href?: string;
+  /** 이름 옆 작은 글(분류의 종류 — «영상») */
+  note?: string;
+  /** «⋯»(영상 분류 — 이름 수정 · 삭제, ADR 0034) — «사용» 칸의 스위치 옆(칸을 늘리면 좁은 화면에서 이름 칸이 사라진다) */
+  actions?: ReactNode;
 };
 
 const ACTIONS = {
@@ -462,7 +469,8 @@ const RowFields = ({
   const inputId = `row-${row.id}`;
   return (
     <>
-      <TableCell>
+      {/* 긴 이름 · 작은 글은 줄을 바꾼다 — 좁은 화면에서 옆 «사용» 칸(스위치 · «⋯»)을 덮지 않게 */}
+      <TableCell className="whitespace-normal">
         {nameEditable ? (
           <>
             <label htmlFor={inputId} className="sr-only">
@@ -485,8 +493,16 @@ const RowFields = ({
               className="max-w-xs"
             />
           </>
+        ) : row.href ? (
+          <IntentLink href={row.href} className="font-medium underline-offset-4 hover:underline">
+            {row.label || row.defaultLabel}
+          </IntentLink>
         ) : (
           <span className="font-medium">{row.label || row.defaultLabel}</span>
+        )}
+        {/* 좁은 화면에서는 이름 아래 줄로(이름 칸이 좁다) */}
+        {row.note && (
+          <span className="text-muted-foreground block text-xs sm:ml-2 sm:inline">{row.note}</span>
         )}
         {showDetail && row.detail && (
           <p className="text-muted-foreground mt-1 truncate text-xs sm:hidden">{row.detail}</p>
@@ -498,24 +514,27 @@ const RowFields = ({
         </TableCell>
       )}
       <TableCell>
-        {row.locked ? (
-          <Tooltip>
-            <TooltipTrigger render={<Badge variant="neutral" />}>
-              <LockIcon aria-hidden />
-              항상 켜짐
-            </TooltipTrigger>
-            <TooltipContent>
-              {row.lockedNote ?? '꺼지면 다시 켤 수 없는 메뉴라 끌 수 없습니다.'}
-            </TooltipContent>
-          </Tooltip>
-        ) : (
-          <Switch
-            checked={row.isActive}
-            disabled={!editable || !toggleable || pending}
-            aria-label={`${nameOf(row)} 사용`}
-            onCheckedChange={checked => update({ label: saved.current.label, isActive: checked })}
-          />
-        )}
+        <div className="flex flex-wrap items-center gap-1">
+          {row.locked ? (
+            <Tooltip>
+              <TooltipTrigger render={<Badge variant="neutral" />}>
+                <LockIcon aria-hidden />
+                항상 켜짐
+              </TooltipTrigger>
+              <TooltipContent>
+                {row.lockedNote ?? '꺼지면 다시 켤 수 없는 메뉴라 끌 수 없습니다.'}
+              </TooltipContent>
+            </Tooltip>
+          ) : (
+            <Switch
+              checked={row.isActive}
+              disabled={!editable || !toggleable || pending}
+              aria-label={`${nameOf(row)} 사용`}
+              onCheckedChange={checked => update({ label: saved.current.label, isActive: checked })}
+            />
+          )}
+          {row.actions}
+        </div>
       </TableCell>
       {deleteColumn && (
         <TableCell>

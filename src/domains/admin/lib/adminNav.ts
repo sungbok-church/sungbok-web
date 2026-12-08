@@ -116,7 +116,7 @@ export const buildAdminNav = (
 
 /**
  * 왼쪽 메뉴의 구역 — «관리»(홈페이지에 없는 것: 새가족 · 사이트 설정 · 사용자 · 권한)는 admin- 묶음, 나머지는 «홈페이지»
- * (홈페이지 메뉴와 같은 이름 · 순서, 2026-12-07 ADR 0034). 묶음 key 는 reference.sql 이 정한다.
+ * (홈페이지 메뉴와 같은 이름 · 순서, 2026-12-07 ADR 0035). 묶음 key 는 reference.sql 이 정한다.
  */
 export const isManageGroup = (groupKey: string): boolean => groupKey.startsWith('admin-');
 
@@ -251,8 +251,11 @@ export const buildBreadcrumbs = (pathname: string, nav: readonly AdminNavGroup[]
   const nested = under && item.href !== under[0] ? under : undefined;
   const base = nested ? nested[0] : item.href;
   if (nested) crumbs.push({ label: nested[1].label, href: nested[0] });
-  const [first, second] = pathname.slice(base.length).split('/').filter(Boolean);
-  if (first === 'new') crumbs.push({ label: '새로 만들기' });
+  const [first, second, third] = pathname.slice(base.length).split('/').filter(Boolean);
+  // 메뉴 아래 다른 화면 묶음(메뉴 관리 › 영상 분류 — /menus/video/new · /menus/video/<id>/edit)
+  if (second === 'new') crumbs.push({ label: '새로 만들기' });
+  else if (third === 'edit') crumbs.push({ label: '수정' });
+  else if (first === 'new') crumbs.push({ label: '새로 만들기' });
   // 한 화면짜리 메뉴(홈 히어로 · 예배 시간표) — 메뉴 주소가 보기, 그 아래 edit 가 고치기(2026-12-01)
   else if (first === 'edit') crumbs.push({ label: '수정' });
   else if (first && second === 'edit') {

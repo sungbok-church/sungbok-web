@@ -145,10 +145,16 @@ describe('formatChanges', () => {
       formatChanges({
         table_name: 'menus',
         action: 'UPDATE',
-        changes: { label: ['분류 관리', null], actions: [['READ'], ['READ', 'UPDATE']] },
+        changes: {
+          label: ['분류 관리', null],
+          path: ['/admin/x', null],
+          actions: [['READ'], ['READ', 'UPDATE']],
+        },
       })
     ).toEqual([
-      { field: '이름', before: '분류 관리', after: '(없음)' },
+      // 메뉴 이름을 비우면 기본 이름을 쓴다(2026-12-07)
+      { field: '이름', before: '분류 관리', after: '(기본 이름)' },
+      { field: '주소', before: '/admin/x', after: '(없음)' },
       { field: '기능 목록', before: '조회', after: '조회, 수정' },
     ]);
   });

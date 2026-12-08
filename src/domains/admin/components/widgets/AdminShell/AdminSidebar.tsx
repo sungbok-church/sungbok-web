@@ -64,7 +64,7 @@ interface Props {
 }
 
 /**
- * 관리자 왼쪽 메뉴 — 대시보드 / «홈페이지»(홈페이지 메뉴와 같은 이름 · 순서) / «관리» 구역(ADR 0034), 구역 안은 대메뉴 › 세부 메뉴
+ * 관리자 왼쪽 메뉴 — 대시보드 / «홈페이지»(홈페이지 메뉴와 같은 이름 · 순서) / «관리» 구역(ADR 0035), 구역 안은 대메뉴 › 세부 메뉴
  * (스타터 `next-shadcn-dashboard-starter` 의 app-sidebar 와 같은 구조, ADR 0017). 펼친 상태: 대메뉴를 눌러 접고 펼친다(Collapsible). 아이콘만 남긴 상태: 대메뉴를 누르면
  * 세부 메뉴가 오른쪽에 뜬다(DropdownMenu). 지금 화면만 강조하고, 그 대메뉴는 글씨만 굵게(한 화면에 강조 하나).
  * md(768) 아래에서는 시트로 열린다(ui/sidebar — shadcn 원본).
@@ -110,7 +110,7 @@ export const AdminSidebar = ({ nav, user, userName }: Props) => {
 
       <SidebarContent>
         <nav aria-label="관리자 메뉴" className="contents">
-          {/* 대시보드 → «홈페이지»(홈페이지 메뉴와 같은 이름 · 순서) → «관리»(홈페이지에 없는 것) — 2026-12-07 ADR 0034 */}
+          {/* 대시보드 → «홈페이지»(홈페이지 메뉴와 같은 이름 · 순서) → «관리»(홈페이지에 없는 것) — 2026-12-07 ADR 0035 */}
           {SECTIONS.map(section => {
             const groups = nav.filter(g => navSection(g) === section.key);
             if (groups.length === 0) return null;

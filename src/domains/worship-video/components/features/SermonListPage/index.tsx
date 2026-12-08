@@ -13,7 +13,7 @@ import {
   StatusRegion,
   StatusText,
 } from '@/domains/worship-video/components/features/StatusText';
-import { VIDEO_PAGE_PROFILE } from '@/domains/worship-video/config/videoPageProfile';
+import { videoPageProfile } from '@/domains/worship-video/config/videoPageProfile';
 import type { VideoPage } from '@/domains/worship-video/config/worshipPages';
 import { useIsClient } from '@/shared/lib/hooks/useIsClient';
 import { cn } from '@/shared/lib/utils';
@@ -22,12 +22,17 @@ import { useLayoutEffect, useMemo } from 'react';
 
 interface Props {
   page: VideoPage;
+  /**
+   * 카테고리 순서(예배 분류 — 관리자가 정한 순서, ADR 0034 · fetchCategoryOrder). 없으면(교회소식 · 서버가 못 받아 화면이
+   * 받은 경우) 최근 편이 있는 것부터
+   */
+  chipOrder?: readonly string[];
 }
 
-const ListView = ({ page, sermons }: Props & { sermons: Sermon[] }) => {
-  // 칩은 페이지마다 다르다 — 예배 설교는 시리즈, 주일광고는 연도(config/videoPageProfile)
-  const { chips } = VIDEO_PAGE_PROFILE[page];
-  const series = useMemo(() => buildChips(sermons, chips), [sermons, chips]);
+const ListView = ({ page, sermons, chipOrder }: Props & { sermons: Sermon[] }) => {
+  // 칩은 페이지마다 다르다 — 예배 분류는 카테고리, 성복의 뜰은 분류, 주일광고는 연도(config/videoPageProfile)
+  const { chips } = videoPageProfile(page);
+  const series = useMemo(() => buildChips(sermons, chips, chipOrder), [sermons, chips, chipOrder]);
 
   // 설교 페이지의 «목록» 으로 돌아왔으면 보던 자리로 간다(그 링크는 화면을 맨 위로 올리지 않는다 — SermonInfo).
   // 브라우저 «뒤로» 는 브라우저·Next 가 자리를 되찾아 주고, 메뉴로 새로 들어온 경우는 맨 위에서 시작한다.
@@ -59,12 +64,12 @@ const ListView = ({ page, sermons }: Props & { sermons: Sermon[] }) => {
  * 서버가 못 받았으면(빌드 중 유튜브 실패 등) sermons 가 없고, 그때만 화면이 /api 로 받는다.
  * 검색·시리즈·정렬은 받은 목록으로 화면에서 한다 — 유튜브를 다시 부르지 않는다. 설교를 누르면 그 설교 페이지로 넘어간다.
  */
-export const SermonListPage = ({ page, sermons }: Props & { sermons?: Sermon[] }) => {
-  if (sermons?.length) return <ListView page={page} sermons={sermons} />;
+export const SermonListPage = ({ page, sermons, chipOrder }: Props & { sermons?: Sermon[] }) => {
+  if (sermons?.length) return <ListView page={page} sermons={sermons} chipOrder={chipOrder} />;
   if (sermons)
     return (
       <StatusRegion>
-        <StatusText>아직 등록된 {VIDEO_PAGE_PROFILE[page].videoNoun}이 없습니다.</StatusText>
+        <StatusText>아직 등록된 {videoPageProfile(page).videoNoun}이 없습니다.</StatusText>
       </StatusRegion>
     );
   return <ClientSermonList page={page} />;
@@ -88,7 +93,7 @@ const FetchedSermonList = ({ page }: Props) => {
     <div data-focus-host tabIndex={-1} className={cn('rounded', FOCUS)}>
       <QueryStatus
         query={q}
-        empty={`아직 등록된 ${VIDEO_PAGE_PROFILE[page].videoNoun}이 없습니다.`}
+        empty={`아직 등록된 ${videoPageProfile(page).videoNoun}이 없습니다.`}
       />
     </div>
   );

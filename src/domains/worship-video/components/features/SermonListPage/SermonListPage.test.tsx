@@ -90,7 +90,7 @@ const list = () => screen.getByRole('region', { name: '설교 목록' });
 const rows = () => within(list()).queryAllByRole('listitem');
 const rowLinks = () => rows().map(li => within(li).getByRole('link'));
 const search = () => within(list()).getByRole('searchbox', { name: '설교 검색' });
-const chips = () => within(list()).getByRole('group', { name: '시리즈' });
+const chips = () => within(list()).getByRole('group', { name: '카테고리' });
 
 beforeEach(() => {
   resetSermonListState();

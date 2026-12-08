@@ -15,6 +15,16 @@ import {
 const ORIGIN = 'http://127.0.0.1:3011';
 
 describe('readPreviewMessage', () => {
+  it('예배 영상 — 분류의 카테고리 · 넣은 영상', () => {
+    const values = { page: 'friday', categories: [], extra: [] };
+    expect(
+      readPreviewMessage(
+        { origin: ORIGIN, data: { type: PREVIEW_VALUES, menu: 'worship-videos', values } },
+        ORIGIN
+      )
+    ).toEqual({ type: PREVIEW_VALUES, menu: 'worship-videos', values });
+  });
+
   it('같은 출처 · 정한 모양의 메시지만 받는다', () => {
     const values = { date: '2026-11-29', pages: [] };
     expect(

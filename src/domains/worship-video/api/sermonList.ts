@@ -38,6 +38,10 @@ export const yearLabel = (date: string): string => `${date.slice(0, 4)}년`;
 const chipOf = (s: Sermon, chips: ListOptions['chips']) =>
   chips === 'year' ? yearLabel(s.date) : s.series;
 
+/** 그 영상이 칩(묶음)에 드는지 — 예배 분류는 든 카테고리 모두(한 영상이 두 카테고리에 들 수 있다), 그 밖은 칩 이름 하나 */
+const inChip = (s: Sermon, name: string, chips: ListOptions['chips']) =>
+  s.categories && chips !== 'year' ? s.categories.includes(name) : chipOf(s, chips) === name;
+
 const searchText = (s: Sermon, withDate?: boolean) =>
   [
     s.title,
@@ -59,7 +63,7 @@ export const filterSermons = (
   const raw = tightColon(query.q.trim().toLowerCase());
   const key = searchKey(query.q);
   const list = sermons.filter(s => {
-    if (query.series && chipOf(s, options.chips) !== query.series) return false;
+    if (query.series && !inChip(s, query.series, options.chips)) return false;
     if (!raw) return true;
     const text = searchText(s, options.searchDate);
     // 친 그대로(제목 속 «12장» 같은 글자) 또는 본문 표기로 바꾼 것(«12장» → «12:»)
@@ -68,19 +72,24 @@ export const filterSermons = (
   return query.sort === 'old' ? list.reverse() : list;
 };
 
-/** 시리즈 목록 — 최근 편이 있는 시리즈부터. 단편 설교는 시리즈가 아닌 묶음이라 늘 맨 뒤. 입력 순서와 무관하다. */
+/**
+ * 시리즈 목록 — 최근 편이 있는 시리즈부터. 단편 설교는 시리즈가 아닌 묶음이라 늘 맨 뒤. 입력 순서와 무관하다.
+ * 예배 분류(카테고리가 있는 설교)는 카테고리마다 하나 — 편수는 든 영상 수(두 카테고리에 든 영상은 양쪽에 센다).
+ */
 export const buildSeries = (sermons: readonly Sermon[]): SermonSeries[] => {
   const map = new Map<string, SermonSeries>();
   for (const s of sermons) {
-    const cur = map.get(s.series);
-    if (!cur) {
-      map.set(s.series, { name: s.series, count: 1, latest: s.date, thumbnail: s.thumbnail });
-      continue;
-    }
-    cur.count++;
-    if (s.date > cur.latest) {
-      cur.latest = s.date;
-      cur.thumbnail = s.thumbnail;
+    for (const name of s.categories ?? [s.series]) {
+      const cur = map.get(name);
+      if (!cur) {
+        map.set(name, { name, count: 1, latest: s.date, thumbnail: s.thumbnail });
+        continue;
+      }
+      cur.count++;
+      if (s.date > cur.latest) {
+        cur.latest = s.date;
+        cur.thumbnail = s.thumbnail;
+      }
     }
   }
   const all = [...map.values()].sort((a, b) => b.latest.localeCompare(a.latest));
@@ -92,6 +101,22 @@ export const buildSeries = (sermons: readonly Sermon[]): SermonSeries[] => {
  * sermons 는 최신순이어야 한다.
  */
 export const buildChips = (
+  sermons: readonly Sermon[],
+  chips: NonNullable<ListOptions['chips']>,
+  /** 관리자가 정한 카테고리 순서(ADR 0034 — fetchCategoryOrder) — 주면 이 순서가 먼저, 없는 것은 뒤에 원래 순서 */
+  order?: readonly string[]
+): SermonSeries[] => {
+  const list = chipsOf(sermons, chips);
+  if (!order?.length) return list;
+  const at = (name: string) => {
+    const i = order.indexOf(name);
+    return i < 0 ? order.length : i;
+  };
+  // 정렬은 안정적이라 순서에 없는 것끼리는 원래(최근순) 순서를 지킨다
+  return [...list].sort((a, b) => at(a.name) - at(b.name));
+};
+
+const chipsOf = (
   sermons: readonly Sermon[],
   chips: NonNullable<ListOptions['chips']>
 ): SermonSeries[] => {
@@ -109,8 +134,10 @@ export const buildChips = (
 /**
  * 그 시리즈의 편 — 회차 큰 편부터. 날짜가 아니라 회차로 세운다: 설교일을 못 찾아 업로드 날짜를 쓴 편이 섞이면
  * 날짜순은 회차 순서와 어긋난다(이전/다음 편도 이 순서를 쓴다). 단편 설교는 회차가 없어 날짜순 그대로.
+ * 예배 분류의 카테고리는 그 카테고리에 든 영상 모두를 날짜순 그대로(여러 시리즈가 섞여 회차로 세울 수 없다).
  */
 export const seriesSermons = (sermons: readonly Sermon[], name: string): Sermon[] => {
+  if (sermons.some(s => s.categories)) return sermons.filter(s => s.categories?.includes(name));
   const list = sermons.filter(s => s.series === name);
   return name === SINGLES ? list : list.sort((a, b) => (b.no ?? -1) - (a.no ?? -1));
 };

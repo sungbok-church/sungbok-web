@@ -18,7 +18,7 @@ import { ExternalLinkIcon, PencilIcon } from 'lucide-react';
 // 머리 · 미리보기 · 기록이 그 줄을 알아야 해 화면 전체가 서버에서 오는 대로(Deferred — ADR 0027)
 export const instant = true;
 
-// 찾아오시는 길 보기(2026-12-07 — ADR 0034 · 설계 2026-12-07 3.5). 왼쪽은 공개 «오시는 길» 그대로, 오른쪽 «기록».
+// 찾아오시는 길 보기(2026-12-07 — ADR 0035 · 설계 2026-12-07 3.5). 왼쪽은 공개 «오시는 길» 그대로, 오른쪽 «기록».
 // 머리의 [수정] 으로 고친다(다른 설정 화면과 같다 — 보기 → 수정).
 export default function AdminLocationPage() {
   return <Deferred content={locationView()} fallback={<DetailScreenSkeleton />} />;

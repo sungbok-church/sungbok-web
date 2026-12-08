@@ -26,7 +26,7 @@ type Params = Promise<{ role: string }>;
 /** 직분 → 공개 페이지 주소 */
 const SITE_PATH = { LEAD: '/about/pastor', EMERITUS: '/about/pastor-emeritus' } as const;
 
-// 원로목사 · 담임목사 보기(2026-12-07 — ADR 0034 · 설계 2026-12-07 3.5). 왼쪽은 공개 편지지 그대로, 오른쪽 «기록».
+// 원로목사 · 담임목사 보기(2026-12-07 — ADR 0035 · 설계 2026-12-07 3.5). 왼쪽은 공개 편지지 그대로, 오른쪽 «기록».
 // 머리의 [수정] 으로 고친다(보기 → 수정). 담임목사 값은 홈 «담임목사 인사» · 섬기는 이들 · 꼬리말도 쓴다.
 export default function AdminPastorPage({ params }: { params: Params }) {
   return <Deferred content={pastorView(params)} fallback={<DetailScreenSkeleton />} />;

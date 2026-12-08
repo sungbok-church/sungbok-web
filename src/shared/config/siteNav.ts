@@ -27,10 +27,9 @@ export const siteNav = [
     label: '예배',
     slug: 'worship',
     children: [
+      // 예배의 분류는 관리자에서 더하고 지우는 영상 분류다(ADR 0034 — DB 가 정본, 페이지는 worship/[page] 한 곳).
+      // 여기에는 DB 를 읽지 못할 때 보일 주일예배만 둔다(잠김 — 홈 · 자료실이 가리킨다).
       { label: '주일예배', slug: 'sunday' },
-      { label: '금요 생수의 강·월삭예배', slug: 'friday' },
-      { label: '특별집회·행사', slug: 'special' },
-      { label: '수요·새벽·주일5부', slug: 'weekday' },
     ],
   },
   {

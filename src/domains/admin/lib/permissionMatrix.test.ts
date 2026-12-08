@@ -136,7 +136,7 @@ describe('조회가 있어야 다른 기능(toggleCells)', () => {
   });
 });
 
-describe('권한 3단계(없음 / 보기 / 관리, 2026-12-07 ADR 0034)', () => {
+describe('권한 3단계(없음 / 보기 / 관리, 2026-12-07 ADR 0035)', () => {
   const rows = buildMatrix(
     [
       { key: 'g', label: '교회소식', parentKey: null, sort: 50, actions: [] },

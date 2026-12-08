@@ -6,6 +6,7 @@ import type { GuideStep, GuideWeek } from '@/domains/home/api/newcomerGuide';
 import type { WorshipDayCode } from '@/domains/home/api/worshipSchedule';
 import type { Album, BulletinIssue } from '@/domains/news/api/news.types';
 import type { DepartmentSlug } from '@/domains/next-generation/config/departmentSlug';
+import type { VideoCategory, VideoRow } from '@/domains/worship-video/api/videoRows';
 import type { Sermon } from '@/domains/worship-video/api/worshipVideo.types';
 
 import type { FileItem } from './input/fileInput';
@@ -152,8 +153,19 @@ export type TrainingPreviewValues = {
   stages: { title: string; courses: { name: string; weeks: string; description: string }[] }[];
 };
 
+/**
+ * 예배 영상(설교 목록) — 분류 이름(page)과 저장 전 카테고리, 넣었지만 아직 받지 않은 재생목록의 영상(extra). 받아 둔 영상은
+ * 틀이 읽는다(많아서 보내지 않는다)
+ */
+export type WorshipVideoPreviewValues = {
+  page: string;
+  categories: VideoCategory[];
+  extra: VideoRow[];
+};
+
 /** 메뉴마다 보내는 값 */
 export type PreviewPayload =
+  | { menu: 'worship-videos'; values: WorshipVideoPreviewValues }
   | { menu: 'home-hero'; values: HomeHeroPreviewValues }
   | { menu: 'newcomer-guide'; values: NewcomerGuidePreviewValues }
   | { menu: 'location'; values: ChurchLocationPreviewValues }
@@ -181,6 +193,7 @@ const PREVIEW_MENUS: readonly string[] = [
   'pastors',
   'staff',
   'training',
+  'worship-videos',
 ];
 
 export type PreviewMessage =

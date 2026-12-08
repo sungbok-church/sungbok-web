@@ -76,14 +76,21 @@ describe('parseSermonTitle', () => {
     );
   });
 
-  it('형식 밖 제목(칸 나눔 없음·옛 대괄호 형식)은 제목 전체를 그대로 — 목록에서 빠지지 않는다', () => {
+  it('형식 밖 제목(칸 나눔 없음)은 단편 — 날짜형 · 대괄호형은 예배 이름 · 주제를 절기·주제 칸으로, 그 밖은 제목 전체', () => {
     expect(parseSermonTitle('2024년 12월 31일 성복교회 송구영신예배')).toEqual({
       series: SINGLES,
-      title: '2024년 12월 31일 성복교회 송구영신예배',
+      occasion: '송구영신예배',
+      title: '2024년 12월 31일 송구영신예배',
     });
     expect(parseSermonTitle("[가정] '범사에 잘되는 가정'   「이요셉 목사」")).toEqual({
       series: SINGLES,
-      title: "[가정] '범사에 잘되는 가정'   「이요셉 목사」",
+      occasion: '가정',
+      title: '범사에 잘되는 가정',
+      preacher: '이요셉 목사',
+    });
+    expect(parseSermonTitle('주일 찬양 모음')).toEqual({
+      series: SINGLES,
+      title: '주일 찬양 모음',
     });
     expect(parseSermonTitle('  ')).toEqual({ series: SINGLES, title: '' });
   });
@@ -175,6 +182,57 @@ describe('parseSermonTitle', () => {
         passage: '창세기 1:1',
         preacher: '이요셉 목사',
       }
+    );
+  });
+});
+
+// 금요 · 월삭 · 수요 · 새벽 · 특별집회 재생목록의 실제 제목(2026-12-02 확인) — «|» 가 없는 두 형식.
+describe('parseSermonTitle — 날짜형 · 월삭형 제목', () => {
+  it('«YYYY년 M월 D일 성복교회 예배 이름» — 단편, 예배 이름은 절기·주제 칸(주제별 칩), 교회 이름은 뺀다', () => {
+    expect(parseSermonTitle('2026년 11월 25일 성복교회 수요예배')).toEqual({
+      series: SINGLES,
+      occasion: '수요예배',
+      title: '2026년 11월 25일 수요예배',
+    });
+    expect(parseSermonTitle('2026년 11월 22일 성복교회 주일 5부 예배')).toEqual({
+      series: SINGLES,
+      occasion: '주일 5부 예배',
+      title: '2026년 11월 22일 주일 5부 예배',
+    });
+  });
+
+  it('끝의 [설교자] 는 설교자 칸으로', () => {
+    expect(parseSermonTitle('2026년 9월 4일 성복교회 금요생수의강 [허봉랑 선교사]')).toEqual({
+      series: SINGLES,
+      occasion: '금요생수의강',
+      title: '2026년 9월 4일 금요생수의강',
+      preacher: '허봉랑 선교사',
+    });
+  });
+
+  it("«[주제] '제목' 「설교자」» — 단편, 주제는 절기·주제 칸으로", () => {
+    expect(
+      parseSermonTitle("[레바브'의 축복]   '고난의 때에 중심을 잘 잡으라!'   「이요셉 목사」")
+    ).toEqual({
+      series: SINGLES,
+      occasion: "레바브'의 축복",
+      title: '고난의 때에 중심을 잘 잡으라!',
+      preacher: '이요셉 목사',
+    });
+    // 닫는 따옴표가 빠진 제목
+    expect(
+      parseSermonTitle("[믿음의 기능]   '새롭게 된 나를 바라보십시오!   「이요셉 목사」")
+    ).toEqual({
+      series: SINGLES,
+      occasion: '믿음의 기능',
+      title: '새롭게 된 나를 바라보십시오!',
+      preacher: '이요셉 목사',
+    });
+  });
+
+  it('날짜로 시작해도 «|» 형식이면 원래 규칙', () => {
+    expect(parseSermonTitle('2026년 송구영신 | 새해를 여는 말씀 | 이요셉 목사').series).toBe(
+      SINGLES
     );
   });
 });

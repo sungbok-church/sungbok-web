@@ -17,7 +17,7 @@
 - 홈 히어로의 보조 CTA «오시는 길» 은 `#location` 앵커 대신 `/location` 으로 간다.
 - 예배 시간과 같은 방식이다 — 홈은 요약(«이번 주 예배»), 전체는 `/location`.
 - ADR 0002 가 정하고 만들지 않았던 «주소 복사» 버튼은 `/location` 에 만든다.
-- 위치·연락처 값은 `src/shared/config/church.ts` 한 곳에 둔다(홈과 `/location` 이 같이 쓴다). — 2026-12-07 관리자 «찾아오시는 길»(DB `church_location`)로 옮겼다([ADR 0034](0034-admin-menu-follows-site.md)).
+- 위치·연락처 값은 `src/shared/config/church.ts` 한 곳에 둔다(홈과 `/location` 이 같이 쓴다). — 2026-12-07 관리자 «찾아오시는 길»(DB `church_location`)로 옮겼다([ADR 0035](0035-admin-menu-follows-site.md)).
 
 ADR 0002 의 7섹션 IA 중 7번(LocationMap)만 이 결정으로 바뀐다. 타깃·카피 톤 원칙은 그대로다.
 

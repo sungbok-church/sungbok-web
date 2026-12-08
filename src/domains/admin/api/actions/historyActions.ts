@@ -6,7 +6,12 @@ import { z } from 'zod';
 
 import { type ActionResult, parseInput, toActionError } from '../../lib/actionResult';
 import { actionPermission, NO_PERMISSION } from '../server/adminContext.server';
-import { referenceNames, withActorNames, worshipRowNames } from '../server/auditRows.server';
+import {
+  menuRowNames,
+  referenceNames,
+  withActorNames,
+  worshipRowNames,
+} from '../server/auditRows.server';
 
 // 한 번에 다 읽어 창이 거르고 쪽을 나눈다(글 하나의 이력은 많지 않다) — 넘으면 최근 것까지만
 const LIMIT = 500;
@@ -35,6 +40,9 @@ const ROW_HISTORY: Record<string, readonly string[]> = {
   pastors: ['pastors'],
   staff_page: ['staff'],
   training_page: ['training'],
+  // 예배 영상의 분류 하나 — 분류 줄(이름 · 메뉴 관리)과 딸린 카테고리 · 재생목록 연결(예배 영상). 어느 쪽 권한으로 열어도
+  // 줄마다 DB(can_read_history)가 그 메뉴의 권한으로 거른다
+  menus: ['worship-videos', 'menus'],
 };
 const TABLE_HISTORY: Record<string, readonly string[]> = {
   menus: ['menus'],
@@ -67,6 +75,7 @@ const inputSchema = z.union([
       'pastors',
       'staff_page',
       'training_page',
+      'menus',
     ]),
     rowId: z.uuid(),
   }),
@@ -137,7 +146,10 @@ export const loadHistory = async (
     referenceNames(supabase, rows),
     target.table === 'worship_services' && !target.rowId
       ? worshipRowNames(supabase, rows)
-      : Promise.resolve({}),
+      : // 메뉴 관리 전체 이력 — 어느 메뉴의 수정인지(«금요 생수의 강 · 종류»)
+        target.table === 'menus' && !target.rowId
+        ? menuRowNames(supabase, rows)
+        : Promise.resolve({}),
   ]);
   return {
     ok: true,

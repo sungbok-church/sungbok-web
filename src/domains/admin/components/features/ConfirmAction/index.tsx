@@ -15,12 +15,13 @@ import {
   AlertDialogTrigger,
 } from '@/shared/components/ui/alert-dialog';
 import { Spinner } from '@/shared/components/ui/spinner';
-import { type ReactElement, useState } from 'react';
+import { type ReactElement, type RefObject, useState } from 'react';
 
 export type ConfirmKind =
   | 'trash'
   | 'purge'
   | 'delete'
+  | 'deleteVideoMenu'
   | 'unpublish'
   | 'deactivate'
   | 'deactivateGroup'
@@ -47,6 +48,13 @@ const COPY: Record<ConfirmKind, { title: string; body: string; action: string; t
   delete: {
     title: '지울까요?',
     body: '되돌릴 수 없습니다.',
+    action: '삭제',
+    tone: 'danger',
+  },
+  // 영상 분류 지우기(ADR 0034) — 공개 메뉴 · 페이지가 사라지고 받아 둔 영상 줄도 지워진다(유튜브의 영상은 그대로)
+  deleteVideoMenu: {
+    title: '이 분류를 삭제할까요?',
+    body: '안의 카테고리 · 영상도 함께 삭제됩니다. 되돌릴 수 없습니다.',
     action: '삭제',
     tone: 'danger',
   },
@@ -89,6 +97,10 @@ type Props = {
   onConfirm: () => Promise<ActionResult<unknown>>;
   /** 성공 토스트에 함께 다는 버튼(휴지통 → «되돌리기») */
   undo?: ToastButton;
+  /** 닫힌 뒤 포커스를 둘 곳 — 지운 줄의 단추는 줄과 함께 사라진다(이웃 줄로) */
+  finalFocus?: RefObject<HTMLElement | null>;
+  /** 실패했을 때(창은 열어 둔다) — 충돌이면 화면을 새로 읽는 등 */
+  onFailed?: () => void;
 } & (
   | {
       /** 창을 여는 버튼 — Base UI `render` 로 그린다 */
@@ -105,7 +117,15 @@ type Props = {
 );
 
 /** 지우기 · 끄기처럼 되돌리기 어려운 동작 앞의 확인 창. 결과는 토스트로 알린다. */
-export const ConfirmAction = ({ kind, trigger, onConfirm, undo, ...controlled }: Props) => {
+export const ConfirmAction = ({
+  kind,
+  trigger,
+  onConfirm,
+  undo,
+  finalFocus,
+  onFailed,
+  ...controlled
+}: Props) => {
   const [ownOpen, setOwnOpen] = useState(false);
   const open = controlled.open ?? ownOpen;
   const setOpen = controlled.onOpenChange ?? setOwnOpen;
@@ -117,6 +137,7 @@ export const ConfirmAction = ({ kind, trigger, onConfirm, undo, ...controlled }:
       onConfirm,
       result => {
         if (result.ok) setOpen(false);
+        else onFailed?.();
       },
       undo
     );
@@ -124,7 +145,7 @@ export const ConfirmAction = ({ kind, trigger, onConfirm, undo, ...controlled }:
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
       {trigger && <AlertDialogTrigger render={trigger} />}
-      <AlertDialogContent>
+      <AlertDialogContent finalFocus={finalFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>{copy.title}</AlertDialogTitle>
           <AlertDialogDescription>{copy.body}</AlertDialogDescription>

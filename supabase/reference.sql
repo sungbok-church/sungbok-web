@@ -69,7 +69,7 @@ insert into public.codes (group_key, code, label, sort) values
 on conflict do nothing;
 
 -- ----------------------------------------------------------------------------
--- 관리자 메뉴 — 홈페이지 구조를 따른다(2026-12-07, ADR 0034 · 설계 2026-12-07-admin-site-content-design 3.1).
+-- 관리자 메뉴 — 홈페이지 구조를 따른다(2026-12-07, ADR 0035 · 설계 2026-12-07-admin-site-content-design 3.1).
 -- 위쪽 줄(묶음 머리 · 묶음 밖 화면) → 그 아래 화면 순서로 넣는다. 묶음 머리 key 는 화면 key 와 겹치지 않게 site- · admin- 로 시작한다.
 -- «홈페이지» 묶음(site-*) 다음에 «관리» 묶음(admin-*) — 왼쪽 메뉴의 구역 이름은 화면 코드(adminNav)가 key 로 정한다.
 -- 순서(sort)는 처음 넣을 때 · 다른 묶음으로 옮길 때만 이 값으로 — 그 밖에는 메뉴 관리에서 바꾼 순서를 지킨다.
@@ -112,8 +112,11 @@ with spec (key, parent_key, default_label, path, sort, is_locked, actions) as (
        '{READ,UPDATE,HISTORY}'::public.permission_action[]),
     ('staff',         'site-about',           '섬기는 이들',   '/admin/staff',         20, false, '{READ,UPDATE,HISTORY}'),
     ('training',      'site-about',           '양육·훈련',     '/admin/training',      30, false, '{READ,UPDATE,HISTORY}'),
-    ('worship',       'site-worship',         '예배 시간표',   '/admin/worship',       10, false,
+    -- 예배 영상(2026-12-04, 분류마다 카테고리 · 재생목록 — ADR 0034) — 공개 «예배» 메뉴가 곧 영상 페이지라 먼저
+    ('worship-videos', 'site-worship',        '예배 영상',     '/admin/worship-videos', 10, false,
        '{READ,UPDATE,HISTORY}'::public.permission_action[]),
+    ('worship',       'site-worship',         '예배 시간표',   '/admin/worship',       20, false,
+       '{READ,UPDATE,HISTORY}'),
     ('departments',   'site-next-generation', '다음세대 부서', '/admin/departments',   10, false,
        '{READ,UPDATE,HISTORY}'),
     ('announcements', 'site-news',            '주일광고',      '/admin/announcements', 10, false,
@@ -167,8 +170,9 @@ delete from public.menus where area = 'ADMIN' and key in ('content', 'site-scree
 delete from public.menus where area = 'ADMIN' and key = 'audit';
 
 -- ----------------------------------------------------------------------------
--- 홈페이지 메뉴(설계 6.5) — 어떤 페이지가 있는지는 코드(src/shared/config/siteNav.ts)가 정본이고, 여기 줄은 화면에서 덮어쓸
--- 이름 · 순서 · 사용 여부의 자리다. siteNav 와 같아야 한다(siteMenuSeed.test.ts 가 잠근다). 잠김 = 홈이 고정 링크로 가리키는 곳
+-- 홈페이지 메뉴(설계 6.5) — 코드로 만든 페이지는 코드(src/shared/config/siteNav.ts)가 정본이고, 여기 줄은 화면에서 덮어쓸
+-- 이름 · 순서 · 사용 여부의 자리다. siteNav 와 같아야 한다(siteMenuSeed.test.ts 가 잠근다). 영상 분류(예배 › 금요 등)는
+-- 화면에서 더하고 지우므로 여기 없다 — 맨 아래 «처음 한 번» 만(ADR 0034). 잠김 = 홈이 고정 링크로 가리키는 곳
 -- (찾아오시는 길 · 교회소식 › 주일광고 · 예배 › 주일예배 · 다음세대 8부서와 그 상위).
 -- ----------------------------------------------------------------------------
 
@@ -197,9 +201,6 @@ with spec (key, parent_key, default_label, path, sort, is_locked) as (
     ('about-training', 'about', '양육·훈련', '/about/training', 40, false),
     ('about-history', 'about', '연혁', '/about/history', 50, false),
     ('worship-sunday', 'worship', '주일예배', '/worship/sunday', 10, true),
-    ('worship-friday', 'worship', '금요 생수의 강·월삭예배', '/worship/friday', 20, false),
-    ('worship-special', 'worship', '특별집회·행사', '/worship/special', 30, false),
-    ('worship-weekday', 'worship', '수요·새벽·주일5부', '/worship/weekday', 40, false),
     ('next-generation-infant', 'next-generation', '영아부', '/next-generation/infant', 10, true),
     ('next-generation-kindergarten', 'next-generation', '유치부', '/next-generation/kindergarten', 20, true),
     ('next-generation-lower-elementary', 'next-generation', '유년부', '/next-generation/lower-elementary', 30, true),
@@ -226,6 +227,53 @@ on conflict (area, key) do update set
   path          = excluded.path,
   is_locked     = excluded.is_locked,
   is_active     = public.menus.is_active or excluded.is_locked;
+
+-- 분류 종류(ADR 0034) — 예배 밑에는 화면에서 영상 분류를 더한다. 주일예배는 영상 분류(잠김 — 홈 · 자료실이 가리킨다).
+update public.menus set child_kinds = '{VIDEO}' where area = 'SITE' and key = 'worship';
+update public.menus set kind = 'VIDEO' where area = 'SITE' and key = 'worship-sunday';
+
+-- 처음 한 번(카테고리가 하나도 없을 때) — 예배 분류 4개와 카테고리 · 재생목록(2026-12-02 기존 홈페이지 예배 게시판과 대조,
+-- 카테고리는 지금 화면과 같게 — 주일예배는 «주일 예배 설교» 하나). 그 뒤로는 «예배 영상» 화면에서 고치거나 지운 것을 되살리지
+-- 않는다. 금요 · 특별 · 수요새벽은 예전에 코드 페이지 줄로 있었다 — 영상 분류로 바꾼다.
+do $$
+begin
+  if exists (select 1 from public.video_categories) then
+    return;
+  end if;
+  insert into public.menus (area, key, parent_id, default_label, path, sort, kind)
+  select 'SITE', 'worship-' || v.slug, p.id, v.label, '/worship/' || v.slug, v.sort, 'VIDEO'
+    from (values
+      ('friday',  '금요 생수의 강·월삭예배', 20),
+      ('special', '특별집회·행사',            30),
+      ('weekday', '수요·새벽·주일5부',        40)
+    ) as v (slug, label, sort)
+    join public.menus p on p.area = 'SITE' and p.key = 'worship'
+  on conflict (area, key) do update set kind = 'VIDEO';
+  insert into public.video_categories (menu_id, name, sort)
+  select m.id, v.name, v.sort
+    from (values
+      ('worship-sunday',  '주일예배',       10),
+      ('worship-friday',  '금요 생수의 강', 10),
+      ('worship-friday',  '월삭예배',       20),
+      ('worship-special', '특별집회·행사',  10),
+      ('worship-weekday', '새벽예배',       10),
+      ('worship-weekday', '수요·주일5부',   20)
+    ) as v (key, name, sort)
+    join public.menus m on m.area = 'SITE' and m.key = v.key;
+  insert into public.video_playlists (menu_id, category_id, playlist_id, sort)
+  select c.menu_id, c.id, v.playlist_id, 10
+    from (values
+      ('worship-sunday',  '주일예배',       'PLE3XUsm60vXSn-fvZtoUk-VrDlESt0jDJ'),
+      ('worship-friday',  '금요 생수의 강', 'PLE3XUsm60vXReuAeLlqN54aIFNDyQl8yZ'),
+      ('worship-friday',  '월삭예배',       'PLE3XUsm60vXQS7HcbZ2unTf-nZfjLWXsQ'),
+      ('worship-special', '특별집회·행사',  'PLE3XUsm60vXQIhfSvF57R--X8IP4EfWOh'),
+      ('worship-weekday', '새벽예배',       'PLE3XUsm60vXTx8rr94k4rogJT49esdsAy'),
+      ('worship-weekday', '수요·주일5부',   'PLE3XUsm60vXTP1fQoyGAlSCyGlHHQKnc7')
+    ) as v (key, name, playlist_id)
+    join public.menus m on m.area = 'SITE' and m.key = v.key
+    join public.video_categories c on c.menu_id = m.id and c.name = v.name;
+end
+$$;
 
 -- ----------------------------------------------------------------------------
 -- 홈 화면 한 줄(2026-12-07) — 없을 때만 만든다. LP 칸은 홈 히어로 «기본» 줄의 값을 옮긴다(없으면 표의 기본값).
@@ -470,7 +518,7 @@ select c.id, m.id, a.action
   cross join lateral unnest(m.actions) as a (action)
  where m.area = 'ADMIN'
    and (
-     m.key in ('home', 'home-hero', 'worship', 'departments', 'announcements', 'bulletin', 'garden', 'album',
+     m.key in ('home', 'home-hero', 'worship', 'worship-videos', 'departments', 'announcements', 'bulletin', 'garden', 'album',
                'resources', 'newcomers', 'newcomer-guide', 'location', 'pastors', 'staff', 'training')
      or (m.key = 'categories' and a.action in ('READ', 'CREATE', 'UPDATE'))
    );

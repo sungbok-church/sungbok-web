@@ -184,6 +184,17 @@ describe('buildAdminNav', () => {
 describe('buildBreadcrumbs', () => {
   const NAV = buildAdminNav(MENUS, read('users', 'bulletin'));
 
+  it('메뉴 아래 다른 화면 묶음의 더하기 · 수정(메뉴 관리 › 영상 분류) — «새로 만들기» · «수정»(«상세» 아님)', () => {
+    expect(buildBreadcrumbs('/admin/users/video/new', NAV).at(-1)).toEqual({
+      label: '새로 만들기',
+    });
+    expect(
+      buildBreadcrumbs('/admin/users/video/0190a0b0-0000-7000-8000-000000000001/edit', NAV).at(-1)
+    ).toEqual({
+      label: '수정',
+    });
+  });
+
   it('대메뉴 › 메뉴', () => {
     expect(buildBreadcrumbs('/admin/users', NAV)).toEqual([
       { label: '시스템' },

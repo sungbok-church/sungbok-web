@@ -26,6 +26,7 @@ const MENUS = {
   pastors: { section: true },
   staff: { section: true },
   training: { section: true },
+  'worship-videos': { section: true },
 } as const;
 
 export default async function AdminPreviewPage({ params }: { params: Promise<{ menu: string }> }) {

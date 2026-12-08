@@ -43,8 +43,8 @@ describe('siteNav 데이터 무결성', () => {
     for (const slug of all) expect(slug).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
   });
 
-  it('예배 섹션은 영상 메뉴 4개뿐이고 첫 하위는 주일예배다(예배 안내는 찾아오시는 길로 옮김, 2026-11-12)', () => {
-    expect(worship.children?.map(c => c.slug)).toEqual(['sunday', 'friday', 'special', 'weekday']);
+  it('예배 섹션의 코드 하위는 주일예배뿐 — 나머지 분류는 관리자에서 더한다(ADR 0034)', () => {
+    expect(worship.children?.map(c => c.slug)).toEqual(['sunday']);
   });
 });
 
@@ -117,12 +117,23 @@ describe('buildRedirects', () => {
 // 메뉴 항목 ↔ 라우트 파일 정합성. 메뉴에만 추가하고 page.tsx 를 빠뜨리면 드롭다운이 404 로 간다.
 describe('라우트 정합성 (siteNav ↔ src/app/(site))', () => {
   const appDir = join(process.cwd(), 'src/app/(site)');
+  // 관리자에서 분류를 더하는 메뉴(ADR 0034) — 분류 페이지가 [page] 한 곳이다
+  const ADDABLE = new Set(['worship']);
   const pages = sections.flatMap(s =>
     s.children?.length
-      ? s.children.map(
-          c => [`/${s.slug}/${c.slug}`, join(appDir, s.slug, c.slug, 'page.tsx')] as const
-        )
+      ? s.children
+          .filter(() => !ADDABLE.has(s.slug))
+          .map(c => [`/${s.slug}/${c.slug}`, join(appDir, s.slug, c.slug, 'page.tsx')] as const)
       : [[`/${s.slug}`, join(appDir, s.slug, 'page.tsx')] as const]
+  );
+
+  it.each([...ADDABLE].map(s => [s] as const))(
+    '%s 섹션 → 분류 한 곳([page]) · 메뉴 확인 레이아웃',
+    slug => {
+      expect(existsSync(join(appDir, slug, '[page]', 'page.tsx'))).toBe(true);
+      const layout = readFileSync(join(appDir, slug, '[page]', 'layout.tsx'), 'utf8');
+      expect(layout).toContain(`siteMenuPageRoute('${slug}')`);
+    }
   );
 
   it.each(pages)('%s → page.tsx 존재', (_href, file) => {

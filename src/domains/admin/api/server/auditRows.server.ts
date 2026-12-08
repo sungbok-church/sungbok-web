@@ -38,6 +38,9 @@ const MENU_FIELDS = new Set(['menu_id', 'parent_id']);
 const GROUP_FIELDS = new Set(['group_id']);
 const USER_FIELDS = new Set(['user_id', 'handled_by', 'deleted_by']);
 const CATEGORY_FIELDS = new Set(['category_id', 'series_id']);
+/** 유튜브 재생목록 id 칸(예배 영상의 카테고리 재생목록) — 채널 재생목록 이름으로 */
+const PLAYLIST_FIELDS = new Set(['playlist_id']);
+const PLAYLIST_ID = /^[A-Za-z0-9_-]{10,64}$/;
 /** 글이 가리키는 파일 묶음 칸 — 묶음 id 대신 «파일 n개(이름…)» 로 보인다 */
 export const LIST_FIELDS = new Set([
   'pages_list_id',
@@ -81,9 +84,15 @@ export const referenceNames = async (
   const users = new Set<string>();
   const lists = new Set<string>();
   const categories = new Set<string>();
+  const playlists = new Set<string>();
   for (const row of rows) {
     if (!row.changes || typeof row.changes !== 'object') continue;
     for (const [field, value] of Object.entries(row.changes as Record<string, unknown>)) {
+      if (PLAYLIST_FIELDS.has(field)) {
+        for (const v of Array.isArray(value) ? value : [value])
+          if (typeof v === 'string' && PLAYLIST_ID.test(v)) playlists.add(v);
+        continue;
+      }
       const target = MENU_FIELDS.has(field)
         ? menus
         : GROUP_FIELDS.has(field)
@@ -102,39 +111,55 @@ export const referenceNames = async (
   }
   const names: Record<string, string> = {};
   const listIds = [...lists];
-  const [menuRes, groupRes, userRes, listRes, fileRes, categoryRes] = await Promise.all([
-    menus.size > 0
-      ? client
-          .from('menus')
-          .select('id, label, default_label')
-          .in('id', [...menus])
-      : null,
-    groups.size > 0
-      ? client
-          .from('groups')
-          .select('id, name')
-          .in('id', [...groups])
-      : null,
-    users.size > 0 ? client.rpc('actor_names', { p_ids: [...users] }) : null,
-    lists.size > 0
-      ? inChunks(listIds, ids => client.from('file_lists').select('id').in('id', ids))
-      : null,
-    lists.size > 0
-      ? inChunks(listIds, ids =>
-          client.from('files').select('list_id, original_name, sort').in('list_id', ids)
-        )
-      : null,
-    categories.size > 0
-      ? client
-          .from('categories')
-          .select('id, label')
-          .in('id', [...categories])
-      : null,
-  ]);
+  const [menuRes, groupRes, userRes, listRes, fileRes, categoryRes, videoCategoryRes, playlistRes] =
+    await Promise.all([
+      menus.size > 0
+        ? client
+            .from('menus')
+            .select('id, label, default_label')
+            .in('id', [...menus])
+        : null,
+      groups.size > 0
+        ? client
+            .from('groups')
+            .select('id, name')
+            .in('id', [...groups])
+        : null,
+      users.size > 0 ? client.rpc('actor_names', { p_ids: [...users] }) : null,
+      lists.size > 0
+        ? inChunks(listIds, ids => client.from('file_lists').select('id').in('id', ids))
+        : null,
+      lists.size > 0
+        ? inChunks(listIds, ids =>
+            client.from('files').select('list_id, original_name, sort').in('list_id', ids)
+          )
+        : null,
+      categories.size > 0
+        ? client
+            .from('categories')
+            .select('id, label')
+            .in('id', [...categories])
+        : null,
+      // 예배 영상의 카테고리(video_playlists.category_id) — 같은 칸 이름이라 두 표에서 찾는다
+      categories.size > 0
+        ? client
+            .from('video_categories')
+            .select('id, name')
+            .in('id', [...categories])
+        : null,
+      playlists.size > 0
+        ? client
+            .from('youtube_channel_playlists')
+            .select('playlist_id, title')
+            .in('playlist_id', [...playlists])
+        : null,
+    ]);
   for (const m of menuRes?.data ?? []) names[m.id] = m.label ?? m.default_label;
   for (const g of groupRes?.data ?? []) names[g.id] = g.name;
   for (const u of userRes?.data ?? []) names[u.id] = u.name;
   for (const c of categoryRes?.data ?? []) names[c.id] = c.label;
+  for (const c of videoCategoryRes?.data ?? []) names[c.id] ??= c.name;
+  for (const p of playlistRes?.data ?? []) names[p.playlist_id] = p.title;
   // 예약 작업이 지운(주인 없는 지 하루 넘은) 앞 묶음은 남아 있지 않다
   const alive = new Set((listRes?.data ?? []).map(l => l.id));
   // 장수와 앞 두 파일 이름 — 같은 장수로 바꿔 끼운 것도 이력에서 다르게 보인다
@@ -193,6 +218,31 @@ export const worshipRowNames = async (
       .select('id, department, name')
       .in('id', missing);
     for (const w of data ?? []) names[w.id] = worshipRowLabel(w);
+  }
+  return names;
+};
+
+/**
+ * 메뉴 관리 전체 이력의 줄 이름(«금요 생수의 강 · 종류») — 수정 기록에는 바뀐 칸만 있어 어느 메뉴인지 알 수 없다. 지금 메뉴는
+ * 바꾼 이름(없으면 기본 이름), 지워진 메뉴는 그 등록 · 삭제 기록의 이름(기본 이름까지).
+ */
+export const menuRowNames = async (
+  client: SupabaseClient<Database>,
+  rows: { row_id?: string | null; action: string; changes: unknown }[]
+): Promise<Record<string, string>> => {
+  const names: Record<string, string> = {};
+  for (const r of rows) {
+    const c = r.changes as { label?: unknown; default_label?: unknown } | null;
+    if (!r.row_id || r.action === 'UPDATE') continue;
+    const name = typeof c?.label === 'string' ? c.label : c?.default_label;
+    if (typeof name === 'string' && name) names[r.row_id] = name;
+  }
+  const ids = [...new Set(rows.flatMap(r => (r.row_id ? [r.row_id] : [])))];
+  if (ids.length > 0) {
+    const { data } = await inChunks(ids, chunk =>
+      client.from('menus').select('id, label, default_label').in('id', chunk)
+    );
+    for (const m of data ?? []) names[m.id] = m.label ?? m.default_label;
   }
   return names;
 };

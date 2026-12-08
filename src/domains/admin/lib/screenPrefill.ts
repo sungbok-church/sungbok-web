@@ -46,6 +46,7 @@ export const DETAIL_SCREENS: ReadonlySet<string> = new Set([
   'newcomers',
   'resources',
   'users',
+  'worship-videos',
 ]);
 
 /** 수정 화면(<메뉴 주소>/[id]/edit — 부서는 [slug])이 있는 메뉴 key — 화면을 더하면 여기에도(빠뜨리면 screenPrefill.test 가 실패한다) */
@@ -60,6 +61,7 @@ export const EDIT_SCREENS: ReadonlySet<string> = new Set([
   'pastors',
   'resources',
   'users',
+  'worship-videos',
 ]);
 
 /** 글 하나뿐인 설정의 수정 화면(<메뉴 주소>/edit — 보기가 메뉴 화면 자체) — 화면을 더하면 여기에도(빠뜨리면 screenPrefill.test 가 실패한다) */

@@ -1,6 +1,6 @@
 # 관리자(`/admin`) 설계 — 기반 + 1차 콘텐츠
 
-**상태**: 승인(2026-11-17). DB 구조는 `supabase/schemas/schema.sql` 로 옮겼다(2026-11-19, ADR 0019). 패키지 A(기반) 끝 — 운영 반영(2026-11-24). 그 사이 사용자 결정으로 바뀐 화면 표준(글자 덜기 · 검색 줄 · 상세 «더 보기» · 단계형 등록 · 브라우저 뼈대 · 미리 받기)을 6.10 에 반영했다(2026-11-24). 지금 있는 것의 세부는 [domains/admin.md](../domains/admin.md). 이 설계가 다루지 않은 홈페이지 내용(홈 · 교회소개 · 찾아오시는 길 · 새가족 안내)과 관리자 메뉴 구조는 [2026-12-07 설계](2026-12-07-admin-site-content-design.md) · [ADR 0034](../decisions/0034-admin-menu-follows-site.md)(2026-12-07). DNS·메일 발송 설정은 사용자가 따로 알아본다(12절)
+**상태**: 승인(2026-11-17). DB 구조는 `supabase/schemas/schema.sql` 로 옮겼다(2026-11-19, ADR 0019). 패키지 A(기반) 끝 — 운영 반영(2026-11-24). 그 사이 사용자 결정으로 바뀐 화면 표준(글자 덜기 · 검색 줄 · 상세 «더 보기» · 단계형 등록 · 브라우저 뼈대 · 미리 받기)을 6.10 에 반영했다(2026-11-24). 지금 있는 것의 세부는 [domains/admin.md](../domains/admin.md). 이 설계가 다루지 않은 홈페이지 내용(홈 · 교회소개 · 찾아오시는 길 · 새가족 안내)과 관리자 메뉴 구조는 [2026-12-07 설계](2026-12-07-admin-site-content-design.md) · [ADR 0035](../decisions/0035-admin-menu-follows-site.md)(2026-12-07). DNS·메일 발송 설정은 사용자가 따로 알아본다(12절)
 **날짜**: 2026-11-17
 **앞선 결정**: [ADR 0008](../decisions/0008-admin-backend-vercel-supabase.md)(Vercel + Supabase, 같은 앱 `/admin`) · [ADR 0012](../decisions/0012-date-temporal-and-admin-libraries.md)(날짜·라이브러리) · [ADR 0014](../decisions/0014-content-repository-and-video-id-link.md)(저장소 계층·영상 id 연결)
 

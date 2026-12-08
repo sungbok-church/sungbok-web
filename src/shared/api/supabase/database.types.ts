@@ -322,14 +322,14 @@ isOneToOne: true
                   ]
                 },"menus": {
                   Row: {
-                    "actions": (Database["public"]['Enums']["permission_action"])[],"area": Database["public"]['Enums']["menu_area"],"created_at": string,"created_by": string | null,"default_label": string,"id": string,"is_active": boolean,"is_locked": boolean,"key": string,"label": string | null,"parent_id": string | null,"path": string | null,"sort": number,"updated_at": string,"updated_by": string | null
+                    "actions": (Database["public"]['Enums']["permission_action"])[],"area": Database["public"]['Enums']["menu_area"],"child_kinds": (Database["public"]['Enums']["site_page_kind"])[],"created_at": string,"created_by": string | null,"default_label": string,"id": string,"is_active": boolean,"is_locked": boolean,"key": string,"kind": Database["public"]['Enums']["site_page_kind"],"label": string | null,"parent_id": string | null,"path": string | null,"sort": number,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "actions"?: (Database["public"]['Enums']["permission_action"])[],"area": Database["public"]['Enums']["menu_area"],"created_at"?: string,"created_by"?: string | null,"default_label": string,"id"?: string,"is_active"?: boolean,"is_locked"?: boolean,"key": string,"label"?: string | null,"parent_id"?: string | null,"path"?: string | null,"sort"?: number,"updated_at"?: string,"updated_by"?: string | null
+                    "actions"?: (Database["public"]['Enums']["permission_action"])[],"area": Database["public"]['Enums']["menu_area"],"child_kinds"?: (Database["public"]['Enums']["site_page_kind"])[],"created_at"?: string,"created_by"?: string | null,"default_label": string,"id"?: string,"is_active"?: boolean,"is_locked"?: boolean,"key": string,"kind"?: Database["public"]['Enums']["site_page_kind"],"label"?: string | null,"parent_id"?: string | null,"path"?: string | null,"sort"?: number,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "actions"?: (Database["public"]['Enums']["permission_action"])[],"area"?: Database["public"]['Enums']["menu_area"],"created_at"?: string,"created_by"?: string | null,"default_label"?: string,"id"?: string,"is_active"?: boolean,"is_locked"?: boolean,"key"?: string,"label"?: string | null,"parent_id"?: string | null,"path"?: string | null,"sort"?: number,"updated_at"?: string,"updated_by"?: string | null
+                    "actions"?: (Database["public"]['Enums']["permission_action"])[],"area"?: Database["public"]['Enums']["menu_area"],"child_kinds"?: (Database["public"]['Enums']["site_page_kind"])[],"created_at"?: string,"created_by"?: string | null,"default_label"?: string,"id"?: string,"is_active"?: boolean,"is_locked"?: boolean,"key"?: string,"kind"?: Database["public"]['Enums']["site_page_kind"],"label"?: string | null,"parent_id"?: string | null,"path"?: string | null,"sort"?: number,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -586,6 +586,46 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"video_categories": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"id": string,"menu_id": string,"name": string,"sort": number,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"menu_id": string,"name": string,"sort"?: number,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"menu_id"?: string,"name"?: string,"sort"?: number,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "video_categories_menu_id_fkey"
+      columns: ["menu_id"]
+isOneToOne: false
+      referencedRelation: "menus"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"video_playlists": {
+                  Row: {
+                    "category_id": string,"created_at": string,"created_by": string | null,"id": string,"menu_id": string,"playlist_id": string,"sort": number,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "category_id": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"menu_id": string,"playlist_id": string,"sort"?: number,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "category_id"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"menu_id"?: string,"playlist_id"?: string,"sort"?: number,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "video_playlists_category_id_menu_id_fkey"
+      columns: ["category_id","menu_id"]
+isOneToOne: false
+      referencedRelation: "video_categories"
+      referencedColumns: ["id","menu_id"]
+    }
+                  ]
                 },"worship_services": {
                   Row: {
                     "created_at": string,"created_by": string | null,"day": Database["public"]['Enums']["worship_day"],"department": Database["public"]['Enums']["department_slug"] | null,"id": string,"name": string,"note": string | null,"place": string,"sort": number,"starts_at": string,"updated_at": string,"updated_by": string | null
@@ -600,30 +640,44 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
-                },"youtube_sync": {
+                },"youtube_channel_playlists": {
                   Row: {
-                    "claimed_at": string | null,"page": string,"synced_at": string | null
+                    "item_count": number,"playlist_id": string,"position": number,"synced_at": string,"thumbnail": string | null,"title": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "claimed_at"?: string | null,"page": string,"synced_at"?: string | null
+                    "item_count"?: number,"playlist_id": string,"position": number,"synced_at"?: string,"thumbnail"?: string | null,"title": string
                   }
                   Update: {
-                    "claimed_at"?: string | null,"page"?: string,"synced_at"?: string | null
+                    "item_count"?: number,"playlist_id"?: string,"position"?: number,"synced_at"?: string,"thumbnail"?: string | null,"title"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"youtube_sync": {
+                  Row: {
+                    "claimed_at": string | null,"item_counts": NonNullable<Json>,"page": string,"synced_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "claimed_at"?: string | null,"item_counts"?: NonNullable<Json>,"page": string,"synced_at"?: string | null
+                  }
+                  Update: {
+                    "claimed_at"?: string | null,"item_counts"?: NonNullable<Json>,"page"?: string,"synced_at"?: string | null
                   }
                   Relationships: [
                     
                   ]
                 },"youtube_videos": {
                   Row: {
-                    "added_at": string | null,"description": string,"page": string,"position": number,"poster": string,"published_at": string | null,"synced_at": string,"thumbnail": string,"title": string,"video_id": string
+                    "added_at": string | null,"description": string,"page": string,"playlist_ids": (string)[],"position": number,"poster": string,"published_at": string | null,"synced_at": string,"thumbnail": string,"title": string,"video_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "added_at"?: string | null,"description"?: string,"page": string,"position": number,"poster": string,"published_at"?: string | null,"synced_at"?: string,"thumbnail": string,"title": string,"video_id": string
+                    "added_at"?: string | null,"description"?: string,"page": string,"playlist_ids"?: (string)[],"position": number,"poster": string,"published_at"?: string | null,"synced_at"?: string,"thumbnail": string,"title": string,"video_id": string
                   }
                   Update: {
-                    "added_at"?: string | null,"description"?: string,"page"?: string,"position"?: number,"poster"?: string,"published_at"?: string | null,"synced_at"?: string,"thumbnail"?: string,"title"?: string,"video_id"?: string
+                    "added_at"?: string | null,"description"?: string,"page"?: string,"playlist_ids"?: (string)[],"position"?: number,"poster"?: string,"published_at"?: string | null,"synced_at"?: string,"thumbnail"?: string,"title"?: string,"video_id"?: string
                   }
                   Relationships: [
                     
@@ -671,8 +725,13 @@ isOneToOne: false
 "reorder_rows":
 { Args: { "p_ids": (string)[],"p_table": string }; Returns: undefined
                            },
+"replace_channel_playlists":
+{ Args: { "p_rows": Json }; Returns: number
+                           },
 "replace_youtube_videos":
 { Args: { "p_page": string,"p_rows": Json }; Returns: number
+                           } |
+{ Args: { "p_counts": Json,"p_page": string,"p_rows": Json }; Returns: number
                            },
 "save_department":
 { Args: { "p_ages": string,"p_extra": string,"p_intro": string,"p_photos_list_id": string,"p_slug": Database["public"]['Enums']["department_slug"],"p_staff": Json,"p_tagline": string,"p_updated_at": string,"p_worship"?: Json,"p_worship_seen"?: Json }; Returns: string
@@ -682,6 +741,12 @@ isOneToOne: false
                            },
 "save_user":
 { Args: { "p_department": Database["public"]['Enums']["department_slug"],"p_group_ids": (string)[],"p_id": string,"p_is_active": boolean,"p_name": string,"p_seen_group_ids": (string)[],"p_updated_at": string }; Returns: string
+                           },
+"save_video_categories":
+{ Args: { "p_categories": Json,"p_menu": string,"p_seen": Json }; Returns: boolean
+                           },
+"save_video_menu":
+{ Args: { "p_id": string,"p_label": string,"p_parent": string,"p_seen": string,"p_slug": string }; Returns: string
                            },
 "save_worship":
 { Args: { "p_department"?: Database["public"]['Enums']["department_slug"],"p_rows": Json,"p_seen": Json }; Returns: boolean
@@ -694,7 +759,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "audit_action": "INSERT"|"UPDATE"|"DELETE"|"EXPORT","content_status": "DRAFT"|"PUBLISHED","date_source": "EVENT"|"UPLOAD","department_slug": "INFANT"|"KINDERGARTEN"|"LOWER_ELEMENTARY"|"ELEMENTARY"|"MIDDLE"|"HIGH"|"YOUNG_ADULT"|"ENGLISH","file_kind": "IMAGE"|"PDF"|"HWP","hero_media_kind": "PHOTO"|"YOUTUBE","menu_area": "ADMIN"|"SITE","newcomer_intent": "REGISTER"|"INQUIRY","newcomer_status": "NEW"|"CONTACTED"|"DONE","news_feed": "ANNOUNCEMENTS"|"GARDEN","permission_action": "READ"|"CREATE"|"UPDATE"|"DELETE"|"PURGE"|"EXPORT"|"HISTORY","resource_section": "SUNDAY"|"SERIES"|"SEASONAL","worship_day": "SUNDAY"|"DAWN"|"WEDNESDAY"|"FRIDAY"
+            "audit_action": "INSERT"|"UPDATE"|"DELETE"|"EXPORT","content_status": "DRAFT"|"PUBLISHED","date_source": "EVENT"|"UPLOAD","department_slug": "INFANT"|"KINDERGARTEN"|"LOWER_ELEMENTARY"|"ELEMENTARY"|"MIDDLE"|"HIGH"|"YOUNG_ADULT"|"ENGLISH","file_kind": "IMAGE"|"PDF"|"HWP","hero_media_kind": "PHOTO"|"YOUTUBE","menu_area": "ADMIN"|"SITE","newcomer_intent": "REGISTER"|"INQUIRY","newcomer_status": "NEW"|"CONTACTED"|"DONE","news_feed": "ANNOUNCEMENTS"|"GARDEN","permission_action": "READ"|"CREATE"|"UPDATE"|"DELETE"|"PURGE"|"EXPORT"|"HISTORY","resource_section": "SUNDAY"|"SERIES"|"SEASONAL","site_page_kind": "BUILTIN"|"VIDEO","worship_day": "SUNDAY"|"DAWN"|"WEDNESDAY"|"FRIDAY"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -810,7 +875,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "audit_action": ["INSERT", "UPDATE", "DELETE", "EXPORT"],"content_status": ["DRAFT", "PUBLISHED"],"date_source": ["EVENT", "UPLOAD"],"department_slug": ["INFANT", "KINDERGARTEN", "LOWER_ELEMENTARY", "ELEMENTARY", "MIDDLE", "HIGH", "YOUNG_ADULT", "ENGLISH"],"file_kind": ["IMAGE", "PDF", "HWP"],"hero_media_kind": ["PHOTO", "YOUTUBE"],"menu_area": ["ADMIN", "SITE"],"newcomer_intent": ["REGISTER", "INQUIRY"],"newcomer_status": ["NEW", "CONTACTED", "DONE"],"news_feed": ["ANNOUNCEMENTS", "GARDEN"],"permission_action": ["READ", "CREATE", "UPDATE", "DELETE", "PURGE", "EXPORT", "HISTORY"],"resource_section": ["SUNDAY", "SERIES", "SEASONAL"],"worship_day": ["SUNDAY", "DAWN", "WEDNESDAY", "FRIDAY"]
+            "audit_action": ["INSERT", "UPDATE", "DELETE", "EXPORT"],"content_status": ["DRAFT", "PUBLISHED"],"date_source": ["EVENT", "UPLOAD"],"department_slug": ["INFANT", "KINDERGARTEN", "LOWER_ELEMENTARY", "ELEMENTARY", "MIDDLE", "HIGH", "YOUNG_ADULT", "ENGLISH"],"file_kind": ["IMAGE", "PDF", "HWP"],"hero_media_kind": ["PHOTO", "YOUTUBE"],"menu_area": ["ADMIN", "SITE"],"newcomer_intent": ["REGISTER", "INQUIRY"],"newcomer_status": ["NEW", "CONTACTED", "DONE"],"news_feed": ["ANNOUNCEMENTS", "GARDEN"],"permission_action": ["READ", "CREATE", "UPDATE", "DELETE", "PURGE", "EXPORT", "HISTORY"],"resource_section": ["SUNDAY", "SERIES", "SEASONAL"],"site_page_kind": ["BUILTIN", "VIDEO"],"worship_day": ["SUNDAY", "DAWN", "WEDNESDAY", "FRIDAY"]
           }
         }
 } as const

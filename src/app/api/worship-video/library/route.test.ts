@@ -1,6 +1,10 @@
 import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+// 있는 영상 페이지 — 켜진 예배 분류 · 교회소식 영상 메뉴(메뉴에서 읽는다, ADR 0034)
+vi.mock('@/domains/worship-video/api/videoPages.server', () => ({
+  isKnownVideoPage: async (page: string) => ['sunday', 'friday', 'announcements'].includes(page),
+}));
 vi.mock('@/domains/worship-video/api/worshipVideo.server', () => ({ fetchSermonLibrary: vi.fn() }));
 
 import { fetchSermonLibrary } from '@/domains/worship-video/api/worshipVideo.server';
@@ -31,8 +35,13 @@ describe('GET /api/worship-video/library', () => {
     expect(fetchSermonLibrary).toHaveBeenCalledWith('sunday');
   });
 
-  it('설정에 없는 페이지·빠진 page 는 400 — 임의 값으로 유튜브를 부르지 않는다', async () => {
-    expect((await GET(req('?page=nope'))).status).toBe(400);
+  it('모양은 맞아도 없는 분류는 404 — 서버 캐시 · DB 를 부르지 않는다', async () => {
+    expect((await GET(req('?page=nope'))).status).toBe(404);
+    expect(fetchSermonLibrary).not.toHaveBeenCalled();
+  });
+
+  it('영상 페이지 이름 모양이 아니거나 빠진 page 는 400 — 임의 값으로 DB · 유튜브를 부르지 않는다', async () => {
+    expect((await GET(req('?page=Not_A_Page'))).status).toBe(400);
     expect((await GET(req(''))).status).toBe(400);
     expect(fetchSermonLibrary).not.toHaveBeenCalled();
   });

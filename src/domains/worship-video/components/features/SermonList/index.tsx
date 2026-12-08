@@ -16,7 +16,7 @@ import {
 import type { Sermon, SermonSeries } from '@/domains/worship-video/api/worshipVideo.types';
 import { FOCUS, HIT_36, OUTLINE_BTN } from '@/shared/components/ui/controlStyles';
 import { SermonThumb } from '@/domains/worship-video/components/features/SermonThumb';
-import { VIDEO_PAGE_PROFILE } from '@/domains/worship-video/config/videoPageProfile';
+import { videoPageProfile } from '@/domains/worship-video/config/videoPageProfile';
 import { sermonPath, type VideoPage } from '@/domains/worship-video/config/worshipPages';
 import { ChipRow } from '@/shared/components/features/ChipRow';
 import { isPlainClick } from '@/shared/lib/isPlainClick';
@@ -59,7 +59,7 @@ export const SermonList = ({ page, sermons, series }: Props) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const q = state.q.trim();
-  const profile = VIDEO_PAGE_PROFILE[page];
+  const profile = videoPageProfile(page);
   const options = useMemo(
     () => ({ chips: profile.chips, searchDate: profile.searchDate }),
     [profile]

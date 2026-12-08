@@ -19,7 +19,7 @@ import { ExternalLinkIcon, PencilIcon } from 'lucide-react';
 // 머리 · 미리보기 · 기록이 그 줄을 알아야 해 화면 전체가 서버에서 오는 대로(Deferred — ADR 0027)
 export const instant = true;
 
-// 새가족 안내 보기(2026-12-07 — ADR 0034 · 설계 2026-12-07 3.4). 왼쪽은 공개 홈 «처음 오신 분께» 와 등록·문의 창의 «새가족 과정
+// 새가족 안내 보기(2026-12-07 — ADR 0035 · 설계 2026-12-07 3.4). 왼쪽은 공개 홈 «처음 오신 분께» 와 등록·문의 창의 «새가족 과정
 // 안내» 그대로, 오른쪽 «기록». 머리의 [수정] 으로 고친다(다른 설정 화면과 같다 — 보기 → 수정).
 export default function AdminNewcomerGuidePage() {
   return <Deferred content={guideView()} fallback={<DetailScreenSkeleton />} />;

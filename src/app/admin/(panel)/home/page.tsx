@@ -20,7 +20,7 @@ import { ExternalLinkIcon } from 'lucide-react';
 // 권한 · 값이 사람마다 달라 화면 전체가 서버에서 오는 대로(Deferred — ADR 0027)
 export const instant = true;
 
-// 홈 화면(2026-12-07 — ADR 0034 · 설계 2026-12-07 3.3): 홈의 구역 지도 + 고른 구역의 칸. 표어 · 사진 띠 · 청년 예배 LP 는 여기서
+// 홈 화면(2026-12-07 — ADR 0035 · 설계 2026-12-07 3.3): 홈의 구역 지도 + 고른 구역의 칸. 표어 · 사진 띠 · 청년 예배 LP 는 여기서
 // 저장하고, 첫 화면은 모습마다(홈 히어로), 나머지는 그 화면으로 보낸다. 조회만이면 칸을 잠근다.
 export default function AdminHomeScreenPage() {
   return <Deferred content={homeScreen()} fallback={<FormScreenSkeleton />} />;
