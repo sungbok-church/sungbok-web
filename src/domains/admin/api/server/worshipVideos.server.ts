@@ -113,21 +113,41 @@ export const loadVideoSection = async (db: Db, slug: string): Promise<VideoSecti
 
 const PAGE = 1000;
 
-/** 분류의 받아 둔 영상(미리보기) — 1,000줄씩 끝까지 */
+/**
+ * 분류의 받아 둔 영상(미리보기) — 1,000줄씩 끝까지(DB 가 한 번에 1,000줄까지 준다). 첫 쪽에서 전체 줄 수를 함께 받아
+ * 나머지 쪽은 한꺼번에 읽는다(쪽마다 기다리지 않게). 읽는 사이 줄이 늘었으면(받기가 도는 중) 이어서 끝까지
+ */
 export const loadPreviewVideos = async (db: Db, slug: string): Promise<PreviewVideo[]> => {
-  const out: PreviewVideo[] = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await db
+  const read = async (from: number, withCount = false) => {
+    const { data, count, error } = await db
       .from('youtube_videos')
-      .select('video_id, playlist_ids, title, thumbnail, published_at')
+      .select(
+        'video_id, playlist_ids, title, thumbnail, published_at',
+        withCount ? { count: 'exact' } : undefined
+      )
       .eq('page', slug)
       .order('position')
       .order('video_id')
       .range(from, from + PAGE - 1);
     if (error) throw new Error(`영상을 읽지 못했습니다: ${error.message}`);
-    out.push(...data);
-    if (data.length < PAGE) return out;
+    return { data, count };
+  };
+  const first = await read(0, true);
+  const out: PreviewVideo[] = [...first.data];
+  if (first.data.length < PAGE) return out;
+  const starts: number[] = [];
+  for (let from = PAGE; from < (first.count ?? 0); from += PAGE) starts.push(from);
+  const pages = await Promise.all(starts.map(from => read(from)));
+  let last = first.data;
+  for (const page of pages) {
+    out.push(...page.data);
+    last = page.data;
   }
+  for (let from = PAGE * (starts.length + 1); last.length === PAGE; from += PAGE) {
+    last = (await read(from)).data;
+    out.push(...last);
+  }
+  return out;
 };
 
 /** 교회 채널의 재생목록(채널 순서) + 마지막으로 받은 때 — 카테고리에 넣을 재생목록 고르기 */

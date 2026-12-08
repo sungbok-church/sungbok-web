@@ -3,22 +3,33 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadHistory } from './historyActions';
 
 const m = vi.hoisted(() => ({
-  permission: vi.fn<(menu?: string) => Promise<unknown>>(async () => ({ user: { id: 'actor' } })),
+  permission: vi.fn<(menu?: string, action?: string) => Promise<unknown>>(async () => ({
+    user: { id: 'actor' },
+  })),
   orFilter: vi.fn(),
   eqFilter: vi.fn(),
   ltFilter: vi.fn(),
   rows: [] as unknown[],
+  /** 여러 메뉴 중 하나 — 권한은 한 번만 읽고 메뉴마다 본다(메뉴마다의 판단은 permission 으로 흉내) */
+  any: vi.fn(async (menus: readonly string[], action: string) => {
+    for (const menu of menus) {
+      const ctx = await m.permission(menu, action);
+      if (ctx) return ctx;
+    }
+    return null;
+  }),
 }));
 
 vi.mock('../server/adminContext.server', () => ({
-  actionPermission: m.permission,
+  actionPermissionAny: m.any,
   NO_PERMISSION: { ok: false, error: '권한이 없습니다.' },
 }));
 vi.mock('../server/auditRows.server', () => ({
-  withActorNames: vi.fn(async (_: unknown, rows: { id: number }[]) =>
-    rows.map(r => ({ ...r, actorName: '홍길동' }))
-  ),
-  referenceNames: vi.fn(async () => ({ g1: '콘텐츠 담당' })),
+  // «누가» 와 바뀐 칸의 이름표를 함께 — 사람 이름(actor_names)을 한 번만 묻는다
+  withHistoryNames: vi.fn(async (_: unknown, rows: { id: number }[]) => ({
+    items: rows.map(r => ({ ...r, actorName: '홍길동' })),
+    names: { g1: '콘텐츠 담당' },
+  })),
   worshipRowNames: vi.fn(async () => ({ w1: '장년 수요예배' })),
   menuRowNames: vi.fn(async () => ({ m1: '금요 생수의 강' })),
 }));
@@ -89,6 +100,9 @@ describe('loadHistory', () => {
   it('주일광고 · 성복의 뜰(한 표)은 두 메뉴 중 한쪽의 이력조회 권한 — 어느 글인지는 DB 가 거른다', async () => {
     m.permission.mockResolvedValueOnce(null);
     expect(await loadHistory({ table: 'news_videos', rowId: ID })).toMatchObject({ ok: true });
+    // 권한(사용자 · 권한 목록)은 한 번만 읽는다 — Server Action 안에서는 cache 가 겹친 읽기를 덜지 못한다
+    expect(m.any).toHaveBeenCalledTimes(1);
+    expect(m.any).toHaveBeenCalledWith(['announcements', 'garden'], 'HISTORY');
     expect(m.permission).toHaveBeenCalledWith('announcements', 'HISTORY');
     expect(m.permission).toHaveBeenCalledWith('garden', 'HISTORY');
     m.permission.mockResolvedValueOnce(null).mockResolvedValueOnce(null);

@@ -65,6 +65,14 @@ export const loadAdminAccess = cache(async (): Promise<AdminAccess> => {
 });
 
 /**
+ * 로그인한 사람의 담당 부서 범위(`rpc('my_department_limit')` — DB 값, 없으면 null). 왼쪽 메뉴(다음세대 링크) · 예배 시간표 ·
+ * 부서 · 사용자 화면이 함께 쓴다 — 한 요청 안에서는 한 번만 읽는다. 못 읽었는지(error)는 부르는 쪽이 본다(사용자 등록은 막는다).
+ */
+export const loadMyDepartmentLimit = cache(async () =>
+  (await createSupabaseServerClient()).rpc('my_department_limit')
+);
+
+/**
  * 왼쪽 메뉴 — DB 메뉴 중 이 사람이 볼 수 있는 화면 + «새가족» 숫자. 레이아웃과 메뉴 이름이 필요한 페이지(제목)만 부른다.
  * 메뉴 · 숫자는 권한과 함께(동시에) 읽는다 — 레이아웃이 한 번 더 기다리지 않게.
  */
@@ -81,7 +89,7 @@ export const loadAdminNav = cache(async (): Promise<AdminNavGroup[]> => {
     // 왼쪽 메뉴의 «새가족» 숫자 — 아직 연락하지 않은 접수(조회 권한이 없으면 RLS 가 0 으로 준다)
     supabase.from('newcomers').select('id', { count: 'exact', head: true }).eq('status', 'NEW'),
     // 다음세대 링크(8부서) — 담당 부서가 정해진 사람은 그 부서만
-    supabase.rpc('my_department_limit'),
+    loadMyDepartmentLimit(),
   ]);
   const menus: MenuRow[] = menuRes.error
     ? []
@@ -140,4 +148,20 @@ export const actionPermission = async (
 ): Promise<AdminAccess | null> => {
   const ctx = await loadAdminAccess();
   return !ctx.profile.mustChangePassword && can(ctx.permissions, menuKey, action) ? ctx : null;
+};
+
+/**
+ * actionPermission 의 여러 메뉴판 — 그중 하나라도 그 권한이 있으면 맥락(한 표를 두 메뉴가 나눠 쓰는 변경 이력 등).
+ * 권한은 한 번만 읽는다 — Server Action 안에서는 React cache 가 겹친 읽기를 덜지 못해 actionPermission 을 메뉴마다 부르면
+ * 사용자 · 권한을 메뉴 수만큼 다시 읽는다.
+ */
+export const actionPermissionAny = async (
+  menuKeys: readonly string[],
+  action: PermissionAction
+): Promise<AdminAccess | null> => {
+  if (menuKeys.length === 0) return null;
+  const ctx = await loadAdminAccess();
+  return !ctx.profile.mustChangePassword && menuKeys.some(key => can(ctx.permissions, key, action))
+    ? ctx
+    : null;
 };

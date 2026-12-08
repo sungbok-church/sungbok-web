@@ -73,6 +73,7 @@ const homeHeroView = async (params: Params) => {
               id={hero.id}
               name={hero.name}
               isDefault={hero.isDefault}
+              updatedAt={hero.updatedAt}
               canCreate={can(ctx.permissions, 'home-hero', 'CREATE')}
               canUpdate={can(ctx.permissions, 'home-hero', 'UPDATE')}
               canDelete={can(ctx.permissions, 'home-hero', 'DELETE')}

@@ -78,6 +78,8 @@ const userList = async (searchParams: SearchParams) => {
       { count: 'exact' }
     )
     .order(query.sort, { ascending: query.dir === 'asc' })
+    // 마지막 동점 깨기 — 같은 이름 · 시각이 쪽 경계에 걸려도 쪽마다 같은 순서(겹치거나 빠지지 않게)
+    .order('id', { ascending: query.dir === 'asc' })
     .range(...rangeOf(query.page, query.size));
   if (query.q) req = req.or(orIlike(['name', 'email'], query.q));
   if (groupFilter) req = req.eq('user_groups.group_id', groupFilter);

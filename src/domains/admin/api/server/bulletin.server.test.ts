@@ -71,20 +71,40 @@ describe('loadBulletin', () => {
 });
 
 describe('loadOtherBulletins — «올리기 전 확인» 이 쓰는 다른 주보의 날짜 · 장수', () => {
-  it('휴지통에 없는 주보를 날짜 · 장수로, 고치는 주보는 뺀다', async () => {
-    const neq = vi.fn(async () => ({
+  const clientOf = (result: unknown) => {
+    const limit = vi.fn(async () => result);
+    const order = vi.fn(() => ({ limit }));
+    const neq = vi.fn(() => ({ order }));
+    const is = vi.fn(() => ({ neq, order }));
+    return { client: { from: () => ({ select: () => ({ is }) }) } as never, is, neq, order, limit };
+  };
+  it('휴지통에 없는 주보를 날짜 · 장수로, 고치는 주보는 뺀다 — 다 받았으면 since 없음', async () => {
+    const { client, is, neq, order, limit } = clientOf({
       data: [{ date: '2026-11-22', file_lists: { files: [{ count: 4 }] } }],
       error: null,
-    }));
-    const is = vi.fn(() => ({ neq, then: undefined }));
-    const client = { from: () => ({ select: () => ({ is }) }) } as never;
-    expect(await loadOtherBulletins(client, ID)).toEqual([{ date: '2026-11-22', pages: 4 }]);
+    });
+    expect(await loadOtherBulletins(client, ID)).toEqual({
+      list: [{ date: '2026-11-22', pages: 4 }],
+      since: null,
+    });
     expect(is).toHaveBeenCalledWith('deleted_at', null);
     expect(neq).toHaveBeenCalledWith('id', ID);
+    // 최근 주보부터 정해 둔 수까지만(약 5년) — 서버의 한 번에 주는 줄 수(1000)에 아무 줄에서나 잘리지 않게
+    expect(order).toHaveBeenCalledWith('date', { ascending: false });
+    expect(limit).toHaveBeenCalledWith(260);
+  });
+  it('정해 둔 수가 다 차면 받은 것 중 가장 이른 날짜(since) — 그보다 이른 날은 화면이 «같은 날» 을 판단하지 않는다', async () => {
+    const data = Array.from({ length: 260 }, (_, i) => ({
+      date: `2026-${String(12 - Math.floor(i / 28)).padStart(2, '0')}-${String(28 - (i % 28)).padStart(2, '0')}`,
+      file_lists: null,
+    }));
+    const { client } = clientOf({ data, error: null });
+    const got = await loadOtherBulletins(client);
+    expect(got?.list).toHaveLength(260);
+    expect(got?.since).toBe(data.at(-1)?.date);
   });
   it('읽지 못하면 null — 화면이 «같은 날 · 같은 제목» 을 맞음으로 잘못 보이지 않게', async () => {
-    const neq = vi.fn(async () => ({ data: null, error: { message: 'x' } }));
-    const client = { from: () => ({ select: () => ({ is: () => ({ neq }) }) }) } as never;
+    const { client } = clientOf({ data: null, error: { message: 'x' } });
     expect(await loadOtherBulletins(client, ID)).toBeNull();
   });
 });

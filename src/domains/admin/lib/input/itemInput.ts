@@ -46,3 +46,9 @@ export const itemUpdateSchema = z.object({
   label,
   isActive: z.boolean(),
 });
+
+/** [○○ 편집] 창이 열릴 때 묻는 «지울 수 있는 줄» — 그 창의 줄 id(창 하나의 줄은 몇십 개) */
+export const itemDeletableSchema = z.object({
+  kind: z.enum(['categories', 'codes']),
+  ids: z.array(z.uuid()).max(500),
+});

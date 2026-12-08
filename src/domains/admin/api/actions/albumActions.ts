@@ -11,11 +11,11 @@ import { newId } from '../../lib/fileUpload';
 import { albumCreateSchema, albumUpdateSchema } from '../../lib/input/albumInput';
 import { permittedInput } from '../server/permittedInput.server';
 import { contentStateActions } from '../server/contentStateActions.server';
-import { copyFileList, writeFileList } from '../server/fileList.server';
+import { copyFileList, keepFileList, writeFileList } from '../server/fileList.server';
 import { updateVersioned } from '../server/versionedUpdate.server';
 
-// 교회앨범의 Server Action(패키지 B3) — 주보와 같은 방식: 그림은 저장할 때마다 새 묶음에 적고(writeFileList) 앨범이 그 묶음을
-// 가리키게 바꾼다. 공개 주소 번호(slug)는 DB 가 매긴다(새 글은 1000 부터). 저장하면 관리자 화면과 공개 앨범(태그)을 갱신한다.
+// 교회앨범의 Server Action(패키지 B3) — 주보와 같은 방식: 그림은 새 글 · 바뀐 저장일 때 새 묶음에 적고(writeFileList ·
+// keepFileList) 앨범이 그 묶음을 가리키게 바꾼다. 공개 주소 번호(slug)는 DB 가 매긴다(새 글은 1000 부터). 저장하면 관리자 화면과 공개 앨범(태그)을 갱신한다.
 
 const PATH = '/admin/album';
 const idSchema = z.object({ id: z.uuid() });
@@ -54,7 +54,13 @@ export const updateAlbum = async (raw: unknown): Promise<ActionResult<{ updatedA
   if (!input.ok) return input;
   const { id, updatedAt, title, categoryId, images, status } = input.data;
   const supabase = await createSupabaseServerClient();
-  const list = await writeFileList(supabase, 'album', images);
+  // 그림이 그대로면 지금 묶음을 그대로 — 제목만 고친 저장마다 묶음 · 파일 줄 · 변경 이력이 쌓이지 않게
+  const { data: current } = await supabase
+    .from('albums')
+    .select('images_list_id')
+    .eq('id', id)
+    .maybeSingle();
+  const list = await keepFileList(supabase, 'album', images, current?.images_list_id ?? null);
   if (!list.ok || !list.data) return list.ok ? fail('INTERNAL') : list;
   const res = await updateVersioned(supabase, 'albums', id, updatedAt, {
     title,
@@ -89,6 +95,8 @@ export const duplicateAlbum = async (raw: unknown): Promise<ActionResult<{ id: s
     .from('albums')
     .select('title, category_id, images_list_id')
     .eq('id', input.data.id)
+    // 휴지통에 든 글은 복제하지 않는다(화면도 휴지통에서는 [복제] 를 그리지 않는다)
+    .is('deleted_at', null)
     .maybeSingle();
   if (!source) return fail('NOT_FOUND');
   const list = await copyFileList(supabase, source.images_list_id);

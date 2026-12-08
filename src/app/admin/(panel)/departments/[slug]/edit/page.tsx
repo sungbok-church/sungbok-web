@@ -1,6 +1,9 @@
 import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { ItemEditDialog } from '@/domains/admin/components/widgets/ItemEditDialog';
-import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
+import {
+  loadMyDepartmentLimit,
+  requirePermission,
+} from '@/domains/admin/api/server/adminContext.server';
 import { loadDepartment, loadStaffRoles } from '@/domains/admin/api/server/department.server';
 import { loadWorshipGroups } from '@/domains/admin/api/server/worship.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
@@ -36,11 +39,18 @@ const departmentScreen = async (params: Params) => {
   const { slug } = await params;
   if (!isSlug(slug)) notFound();
   const supabase = await createSupabaseServerClient();
-  const [ctx, limit, dept, worship] = await Promise.all([
+  const deptRead = loadDepartment(supabase, slug);
+  const [ctx, limit, dept, worship, roles] = await Promise.all([
     requirePermission('departments', 'READ'),
-    supabase.rpc('my_department_limit'),
-    loadDepartment(supabase, slug),
+    // 왼쪽 메뉴(레이아웃)와 같은 읽기 — 한 요청 안에서 한 번
+    loadMyDepartmentLimit(),
+    deptRead,
     loadWorshipGroups(supabase),
+    // 직분은 부서와 함께 읽는다(고른 직분은 부서가 오면 — 꺼진 직분도 남기려고)
+    loadStaffRoles(
+      supabase,
+      deptRead.then(d => d?.staff.map(s => s.roleId) ?? [])
+    ),
   ]);
   // 조회만이면 보기 화면으로(홈 히어로 · 예배 시간표와 같다)
   if (!can(ctx.permissions, 'departments', 'UPDATE')) redirect(`/admin/departments/${slug}`);
@@ -58,10 +68,6 @@ const departmentScreen = async (params: Params) => {
         }
       />
     );
-  const roles = await loadStaffRoles(
-    supabase,
-    dept.staff.map(s => s.roleId)
-  );
   const name = DEPARTMENT_INFO[slug].name;
 
   return (

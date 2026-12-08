@@ -121,6 +121,8 @@ const newsVideoList = async (feed: NewsFeedKey, searchParams: SearchParams) => {
     .eq('feed', cfg.feed)
     .order(query.sort, { ascending: query.dir === 'asc' })
     .order('created_at', { ascending: false })
+    // 마지막 동점 깨기 — 같은 값이 쪽 경계에 걸려도 쪽마다 같은 순서(겹치거나 빠지지 않게)
+    .order('id', { ascending: false })
     .range(...rangeOf(query.page, query.size));
   req = query.trash ? req.not('deleted_at', 'is', null) : req.is('deleted_at', null);
   const { category, status, year } = query.filters;

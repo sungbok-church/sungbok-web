@@ -1,6 +1,6 @@
 import { loadAdminAccess } from '@/domains/admin/api/server/adminContext.server';
 import { can } from '@/domains/admin/lib/adminNav';
-import { readDeletable, readItems } from '@/domains/admin/components/widgets/ItemGroups';
+import { readItems } from '@/domains/admin/components/widgets/ItemGroups';
 import type { ItemKind } from '@/domains/admin/components/widgets/ItemGroups/itemKinds';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
 
@@ -32,10 +32,13 @@ export const ItemEditDialog = async ({
   const canDelete = can(ctx.permissions, kind, 'DELETE');
   if (!canCreate && !editable && !canDelete) return null;
 
+  // 창의 묶음만 읽는다. 지울 수 있는 줄(DB 의 deletable)은 창이 열릴 때 묻는다 — 목록을 그릴 때마다 묻지 않게(ItemEditDialogClient)
   const supabase = await createSupabaseServerClient();
-  const byGroup = await readItems(supabase, kind);
-  const items = groups.flatMap(g => byGroup.get(g.key) ?? []);
-  const deletable = canDelete ? await readDeletable(supabase, kind, items) : new Set<string>();
+  const byGroup = await readItems(
+    supabase,
+    kind,
+    groups.map(g => g.key)
+  );
 
   return (
     <ItemEditDialogClient
@@ -52,7 +55,6 @@ export const ItemEditDialog = async ({
           label: item.label,
           isActive: item.isActive,
           updatedAt: item.updatedAt,
-          deletable: deletable.has(item.id),
         })),
       }))}
     />

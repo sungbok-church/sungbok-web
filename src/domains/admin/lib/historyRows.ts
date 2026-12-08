@@ -53,7 +53,8 @@ export type HistoryFilter = {
  */
 /**
  * 홈 히어로가 «기본» 이 된 수정(set_home_hero_default)에서 LP 칸(youth_*)을 뺀다 — LP 는 사이트에 하나라 «기본» 줄에 두고,
- * 새 «기본» 이 앞 «기본» 의 값을 이어받는다. 그 줄의 값은 바뀌지만 사이트의 LP 는 그대로라 «LP 바뀜» 으로 보이면 거짓이다
+ * 새 «기본» 이 앞 «기본» 의 값을 이어받는다. 그 줄의 값은 바뀌지만 사이트의 LP 는 그대로라 «LP 바뀜» 으로 보이면 거짓이다.
+ * 2026-12-07 에 LP 가 홈 화면(home_page)으로 옮겨 home_hero 의 youth_* 칸은 없어졌다 — 그 전의 이력에만 남아 있다.
  */
 const withoutInheritedLp = (item: Item): Item => {
   if (item.table_name !== 'home_hero' || item.action !== 'UPDATE') return item;

@@ -14,30 +14,33 @@ type AuditRow = {
   actor_id: string | null;
 };
 
+const actorIdsOf = (rows: AuditRow[]) => [
+  ...new Set(rows.map(r => r.actor_id).filter((id): id is string => id !== null)),
+];
+
 /**
- * 이력 줄에 «누가» 이름을 붙인다. 이름은 `actor_names`(이력을 볼 수 있는 사람에게만 이름만 주는 DB 함수)로 한 번에 읽는다.
+ * 이력 줄에 «누가» 이름을 붙인다. 이름은 `actor_names`(이력을 볼 수 있는 사람에게만 이름만 주는 DB 함수)로 읽는다.
  * 사람이 없는 변경(예약 작업 · 가져오기 · 변경 파일)은 «시스템», 이름을 못 찾으면 «알 수 없는 사용자».
  */
-export const withActorNames = async (client: SupabaseClient<Database>, rows: AuditRow[]) => {
-  const ids = [...new Set(rows.map(r => r.actor_id).filter((id): id is string => id !== null))];
-  const { data } = ids.length > 0 ? await client.rpc('actor_names', { p_ids: ids }) : { data: [] };
-  const names = new Map((data ?? []).map(n => [n.id, n.name]));
-  return rows.map(r => ({
+const withActors = (rows: AuditRow[], actors: ReadonlyMap<string, string>) =>
+  rows.map(r => ({
     id: r.id,
     rowId: r.row_id ?? null,
     table_name: r.table_name,
     action: r.action,
     at: r.at,
     changes: r.changes,
-    actorName: r.actor_id === null ? '시스템' : (names.get(r.actor_id) ?? '알 수 없는 사용자'),
+    actorName: r.actor_id === null ? '시스템' : (actors.get(r.actor_id) ?? '알 수 없는 사용자'),
   }));
-};
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MENU_FIELDS = new Set(['menu_id', 'parent_id']);
 const GROUP_FIELDS = new Set(['group_id']);
 const USER_FIELDS = new Set(['user_id', 'handled_by', 'deleted_by']);
 const CATEGORY_FIELDS = new Set(['category_id', 'series_id']);
+/** 직분(공통코드 STAFF_ROLE) — 다음세대 담당자의 칸, 섬기는 이들 명단(members) 줄마다의 칸(ADR 0037) */
+const CODE_FIELDS = new Set(['role_id']);
+const LIST_ITEM_CODE_FIELDS = new Set(['members']);
 /** 유튜브 재생목록 id 칸(예배 영상의 카테고리 재생목록) — 채널 재생목록 이름으로 */
 const PLAYLIST_FIELDS = new Set(['playlist_id']);
 const PLAYLIST_ID = /^[A-Za-z0-9_-]{10,64}$/;
@@ -78,16 +81,44 @@ const inChunks = async <T>(
 export const referenceNames = async (
   client: SupabaseClient<Database>,
   rows: { changes: unknown }[]
-): Promise<Record<string, string>> => {
+): Promise<Record<string, string>> => (await resolveReferences(client, rows)).names;
+
+/**
+ * 변경 이력 창 — 줄마다 «누가»(withActors) + 바뀐 칸의 이름표(referenceNames)를 함께. 사람 이름(actor_names)은 한 사람 ·
+ * 바뀐 칸의 사람을 합쳐 한 번만 묻는다.
+ */
+export const withHistoryNames = async (client: SupabaseClient<Database>, rows: AuditRow[]) => {
+  const { names, people } = await resolveReferences(client, rows, actorIdsOf(rows));
+  return { items: withActors(rows, people), names };
+};
+
+/** referenceNames 의 몸 — actorIds 를 주면 그 사람들의 이름도 같은 actor_names 한 번에 읽어 people 로 돌려준다 */
+const resolveReferences = async (
+  client: SupabaseClient<Database>,
+  rows: { changes: unknown }[],
+  actorIds: readonly string[] = []
+): Promise<{ names: Record<string, string>; people: Map<string, string> }> => {
   const menus = new Set<string>();
   const groups = new Set<string>();
   const users = new Set<string>();
   const lists = new Set<string>();
   const categories = new Set<string>();
   const playlists = new Set<string>();
+  const codes = new Set<string>();
   for (const row of rows) {
     if (!row.changes || typeof row.changes !== 'object') continue;
     for (const [field, value] of Object.entries(row.changes as Record<string, unknown>)) {
+      // 명단 — 등록 · 삭제는 줄 목록, 수정은 [이전 목록, 이후 목록]. 줄마다의 role_id
+      if (LIST_ITEM_CODE_FIELDS.has(field)) {
+        const lists = Array.isArray(value) && value.every(Array.isArray) ? value : [value];
+        for (const list of lists)
+          for (const item of Array.isArray(list) ? list : [])
+            if (item && typeof item === 'object') {
+              const id = (item as { role_id?: unknown }).role_id;
+              if (typeof id === 'string' && UUID.test(id)) codes.add(id);
+            }
+        continue;
+      }
       if (PLAYLIST_FIELDS.has(field)) {
         for (const v of Array.isArray(value) ? value : [value])
           if (typeof v === 'string' && PLAYLIST_ID.test(v)) playlists.add(v);
@@ -103,7 +134,9 @@ export const referenceNames = async (
               ? lists
               : CATEGORY_FIELDS.has(field)
                 ? categories
-                : null;
+                : CODE_FIELDS.has(field)
+                  ? codes
+                  : null;
       if (!target) continue;
       for (const v of Array.isArray(value) ? value : [value])
         if (typeof v === 'string' && UUID.test(v)) target.add(v);
@@ -111,7 +144,9 @@ export const referenceNames = async (
   }
   const names: Record<string, string> = {};
   const listIds = [...lists];
-  const [menuRes, groupRes, userRes, listRes, fileRes, categoryRes, videoCategoryRes, playlistRes] =
+  // 바뀐 칸의 사람 + 이력을 남긴 사람 — 이름은 한 번에 묻는다
+  const people = [...new Set([...users, ...actorIds])];
+  const [menuRes, groupRes, userRes, listRes, categoryRes, videoCategoryRes, playlistRes, codeRes] =
     await Promise.all([
       menus.size > 0
         ? client
@@ -125,13 +160,11 @@ export const referenceNames = async (
             .select('id, name')
             .in('id', [...groups])
         : null,
-      users.size > 0 ? client.rpc('actor_names', { p_ids: [...users] }) : null,
-      lists.size > 0
-        ? inChunks(listIds, ids => client.from('file_lists').select('id').in('id', ids))
-        : null,
+      people.length > 0 ? client.rpc('actor_names', { p_ids: people }) : null,
+      // 묶음과 그 파일을 한 번에(묶음이 남아 있는지 · 장수 · 파일 이름)
       lists.size > 0
         ? inChunks(listIds, ids =>
-            client.from('files').select('list_id, original_name, sort').in('list_id', ids)
+            client.from('file_lists').select('id, files(original_name, sort)').in('id', ids)
           )
         : null,
       categories.size > 0
@@ -153,34 +186,45 @@ export const referenceNames = async (
             .select('playlist_id, title')
             .in('playlist_id', [...playlists])
         : null,
+      codes.size > 0
+        ? client
+            .from('codes')
+            .select('id, label')
+            .in('id', [...codes])
+        : null,
     ]);
   for (const m of menuRes?.data ?? []) names[m.id] = m.label ?? m.default_label;
   for (const g of groupRes?.data ?? []) names[g.id] = g.name;
-  for (const u of userRes?.data ?? []) names[u.id] = u.name;
+  const personNames = new Map((userRes?.data ?? []).map(u => [u.id, u.name]));
+  for (const id of users) {
+    const name = personNames.get(id);
+    if (name !== undefined) names[id] = name;
+  }
   for (const c of categoryRes?.data ?? []) names[c.id] = c.label;
   for (const c of videoCategoryRes?.data ?? []) names[c.id] ??= c.name;
   for (const p of playlistRes?.data ?? []) names[p.playlist_id] = p.title;
-  // 예약 작업이 지운(주인 없는 지 하루 넘은) 앞 묶음은 남아 있지 않다
-  const alive = new Set((listRes?.data ?? []).map(l => l.id));
+  for (const c of codeRes?.data ?? []) names[c.id] = c.label;
+  // 예약 작업이 지운(주인 없는 지 하루 넘은) 앞 묶음은 남아 있지 않다(목록에 없다).
   // 장수와 앞 두 파일 이름 — 같은 장수로 바꿔 끼운 것도 이력에서 다르게 보인다
-  const files = new Map<string, { name: string; sort: number }[]>();
-  for (const f of fileRes?.data ?? [])
-    files.set(f.list_id, [
-      ...(files.get(f.list_id) ?? []),
-      { name: f.original_name, sort: f.sort },
-    ]);
+  const files = new Map(
+    (listRes?.data ?? []).map(l => [
+      l.id,
+      (l.files ?? []).map(f => ({ name: f.original_name, sort: f.sort })),
+    ])
+  );
   for (const id of listIds) {
-    if (!alive.has(id)) {
+    const found = files.get(id);
+    if (!found) {
       names[id] = '파일 정리됨';
       continue;
     }
-    const list = (files.get(id) ?? []).sort((a, b) => a.sort - b.sort).map(f => f.name);
+    const list = [...found].sort((a, b) => a.sort - b.sort).map(f => f.name);
     const head = list.slice(0, 2).join(', ');
     names[id] = list.length
       ? `파일 ${list.length}개(${head}${list.length > 2 ? ` 외 ${list.length - 2}` : ''})`
       : '파일 0개';
   }
-  return names;
+  return { names, people: personNames };
 };
 
 /** 사람 id 들의 이름(등록 · 수정한 사람 표시). 이력을 볼 수 없는 사람에게는 빈 표 — 화면은 시각만 보인다. */

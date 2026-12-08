@@ -17,12 +17,15 @@ const NEW_LIST = '0190a0b0-0000-7000-8000-0000000000d1';
 const m = vi.hoisted(() => ({
   allowed: new Set<string>(),
   write: vi.fn(),
+  keep: vi.fn(),
   copy: vi.fn(),
   versioned: vi.fn(),
   insert: vi.fn(),
   setTrashed: vi.fn(),
   purgeRow: vi.fn(),
   source: null as null | Record<string, unknown>,
+  // 원본을 읽을 때 건 is 조건(휴지통 빼기)
+  sourceIs: [] as unknown[][],
   updateTag: vi.fn(),
   revalidatePath: vi.fn(),
 }));
@@ -34,7 +37,11 @@ vi.mock('../server/adminContext.server', () => ({
   ),
   NO_PERMISSION: { ok: false, error: { code: 'NO_PERMISSION', message: '권한이 없습니다.' } },
 }));
-vi.mock('../server/fileList.server', () => ({ writeFileList: m.write, copyFileList: m.copy }));
+vi.mock('../server/fileList.server', () => ({
+  writeFileList: m.write,
+  keepFileList: m.keep,
+  copyFileList: m.copy,
+}));
 vi.mock('../server/versionedUpdate.server', () => ({ updateVersioned: m.versioned }));
 vi.mock('../server/contentState.server', () => ({
   setTrashed: m.setTrashed,
@@ -45,7 +52,11 @@ vi.mock('@/shared/api/supabase/serverClient.server', () => ({
     from: () => ({
       insert: async (row: unknown) => m.insert(row),
       select: () => {
-        const c = { eq: () => c, maybeSingle: async () => ({ data: m.source, error: null }) };
+        const c = {
+          eq: () => c,
+          is: (...a: unknown[]) => (m.sourceIs.push(a), c),
+          maybeSingle: async () => ({ data: m.source, error: null }),
+        };
         return c;
       },
     }),
@@ -65,6 +76,7 @@ const input = { title: '여름성경학교', categoryId: CAT, images: [image], s
 beforeEach(() => {
   m.allowed = new Set(['CREATE', 'UPDATE', 'DELETE', 'PURGE'].map(a => `album:${a}`));
   m.write.mockResolvedValue({ ok: true, data: { listId: NEW_LIST } });
+  m.keep.mockResolvedValue({ ok: true, data: { listId: NEW_LIST } });
   m.copy.mockResolvedValue({ ok: true, data: { listId: NEW_LIST } });
   m.versioned.mockResolvedValue({ ok: true, data: { updatedAt: 't2' }, message: '저장했습니다.' });
   m.insert.mockResolvedValue({ error: null });
@@ -104,8 +116,16 @@ describe('createAlbum', () => {
 });
 
 describe('updateAlbum', () => {
-  it('새 묶음에 적은 뒤 열었을 때의 수정 시각으로 바꿔 끼운다', async () => {
+  it('그림이 바뀌었을 때만 새 묶음에 적고(지금 묶음과 비교) 열었을 때의 수정 시각으로 바꿔 끼운다', async () => {
     const res = await updateAlbum({ ...input, id: ID, updatedAt: 't1', status: 'DRAFT' });
+    // 제목만 고친 저장마다 묶음 · 파일 줄 · 변경 이력이 쌓이지 않게 — 지금 묶음(LIST)을 넘긴다
+    expect(m.keep).toHaveBeenCalledWith(
+      expect.anything(),
+      'album',
+      [expect.objectContaining({ path: image.path })],
+      LIST
+    );
+    expect(m.write).not.toHaveBeenCalled();
     expect(m.versioned).toHaveBeenCalledWith(expect.anything(), 'albums', ID, 't1', {
       title: '여름성경학교',
       category_id: CAT,
@@ -145,6 +165,11 @@ describe('휴지통 · 복구 · 완전 삭제', () => {
 });
 
 describe('duplicateAlbum', () => {
+  it('휴지통에 든 글은 복제하지 않는다(원본을 휴지통 밖에서만 찾는다)', async () => {
+    m.sourceIs = [];
+    await duplicateAlbum({ id: ID });
+    expect(m.sourceIs).toContainEqual(['deleted_at', null]);
+  });
   it('제목 · 분류 · 그림(같은 파일을 가리키는 새 묶음)을 복사한 임시저장', async () => {
     const res = await duplicateAlbum({ id: ID });
     expect(m.copy).toHaveBeenCalledWith(expect.anything(), LIST);

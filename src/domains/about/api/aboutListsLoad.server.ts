@@ -1,5 +1,7 @@
 // 섬기는 이들 · 양육·훈련 읽기(2026-12-07 — DB staff_page · training_page 한 줄씩). 공개 키로 서버에서만 읽고 서버 캐시에 태그를
 // 달아 관리자가 저장하면 바로 바뀐다. 운영 중 다시 그리다 못 읽으면 직전 페이지를 유지하고, 처음부터 못 읽으면 기본값(코드의 값).
+// 섬기는 이들의 직분 이름 · 순서는 공통코드 STAFF_ROLE 에서 함께 읽는다(꺼진 코드도 — 명단이 가리키면 보인다). «코드 관리» 에서
+// 직분을 고치면 같은 태그를 지운다(itemActions).
 import 'server-only';
 
 import { loadForPage } from '@/shared/api/loadForPage.server';
@@ -9,19 +11,27 @@ import { createSupabaseReadClient } from '@/shared/api/supabase/readClient.serve
 import { cacheLife, cacheTag } from 'next/cache';
 
 import { STAFF_TAG, TRAINING_TAG } from './aboutTags';
-import { STAFF_DEFAULTS, type StaffFileRow, type StaffMemberData, staffMembers } from './staff';
+import {
+  STAFF_DEFAULTS,
+  type StaffFileRow,
+  type StaffMemberData,
+  type StaffRoleDef,
+  staffMembers,
+} from './staff';
 import { type Stage, TRAINING_DEFAULTS, trainingStages } from './training';
 
 type Res<T> = { data: T | null; error: { message: string } | null };
 
-/** 읽은 결과 → 명단. 줄이 없으면(옮기기 전) 기본값, 오류는 던진다. 빈 명단은 빈 명단 그대로 */
+/** 읽은 결과(명단 · 직분) → 명단. 줄이 없으면(옮기기 전) 기본값, 오류는 던진다. 빈 명단은 빈 명단 그대로 */
 export const staffFrom = (
   res: Res<{ members: unknown; photos: { files: StaffFileRow[] } | null }>,
+  roles: Res<StaffRoleDef[]>,
   baseUrl: string
 ): StaffMemberData[] => {
   if (res.error) throw new Error(`섬기는 이들을 읽지 못했습니다: ${res.error.message}`);
+  if (roles.error) throw new Error(`섬기는 이들의 직분을 읽지 못했습니다: ${roles.error.message}`);
   return res.data
-    ? staffMembers(res.data.members, res.data.photos?.files ?? [], baseUrl)
+    ? staffMembers(res.data.members, roles.data ?? [], res.data.photos?.files ?? [], baseUrl)
     : STAFF_DEFAULTS;
 };
 
@@ -35,11 +45,19 @@ const readStaff = async (): Promise<StaffMemberData[]> => {
   const env = readSupabaseEnv();
   const client = env ? createSupabaseReadClient() : null;
   if (!env || !client) return STAFF_DEFAULTS;
-  const res = await client
-    .from('staff_page')
-    .select('members, photos:file_lists(files(path, kind, width, height, variants))')
-    .maybeSingle();
-  return staffFrom(res, env.url);
+  const [res, roles] = await Promise.all([
+    client
+      .from('staff_page')
+      .select('members, photos:file_lists(files(path, kind, width, height, variants))')
+      .maybeSingle(),
+    client
+      .from('codes')
+      .select('id, code, label')
+      .eq('group_key', 'STAFF_ROLE')
+      .order('sort')
+      .order('created_at'),
+  ]);
+  return staffFrom(res, roles, env.url);
 };
 
 const readTraining = async (): Promise<Stage[]> => {

@@ -1,16 +1,15 @@
 import { MissingItem } from '@/domains/admin/components/features/MissingItem';
-import { loadAdminNav, requirePermission } from '@/domains/admin/api/server/adminContext.server';
+import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { loadAdminBrand } from '@/domains/admin/api/server/brand.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
 import { DetailList } from '@/domains/admin/components/features/Detail/DetailList';
 import { RecordMeta } from '@/domains/admin/components/features/Detail/RecordMeta';
-import { HistorySheet } from '@/domains/admin/components/features/HistorySheet';
 import { IntentLink as Link } from '@/domains/admin/components/features/IntentLink';
-import { PageHeader } from '@/domains/admin/components/features/PageHeader';
+import { ScreenHeader, ScreenHistory } from '@/domains/admin/components/features/AdminSession';
 import { DetailScreenSkeleton } from '@/domains/admin/components/features/ScreenSkeleton';
 import { BrandPreview } from '@/domains/admin/components/widgets/BrandPreview';
-import { can, screenLabel } from '@/domains/admin/lib/adminNav';
+import { can } from '@/domains/admin/lib/adminNav';
 import { MEDIA_BUCKET } from '@/domains/admin/lib/fileUpload';
 import { readSupabaseEnv } from '@/shared/api/supabase/env';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
@@ -30,14 +29,12 @@ export default function AdminBrandPage() {
 
 const brandView = async () => {
   const supabase = await createSupabaseServerClient();
-  const [ctx, nav, brand] = await Promise.all([
+  const [ctx, brand] = await Promise.all([
     requirePermission('brand', 'READ'),
-    loadAdminNav(),
     loadAdminBrand(supabase),
   ]);
   if (!brand) return <MissingItem back={{ href: '/admin', label: '대시보드로' }} />;
   const names = await actorNameMap(supabase, [brand.createdBy, brand.updatedBy]);
-  const title = screenLabel(nav, 'brand', '로고 · 파비콘');
   const baseUrl = readSupabaseEnv()?.url ?? '';
   const urlOf = (items: typeof brand.logo) =>
     items[0] ? storagePublicUrl(baseUrl, MEDIA_BUCKET, items[0].path) : null;
@@ -46,12 +43,19 @@ const brandView = async () => {
 
   return (
     <>
-      <PageHeader
-        title={title}
+      {/* 제목 · 이력 창 이름은 메뉴 관리에서 바꾼 이름 — 틀이 받은 메뉴로(서버가 메뉴를 다시 읽지 않는다) */}
+      <ScreenHeader
+        menuKey="brand"
+        fallback="로고 · 파비콘"
         actions={
           <>
             {can(ctx.permissions, 'brand', 'HISTORY') && (
-              <HistorySheet table="site_brand" rowId={brand.id} subject={title} />
+              <ScreenHistory
+                menuKey="brand"
+                fallback="로고 · 파비콘"
+                table="site_brand"
+                rowId={brand.id}
+              />
             )}
             {can(ctx.permissions, 'brand', 'UPDATE') && (
               <Button

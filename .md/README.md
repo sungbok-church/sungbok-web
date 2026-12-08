@@ -80,7 +80,9 @@
     ├── 0032-worship-schedule-db.md
     ├── 0033-home-hero-versions-and-site-brand.md
     ├── 0034-menu-categories-from-admin.md
-    └── 0035-admin-menu-follows-site.md
+    ├── 0035-admin-menu-follows-site.md
+    ├── 0036-audit-log-retention-two-years.md
+    └── 0037-staff-role-from-common-code.md
 ```
 
 향후 추가될 카테고리(빈 폴더는 미리 만들지 않음):
@@ -182,6 +184,8 @@
 - [0033-home-hero-versions-and-site-brand.md](decisions/0033-home-hero-versions-and-site-brand.md) — 2026-12-01 — 홈 히어로를 여러 모습으로(«기본» + 기간, LP 는 «기본» 의 것) · 로고 · 파비콘을 설정 한 줄(`site_brand`)로
 - [0034-menu-categories-from-admin.md](decisions/0034-menu-categories-from-admin.md) — 2026-12-02 — 메뉴(상위)는 코드 + 덮어쓰기 그대로, 메뉴 안의 분류는 DB 정본 · 종류를 갖는다. 관리자에서 새로 더하는 것은 화면이 있는 종류만(이번엔 예배 › 영상). ADR 0026 «코드에 없는 줄 무시» · 0028 «메뉴는 지우지 않는다» 를 바꿈. **제안(승인 대기)**
 - [0035-admin-menu-follows-site.md](decisions/0035-admin-menu-follows-site.md) — 2026-12-07 — 관리자 왼쪽 메뉴를 홈페이지 구조로(대시보드 = 홈페이지 지도, 권한 있는 메뉴만), 홈페이지의 사진 · 글 · 영상은 모두 관리자에서(같은 내용은 한 곳에서), 권한 구조(그룹 × 메뉴 × 기능 + 담당 부서)는 그대로 · 화면만 «없음 / 보기 / 관리» 3단계
+- [0036-audit-log-retention-two-years.md](decisions/0036-audit-log-retention-two-years.md) — 2026-12-08 — 변경 이력(엑셀 받기 기록 포함)은 2년 보관, 매일 정리(`purge_expired`)가 지운다. 무기한 · 1년 · 글과 함께 지우기 탈락
+- [0037-staff-role-from-common-code.md](decisions/0037-staff-role-from-common-code.md) — 2026-12-08 — 섬기는 이들 명단의 직분을 공통코드 STAFF_ROLE id(`role_id`)로 — 다음세대 담당자와 같은 모양, 이름 · 순서는 코드 관리에서. 운영 명단은 초기 행이 한 번 옮긴다. 원로 · 담임목사 자리 · 파비콘 출처는 enum
 
 ## 컨벤션
 

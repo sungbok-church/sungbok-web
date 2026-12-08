@@ -94,11 +94,11 @@ select is(
   '두 재생목록에 있는 영상은 한 줄(값은 앞 목록) — 든 재생목록은 모두 남긴다(카테고리를 가른다)'
 );
 
--- 옛 코드(두 인자 — 재생목록 없는 줄)로 받으면 받아 둔 재생목록을 그대로 둔다(카테고리가 비지 않게)
+-- 재생목록 없는 줄로 받으면 받아 둔 재생목록을 그대로 둔다(카테고리가 비지 않게). 옛 두 인자 함수는 2026-12-08 지웠다
 select public.replace_youtube_videos('t-page', '[
   {"video_id": "ccccccccccc", "position": 0, "title": "앞 목록(새 제목)", "thumbnail": "t", "poster": "p"},
   {"video_id": "ddddddddddd", "position": 1, "title": "뒤 목록", "thumbnail": "t", "poster": "p"}
-]'::jsonb);
+]'::jsonb, '{}'::jsonb);
 select is(
   (select array_agg(video_id || ':' || array_to_string(playlist_ids, ',') || ':' || title order by video_id)
      from public.youtube_videos where page = 't-page'),

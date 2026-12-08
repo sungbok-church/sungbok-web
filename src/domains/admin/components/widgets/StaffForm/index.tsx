@@ -1,7 +1,7 @@
 'use client';
 
 import { saveStaff } from '@/domains/admin/api/actions/aboutListsActions';
-import type { StaffMemberRow } from '@/domains/admin/api/server/aboutLists.server';
+import type { StaffMemberRow, StaffRoleTab } from '@/domains/admin/api/server/aboutLists.server';
 import {
   applyServerErrors,
   DraftNotice,
@@ -19,73 +19,72 @@ import { tabForErrors } from '@/domains/admin/lib/errorTab';
 import { MAX_STAFF, memberSchema } from '@/domains/admin/lib/input/aboutListsInput';
 import { notifyResult } from '@/domains/admin/lib/notify';
 import type { PreviewPayload, PreviewTarget } from '@/domains/admin/lib/preview';
-import { STAFF_ROLE_LABEL, STAFF_ROLES, type StaffRole } from '@/domains/about/api/staff';
 import { Card, CardContent, CardHeader } from '@/shared/components/ui/card';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/shared/components/ui/field';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs';
 import { useForm, useStore } from '@tanstack/react-form';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { z } from 'zod';
 
-/** 폼 값 — 직함마다 한 칸(탭). 저장할 때 목사 → 전도사 → 간사 순서로 이어 붙인다 */
-type Values = Record<StaffRole, StaffMemberRow[]>;
+/** 폼 값 — 직분(공통코드 id)마다 한 칸(탭). 저장할 때 탭 순서(코드 순서)로 이어 붙인다 */
+type Values = Record<string, StaffMemberRow[]>;
 
-const formSchema = z.object(
-  Object.fromEntries(STAFF_ROLES.map(r => [r, z.array(memberSchema)])) as Record<
-    StaffRole,
-    z.ZodArray<typeof memberSchema>
-  >
-);
-const asRole = (t: unknown): StaffRole =>
-  STAFF_ROLES.includes(t as StaffRole) ? (t as StaffRole) : 'PASTOR';
-/** 칸 이름의 첫 마디가 곧 직함(탭) */
-const tabOfField = (root: string): StaffRole => asRole(root);
 const newKey = () => `new-${crypto.randomUUID()}`;
 /** 한 직함의 줄 수 한도 — 모두 합쳐 MAX_STAFF 를 넘지 않게 화면은 직함마다 30 */
 const MAX_PER_ROLE = 30;
 
 /**
- * 섬기는 이들 고치기(2026-12-07 — ADR 0035 · 설계 2026-12-07 3.5, C안). 왼쪽은 고치는 값 그대로의 명단, 오른쪽은 직함 탭(목사 ·
- * 전도사 · 간사) — 사람마다 이름 · 담당(줄마다) · 사진 · 순서 · 더하기 · 빼기. 사진을 올리지 않은 사람은 처음 홈페이지 사진(있으면).
- * 맨 위 담임목사 칸은 «원로 · 담임목사» 에서 고친다. 설정이라 저장하면 바로 공개된다.
+ * 섬기는 이들 고치기(2026-12-07 — ADR 0035 · 설계 2026-12-07 3.5, C안). 왼쪽은 고치는 값 그대로의 명단, 오른쪽은 직분 탭(공통코드
+ * STAFF_ROLE — 켜진 직분과, 꺼졌어도 명단이 가리키는 직분. 2026-12-08) — 사람마다 이름 · 담당(줄마다) · 사진 · 순서 · 더하기 · 빼기.
+ * 사진을 올리지 않은 사람은 처음 홈페이지 사진(있으면). 맨 위 담임목사 칸은 «원로 · 담임목사» 에서 고친다. 설정이라 저장하면 바로
+ * 공개된다. 직분이 하나 이상일 때만 그린다(없으면 화면이 안내).
  */
 export const StaffForm = ({
   userId,
   updatedAt,
   initial,
+  roles,
 }: {
   userId: string;
   updatedAt: string;
   initial: StaffMemberRow[];
+  roles: StaffRoleTab[];
 }) => {
+  const ids = useMemo(() => roles.map(r => r.id), [roles]);
+  const formSchema = useMemo(
+    () => z.object(Object.fromEntries(ids.map(id => [id, z.array(memberSchema)]))),
+    [ids]
+  );
+  const asRole = (t: unknown): string => (ids.includes(t as string) ? (t as string) : ids[0]);
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const onBusy = useCallback(
     (key: string) => (b: boolean) =>
       setBusy(prev => (prev[key] === b ? prev : { ...prev, [key]: b })),
     []
   );
-  const [tab, setTab] = useState<StaffRole>('PASTOR');
+  const [tab, setTab] = useState<string>(ids[0]);
   const form = useForm({
     defaultValues: Object.fromEntries(
-      STAFF_ROLES.map(r => [r, initial.filter(m => m.role === r)])
+      ids.map(id => [id, initial.filter(m => m.roleId === id)])
     ) as Values,
     validators: {
       onSubmit: ({ value }) => {
-        const result = zodFormValidator(formSchema, { nested: STAFF_ROLES })({ value });
-        const open = tabForErrors(Object.keys(result?.fields ?? {}), tab, tabOfField);
+        const result = zodFormValidator(formSchema, { nested: ids })({ value });
+        // 칸 이름의 첫 마디가 곧 직분(탭)
+        const open = tabForErrors(Object.keys(result?.fields ?? {}), tab, asRole);
         if (open) setTab(open);
         return result;
       },
     },
     onSubmit: async ({ value }) => {
-      const result = await saveStaff({ members: STAFF_ROLES.flatMap(r => value[r]), updatedAt });
+      const result = await saveStaff({ members: ids.flatMap(id => value[id] ?? []), updatedAt });
       if (!result.ok) applyServerErrors(result, serverFieldError(form));
       else life.finish(value, '/admin/staff');
       notifyResult(result);
     },
   });
   const values = useStore(form.store, s => s.values);
-  const all = STAFF_ROLES.flatMap(r => values[r]);
+  const all = ids.flatMap(id => values[id] ?? []);
   // 지금 화면에 있는 줄만 센다 — 올리는 중에 그 사람을 빼도 저장이 막힌 채 남지 않게
   const uploading = all.some(m => busy[m.key]);
   const life = useContentFormLifecycle<Values>({
@@ -101,8 +100,9 @@ export const StaffForm = ({
   const payload: PreviewPayload = {
     menu: 'staff',
     values: {
+      roles: roles.map(r => ({ id: r.id, label: r.label })),
       members: all.map(m => ({
-        role: m.role,
+        roleId: m.roleId,
         name: m.name,
         duties: m.duties,
         photo: m.photo[0] ?? null,
@@ -125,7 +125,7 @@ export const StaffForm = ({
           onDiscard={draft.discard}
           onRestore={() =>
             draft.restore(saved => {
-              for (const r of STAFF_ROLES) if (saved[r]) form.setFieldValue(r, saved[r]);
+              for (const id of ids) if (saved[id]) form.setFieldValue(id, saved[id]);
             })
           }
         />
@@ -133,38 +133,44 @@ export const StaffForm = ({
       <EditWithPreview
         payload={payload}
         title="섬기는 이들 미리보기"
-        target={`staff-${tab.toLowerCase()}` as PreviewTarget}
+        target={`staff-${tab}` satisfies PreviewTarget}
         stickyPreview
       >
         <Card>
           <Tabs value={tab} onValueChange={t => setTab(asRole(t))}>
             <CardHeader>
-              <TabsList className="w-full">
-                {STAFF_ROLES.map(r => (
-                  <TabsTrigger key={r} value={r}>
-                    {STAFF_ROLE_LABEL[r]} {values[r].length}
+              <TabsList className="w-full flex-wrap group-data-horizontal/tabs:h-auto">
+                {roles.map(r => (
+                  <TabsTrigger key={r.id} value={r.id}>
+                    {r.label} {values[r.id]?.length ?? 0}
                   </TabsTrigger>
                 ))}
               </TabsList>
             </CardHeader>
             <CardContent>
-              {STAFF_ROLES.map(role => (
+              {roles.map(({ id: role, label, active }) => (
                 // 탭을 옮겨도 칸이 남아 있게(keepMounted) — 올리는 중인 사진 · 고치던 글이 사라지지 않게
                 <TabsContent key={role} value={role} keepMounted>
                   <form.Field name={role} mode="array">
                     {list => (
                       <>
+                        {!active && (
+                          <p className="text-muted-foreground m-0 mb-4 text-sm">
+                            «코드 관리» 에서 끈 직분입니다. 홈페이지에는 이 명단이 있는 동안
+                            보입니다.
+                          </p>
+                        )}
                         {list.state.value.length === 0 && (
                           <p className="text-muted-foreground m-0 mb-4 text-sm">
-                            {STAFF_ROLE_LABEL[role]}가 없으면 홈페이지에 이 직함이 보이지 않습니다.
+                            사람이 없으면 홈페이지에 이 직분이 보이지 않습니다.
                           </p>
                         )}
                         <RowList
                           rows={list.state.value}
                           nameOf={r => r.name}
-                          noun={STAFF_ROLE_LABEL[role]}
+                          noun={label}
                           idPrefix={`staff-${role}`}
-                          addLabel={`${STAFF_ROLE_LABEL[role]} 더하기`}
+                          addLabel={`${label} 더하기`}
                           max={Math.min(
                             MAX_PER_ROLE,
                             MAX_STAFF - all.length + list.state.value.length
@@ -177,7 +183,7 @@ export const StaffForm = ({
                           onAdd={() =>
                             list.pushValue({
                               key: newKey(),
-                              role,
+                              roleId: role,
                               name: '',
                               duties: '',
                               photo: [],

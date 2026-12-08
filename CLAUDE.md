@@ -36,6 +36,7 @@ Next.js 15 (App Router) + TypeScript + Tailwind CSS 4 기반 교회 웹사이트
 완성된 UI는 루트 [DESIGN.md](DESIGN.md) 의 바(토큰 규율·카피 톤·모션 바·한글 타이포·a11y·subtraction)에 맞춰 점검합니다. 3단으로 자동화돼 있습니다:
 - **커밋 직전**: `pnpm design:lint --diff` 가 신규 색 하드코딩을 차단(레거시는 `.design-lint-baseline` 으로 grandfather, 토큰 없는 1회성은 같은 라인에 `/* design-lint-ignore: 사유 */`). 전체 리포트는 `pnpm design:lint`.
 - **작업 종료**: UI 변경이 임계를 넘으면 [.claude/hooks/auto-design-review.sh](.claude/hooks/auto-design-review.sh) 가 `/design-qa`(또는 `design-reviewer` 서브에이전트) 실행을 권유.
+- **리뷰 횟수**: 한 작업(마지막 커밋 뒤)에 코드 리뷰 · 디자인 QA · 코덱스를 합쳐 상한(이 컴퓨터는 `.claude/review-max.local` = 2)까지. 🟡 · 🔵 를 고친 뒤에는 같은 리뷰를 다시 돌리지 않는다. **🔴 가 나와 고쳤으면 횟수를 0으로 돌려 다시 상한까지 리뷰한다** — [review-cap.sh](.claude/hooks/review-cap.sh) 가 리뷰어 결과 끝의 `CRITICAL: <🔴 개수>` 로 센다(리뷰어 서브에이전트로 돌려야 읽힌다).
 - **승격 마일스톤**: 프리뷰 승자를 정식 위젯으로 올린 직후, gstack `/design-review` 로 라이브 감사(런타임 모션·대비 확정). 시점은 prototype-preview §E 참조.
 
 ### 중요 의사결정 기록

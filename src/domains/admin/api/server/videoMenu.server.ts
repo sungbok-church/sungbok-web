@@ -24,22 +24,17 @@ export const loadVideoParent = async (db: Db, key: string) => {
 export const loadVideoMenu = async (db: Db, id: string): Promise<VideoMenuValues | null> => {
   // 주소의 id 가 uuid 모양이 아니면 DB 오류(오류 화면) 대신 없는 화면으로
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return null;
-  const { data, error } = await db
+  // 상위 메뉴 쪽에서 그 분류 하나만 딸려 읽는다(한 번에) — 메뉴 표가 자기를 가리키는 두 칸 키라 분류 → 상위로는 묶어 읽지 못한다
+  // (PostgREST 는 자기 참조의 위쪽 관계를 만들지 않는다). 상위 → 아래(menus)는 된다
+  const { data: parent, error } = await db
     .from('menus')
-    .select('id, parent_id, path, label, default_label, is_locked, updated_at')
-    .eq('id', id)
-    .eq('kind', 'VIDEO')
+    .select('key, path, menus!inner(id, path, label, default_label, is_locked, updated_at)')
+    .eq('menus.id', id)
+    .eq('menus.kind', 'VIDEO')
     .maybeSingle();
   if (error) throw new Error(`영상 분류를 읽지 못했습니다: ${error.message}`);
-  if (!data?.path || !data.parent_id) return null;
-  // 상위 메뉴는 따로 — 메뉴 표가 자기 자신을 가리키는 두 칸 키라 한 번에 묶어 읽기가 모호하다
-  const { data: parent, error: parentError } = await db
-    .from('menus')
-    .select('key, path')
-    .eq('id', data.parent_id)
-    .maybeSingle();
-  if (parentError) throw new Error(`상위 메뉴를 읽지 못했습니다: ${parentError.message}`);
-  if (!parent?.path) return null;
+  const data = parent?.menus[0];
+  if (!parent?.path || !data?.path) return null;
   return {
     id: data.id,
     updatedAt: data.updated_at,

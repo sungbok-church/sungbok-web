@@ -1,13 +1,16 @@
-import { loadAdminNav, requirePermission } from '@/domains/admin/api/server/adminContext.server';
+import {
+  loadMyDepartmentLimit,
+  requirePermission,
+} from '@/domains/admin/api/server/adminContext.server';
 import { loadWorshipGroups } from '@/domains/admin/api/server/worship.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
-import { PageHeader } from '@/domains/admin/components/features/PageHeader';
+import { ScreenHeader } from '@/domains/admin/components/features/AdminSession';
 import { FormScreenSkeleton } from '@/domains/admin/components/features/ScreenSkeleton';
 import {
   type WorshipGroup,
   WorshipScheduleForm,
 } from '@/domains/admin/components/widgets/WorshipScheduleForm';
-import { can, screenLabel } from '@/domains/admin/lib/adminNav';
+import { can } from '@/domains/admin/lib/adminNav';
 import { DEPARTMENT_INFO } from '@/domains/next-generation/config/departmentInfo';
 import { DEPARTMENT_SLUGS, fromDbSlug } from '@/domains/next-generation/config/departmentSlug';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
@@ -24,10 +27,10 @@ export default function AdminWorshipEditPage() {
 
 const worshipScreen = async () => {
   const supabase = await createSupabaseServerClient();
-  const [ctx, nav, limit, groups] = await Promise.all([
+  const [ctx, limit, groups] = await Promise.all([
     requirePermission('worship', 'READ'),
-    loadAdminNav(),
-    supabase.rpc('my_department_limit'),
+    // 왼쪽 메뉴(레이아웃)와 같은 읽기 — 한 요청 안에서 한 번
+    loadMyDepartmentLimit(),
     loadWorshipGroups(supabase),
   ]);
   if (!can(ctx.permissions, 'worship', 'UPDATE')) redirect('/admin/worship');
@@ -42,7 +45,7 @@ const worshipScreen = async () => {
   ];
   return (
     <>
-      <PageHeader title={screenLabel(nav, 'worship', '예배 시간표')} />
+      <ScreenHeader menuKey="worship" fallback="예배 시간표" />
       <WorshipScheduleForm groups={list} cancelHref="/admin/worship" />
     </>
   );

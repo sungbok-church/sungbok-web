@@ -1,11 +1,11 @@
 import { MissingItem } from '@/domains/admin/components/features/MissingItem';
-import { loadAdminNav, requirePermission } from '@/domains/admin/api/server/adminContext.server';
+import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { loadAdminTraining } from '@/domains/admin/api/server/aboutLists.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
-import { PageHeader } from '@/domains/admin/components/features/PageHeader';
+import { ScreenHeader } from '@/domains/admin/components/features/AdminSession';
 import { FormScreenSkeleton } from '@/domains/admin/components/features/ScreenSkeleton';
 import { TrainingForm } from '@/domains/admin/components/widgets/TrainingForm';
-import { can, screenLabel } from '@/domains/admin/lib/adminNav';
+import { can } from '@/domains/admin/lib/adminNav';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
 import { redirect } from 'next/navigation';
 
@@ -19,16 +19,15 @@ export default function Page() {
 
 const screen = async () => {
   const supabase = await createSupabaseServerClient();
-  const [ctx, nav, page] = await Promise.all([
+  const [ctx, page] = await Promise.all([
     requirePermission('training', 'READ'),
-    loadAdminNav(),
     loadAdminTraining(supabase),
   ]);
   if (!can(ctx.permissions, 'training', 'UPDATE')) redirect('/admin/training');
   if (!page) return <MissingItem back={{ href: '/admin', label: '대시보드로' }} />;
   return (
     <>
-      <PageHeader title={screenLabel(nav, 'training', '양육·훈련')} />
+      <ScreenHeader menuKey="training" fallback="양육·훈련" />
       <TrainingForm
         key={page.updatedAt}
         userId={ctx.user.id}

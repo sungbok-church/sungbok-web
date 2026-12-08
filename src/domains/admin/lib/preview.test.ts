@@ -68,7 +68,14 @@ describe('readPreviewMessage', () => {
 
 describe('readPreviewMessage — 고치는 자리로 미리보기를 옮기기(수정 화면 C안의 탭)', () => {
   it('정한 자리 이름만 받는다(맨 위 · 부서의 정보 · 사진 · 새가족 안내의 등록 절차 · 과정 — LP 는 홈 화면으로 옮겨 없다)', () => {
-    for (const target of ['info', 'photos', 'steps', 'course', 'staff-evangelist', 'stage-2'])
+    for (const target of [
+      'info',
+      'photos',
+      'steps',
+      'course',
+      'staff-0190a0b0-0000-7000-8000-0000000000c1',
+      'stage-2',
+    ])
       expect(
         readPreviewMessage({ origin: ORIGIN, data: { type: PREVIEW_SCROLL, target } }, ORIGIN)
       ).toEqual({ type: PREVIEW_SCROLL, target });
@@ -81,6 +88,13 @@ describe('readPreviewMessage — 고치는 자리로 미리보기를 옮기기(�
     expect(
       readPreviewMessage({ origin: ORIGIN, data: { type: PREVIEW_SCROLL, target: 'body' } }, ORIGIN)
     ).toBeNull();
+  });
+
+  it('섬기는 이들의 자리는 직분(공통코드) id 마다 — 모양이 틀린 이름은 받지 않는다', () => {
+    for (const target of ['staff-', 'staff-"]', `staff-${'a'.repeat(65)}`, 'staff-a b'])
+      expect(
+        readPreviewMessage({ origin: ORIGIN, data: { type: PREVIEW_SCROLL, target } }, ORIGIN)
+      ).toBeNull();
   });
 });
 

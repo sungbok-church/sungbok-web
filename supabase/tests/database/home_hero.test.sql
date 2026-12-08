@@ -11,8 +11,8 @@ select v.id, m.id from (values
   ('00000000-0000-7000-8000-00000000c002'::uuid),
   ('00000000-0000-7000-8000-00000000c003'::uuid)
 ) as v(id) join public.menus m on m.area = 'ADMIN' and m.key = 'home-hero';
-insert into public.home_hero (id, name, is_default, photo_list_id, youth_title) values
-  ('00000000-0000-7000-8000-00000000c101', '기본', true, '00000000-0000-7000-8000-00000000c001', '지금 LP');
+insert into public.home_hero (id, name, is_default, photo_list_id) values
+  ('00000000-0000-7000-8000-00000000c101', '기본', true, '00000000-0000-7000-8000-00000000c001');
 
 select throws_ok(
   $$insert into public.home_hero (name, is_default, photo_list_id) values ('둘째 기본', true, '00000000-0000-7000-8000-00000000c002')$$,
@@ -94,21 +94,15 @@ select is(
   '새 «기본» 은 하나뿐이고 기간이 지워진다'
 );
 select is(
-  (select youth_title from public.home_hero where is_default),
-  '지금 LP',
-  '새 «기본» 이 앞 «기본» 의 LP 를 이어받는다(LP 는 사이트에 하나)'
-);
--- 이어받기와 «기본» 올리기가 한 건 — 이력 화면이 이어받은 LP 를 «LP 바뀜» 으로 보이지 않게 뺄 수 있다(historyRows)
-select is(
   (select count(*)::int from public.audit_log
     where table_name = 'home_hero' and row_id = '00000000-0000-7000-8000-00000000c102' and action = 'UPDATE'),
   1,
   '«기본으로 정하기» 는 새 «기본» 의 이력을 한 건만 남긴다'
 );
 select ok(
-  (select changes ? 'is_default' and changes ? 'youth_title' from public.audit_log
-    where table_name = 'home_hero' and row_id = '00000000-0000-7000-8000-00000000c102' and action = 'UPDATE'),
-  '그 한 건에 «기본» 과 이어받은 LP 가 함께 있다'
+  not exists (select 1 from information_schema.columns
+               where table_schema = 'public' and table_name = 'home_hero' and column_name like 'youth%'),
+  '청년 예배 영상 칸은 홈 화면(home_page)으로 옮겨 지웠다(2026-12-08)'
 );
 
 select * from finish();

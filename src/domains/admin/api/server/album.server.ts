@@ -56,13 +56,22 @@ export const loadAlbum = async (
   };
 };
 
-/** «올리기 전 확인» 이 쓰는 다른 앨범(휴지통 제외)의 제목 — 같은 제목 알림. 고치는 앨범은 뺀다 */
+/** «올리기 전 확인» 이 받는 다른 앨범 수 — 같은 제목은 대개 최근 행사끼리 겹친다 */
+const OTHER_ALBUMS = 300;
+
+/**
+ * «올리기 전 확인» 이 쓰는 다른 앨범(휴지통 제외)의 제목 — 같은 제목 알림. 고치는 앨범은 뺀다. 최근 앨범부터 정해 둔 수까지만
+ * (서버가 한 번에 주는 줄 수에 아무 줄에서나 잘리지 않게) — 알림만 하는 확인이라(«제목이 있습니다» 는 겹침이 없다는 뜻이 아니다)
+ * 그보다 오래된 앨범과는 견주지 않는다
+ */
 export const loadOtherAlbumTitles = async (
   client: SupabaseClient<Database>,
   excludeId?: string
 ): Promise<string[] | null> => {
   const q = client.from('albums').select('title').is('deleted_at', null);
-  const { data, error } = await (excludeId ? q.neq('id', excludeId) : q);
+  const { data, error } = await (excludeId ? q.neq('id', excludeId) : q)
+    .order('created_at', { ascending: false })
+    .limit(OTHER_ALBUMS);
   // 읽지 못하면 null — 화면은 «같은 제목» 을 판단하지 않는다
   if (error || !data) return null;
   return data.map(a => a.title);

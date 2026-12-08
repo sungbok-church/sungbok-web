@@ -1,16 +1,15 @@
 import { MissingItem } from '@/domains/admin/components/features/MissingItem';
-import { loadAdminNav, requirePermission } from '@/domains/admin/api/server/adminContext.server';
+import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { loadAdminTraining } from '@/domains/admin/api/server/aboutLists.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
 import { DetailWithPreview } from '@/domains/admin/components/features/Detail/DetailWithPreview';
 import { RecordMeta } from '@/domains/admin/components/features/Detail/RecordMeta';
-import { HistorySheet } from '@/domains/admin/components/features/HistorySheet';
 import { IntentLink as Link } from '@/domains/admin/components/features/IntentLink';
-import { PageHeader } from '@/domains/admin/components/features/PageHeader';
+import { ScreenHeader, ScreenHistory } from '@/domains/admin/components/features/AdminSession';
 import { DetailScreenSkeleton } from '@/domains/admin/components/features/ScreenSkeleton';
 import { actorLabel } from '@/domains/admin/lib/actorLabel';
-import { can, screenLabel } from '@/domains/admin/lib/adminNav';
+import { can } from '@/domains/admin/lib/adminNav';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
 import { Button } from '@/shared/components/ui/button';
 import { ExternalLinkIcon, PencilIcon } from 'lucide-react';
@@ -23,21 +22,23 @@ export default function Page() {
   return <Deferred content={view()} fallback={<DetailScreenSkeleton />} />;
 }
 
+const TITLE = '양육·훈련';
+
 const view = async () => {
   const supabase = await createSupabaseServerClient();
-  const [ctx, nav, page] = await Promise.all([
+  const [ctx, page] = await Promise.all([
     requirePermission('training', 'READ'),
-    loadAdminNav(),
     loadAdminTraining(supabase),
   ]);
   if (!page) return <MissingItem back={{ href: '/admin', label: '대시보드로' }} />;
   const names = await actorNameMap(supabase, [page.createdBy, page.updatedBy]);
-  const title = screenLabel(nav, 'training', '양육·훈련');
 
   return (
     <>
-      <PageHeader
-        title={title}
+      {/* 제목 · 이력 창 이름은 메뉴 관리에서 바꾼 이름 — 틀이 받은 메뉴로(서버가 메뉴를 다시 읽지 않는다) */}
+      <ScreenHeader
+        menuKey="training"
+        fallback={TITLE}
         actions={
           <>
             <Button
@@ -49,7 +50,12 @@ const view = async () => {
               사이트에서 보기
             </Button>
             {can(ctx.permissions, 'training', 'HISTORY') && (
-              <HistorySheet table="training_page" rowId={page.id} subject={title} />
+              <ScreenHistory
+                menuKey="training"
+                fallback={TITLE}
+                table="training_page"
+                rowId={page.id}
+              />
             )}
             {can(ctx.permissions, 'training', 'UPDATE') && (
               <Button
@@ -65,7 +71,7 @@ const view = async () => {
         }
       />
       <DetailWithPreview
-        title={title}
+        title={TITLE}
         payload={{
           menu: 'training',
           values: {

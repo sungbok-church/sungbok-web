@@ -1,5 +1,8 @@
 import { MissingItem } from '@/domains/admin/components/features/MissingItem';
-import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
+import {
+  loadMyDepartmentLimit,
+  requirePermission,
+} from '@/domains/admin/api/server/adminContext.server';
 import { loadMyGroups } from '@/domains/admin/api/server/myGroups.server';
 import { groupChoices } from '@/domains/admin/lib/groupScope';
 import { canEditUser } from '@/domains/admin/lib/userAccess';
@@ -45,7 +48,8 @@ const userEdit = async (params: Params) => {
       .eq('id', id)
       .maybeSingle(),
     supabase.from('groups').select('id, name, description, is_system, is_active').order('name'),
-    supabase.rpc('my_department_limit'),
+    // 왼쪽 메뉴(레이아웃)와 같은 읽기 — 한 요청 안에서 한 번
+    loadMyDepartmentLimit(),
     supabase.rpc('can_manage_user', { p_target: id }),
   ]);
   if (!profile) return <MissingItem back={{ href: '/admin/users', label: '목록으로' }} />;

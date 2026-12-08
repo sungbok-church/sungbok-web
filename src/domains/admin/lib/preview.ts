@@ -1,7 +1,7 @@
 // 콘텐츠 미리보기(설계 6.10 — 사용자 결정 2026-11-20) — 등록 · 수정 화면이 저장하지 않은 지금 값을 미리보기 틀(iframe)에 보낸다.
 // 서버에 아무것도 남기지 않는다. 틀은 같은 출처(관리자 주소 아래)이고, 같은 출처의 메시지만 받는다.
 import type { PastorRole } from '@/domains/about/api/pastors';
-import type { StaffRole } from '@/domains/about/api/staff';
+import type { StaffRoleDef } from '@/domains/about/api/staff';
 import type { GuideStep, GuideWeek } from '@/domains/home/api/newcomerGuide';
 import type { WorshipDayCode } from '@/domains/home/api/worshipSchedule';
 import type { Album, BulletinIssue } from '@/domains/news/api/news.types';
@@ -25,8 +25,8 @@ export const PREVIEW_VALUES = 'admin:preview-values';
 /** 고치는 자리로 옮기기(화면 → 틀) — 수정 화면 C안에서 탭을 바꾸면 미리보기가 그 자리로 간다 */
 export const PREVIEW_SCROLL = 'admin:preview-scroll';
 /**
- * 옮길 수 있는 자리 — 맨 위 · 정보 · 사진(다음세대 부서) · 등록 절차 · 새가족 과정(새가족 안내) · 직함마다 첫 사람(섬기는 이들) ·
- * 코스마다(양육·훈련, 첫 셋). 공개 화면의 data-preview-target
+ * 옮길 수 있는 자리 — 맨 위 · 정보 · 사진(다음세대 부서) · 등록 절차 · 새가족 과정(새가족 안내) · 코스마다(양육·훈련, 첫 셋). 공개
+ * 화면의 data-preview-target. 섬기는 이들은 직분마다 첫 사람(«staff-<직분 코드 id>» — 직분은 «코드 관리» 에서 더해지므로 정해 두지 않는다)
  */
 export const PREVIEW_TARGETS = [
   'top',
@@ -34,14 +34,16 @@ export const PREVIEW_TARGETS = [
   'photos',
   'steps',
   'course',
-  'staff-pastor',
-  'staff-evangelist',
-  'staff-coordinator',
   'stage-1',
   'stage-2',
   'stage-3',
 ] as const;
-export type PreviewTarget = (typeof PREVIEW_TARGETS)[number];
+export type PreviewTarget = (typeof PREVIEW_TARGETS)[number] | `staff-${string}`;
+/** 섬기는 이들의 직분 자리 — id 모양(uuid · 기본값의 코드 값)만(선택자에 그대로 들어간다) */
+const STAFF_TARGET = /^staff-[A-Za-z0-9_-]{1,64}$/;
+const isPreviewTarget = (v: unknown): v is PreviewTarget =>
+  (PREVIEW_TARGETS as readonly unknown[]).includes(v) ||
+  (typeof v === 'string' && STAFF_TARGET.test(v));
 
 /** 미리보기 폭 — 실제 기기처럼 배치가 바뀌게 틀의 폭을 바꾼다 */
 export const PREVIEW_WIDTHS = [
@@ -137,10 +139,14 @@ export type PastorPreviewValues = {
   sign: FileItem | null;
 };
 
-/** 섬기는 이들 — 폼의 줄 그대로(담당은 줄바꿈 글자, 사진은 한 장 또는 null — 없으면 레포 사진 legacy) */
+/**
+ * 섬기는 이들 — 직분(탭 순서 · 이름 — 공통코드 STAFF_ROLE)과 폼의 줄 그대로(담당은 줄바꿈 글자, 사진은 한 장 또는 null — 없으면
+ * 레포 사진 legacy)
+ */
 export type StaffPreviewValues = {
+  roles: StaffRoleDef[];
   members: {
-    role: StaffRole;
+    roleId: string;
     name: string;
     duties: string;
     photo: FileItem | null;
@@ -215,8 +221,8 @@ export const readPreviewMessage = (
   } | null;
   if (!data || typeof data !== 'object') return null;
   if (data.type === PREVIEW_READY) return { type: PREVIEW_READY };
-  if (data.type === PREVIEW_SCROLL && (PREVIEW_TARGETS as readonly unknown[]).includes(data.target))
-    return { type: PREVIEW_SCROLL, target: data.target as PreviewTarget };
+  if (data.type === PREVIEW_SCROLL && isPreviewTarget(data.target))
+    return { type: PREVIEW_SCROLL, target: data.target };
   if (
     data.type === PREVIEW_VALUES &&
     typeof data.menu === 'string' &&

@@ -16,6 +16,7 @@ const NEW_LIST = '0190a0b0-0000-7000-8000-0000000000c1';
 const m = vi.hoisted(() => ({
   allowed: new Set<string>(),
   write: vi.fn(),
+  keep: vi.fn(),
   copy: vi.fn(),
   versioned: vi.fn(),
   insert: vi.fn(),
@@ -34,7 +35,11 @@ vi.mock('../server/adminContext.server', () => ({
   ),
   NO_PERMISSION: { ok: false, error: { code: 'NO_PERMISSION', message: '권한이 없습니다.' } },
 }));
-vi.mock('../server/fileList.server', () => ({ writeFileList: m.write, copyFileList: m.copy }));
+vi.mock('../server/fileList.server', () => ({
+  writeFileList: m.write,
+  keepFileList: m.keep,
+  copyFileList: m.copy,
+}));
 vi.mock('../server/versionedUpdate.server', () => ({ updateVersioned: m.versioned }));
 
 // bulletins 표의 쓰기 · 읽기를 흉내 낸다 — 걸어 준 조건은 calls 에 남긴다
@@ -80,6 +85,7 @@ beforeEach(() => {
   calls = [];
   m.allowed = new Set(['bulletin:CREATE', 'bulletin:UPDATE', 'bulletin:DELETE', 'bulletin:PURGE']);
   m.write.mockResolvedValue({ ok: true, data: { listId: NEW_LIST } });
+  m.keep.mockResolvedValue({ ok: true, data: { listId: NEW_LIST } });
   m.copy.mockResolvedValue({ ok: true, data: { listId: NEW_LIST } });
   m.versioned.mockResolvedValue({ ok: true, data: { updatedAt: 't2' }, message: '저장했습니다.' });
   m.insert.mockResolvedValue({ error: null });
@@ -133,8 +139,15 @@ describe('createBulletin', () => {
 });
 
 describe('updateBulletin', () => {
-  it('새 묶음에 적은 뒤, 열었을 때의 수정 시각으로 바꿔 끼운다(동시 수정 막기)', async () => {
+  it('쪽이 바뀌었을 때만 새 묶음에 적고(지금 묶음과 비교), 열었을 때의 수정 시각으로 바꿔 끼운다(동시 수정 막기)', async () => {
     const res = await updateBulletin({ ...input, id: ID, updatedAt: 't1' });
+    expect(m.keep).toHaveBeenCalledWith(
+      expect.anything(),
+      'bulletin',
+      [expect.objectContaining({ path: page.path })],
+      LIST
+    );
+    expect(m.write).not.toHaveBeenCalled();
     expect(m.versioned).toHaveBeenCalledWith(expect.anything(), 'bulletins', ID, 't1', {
       date: '2026-11-29',
       pages_list_id: NEW_LIST,
@@ -176,6 +189,13 @@ describe('휴지통 · 복구 · 완전 삭제', () => {
 });
 
 describe('duplicateBulletin', () => {
+  it('휴지통에 든 주보는 복제하지 않는다(원본을 휴지통 밖에서만 찾는다)', async () => {
+    await duplicateBulletin({ id: ID });
+    expect(calls.slice(0, 2)).toEqual([
+      ['eq', 'id', ID],
+      ['is', 'deleted_at', null],
+    ]);
+  });
   it('쪽 묶음을 복사해 이번 주일 날짜의 임시저장으로 만든다', async () => {
     const res = await duplicateBulletin({ id: ID });
     expect(m.copy).toHaveBeenCalledWith(expect.anything(), LIST);

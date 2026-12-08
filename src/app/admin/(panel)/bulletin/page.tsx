@@ -81,6 +81,8 @@ const bulletinList = async (searchParams: SearchParams) => {
       count: 'exact',
     })
     .order(query.sort, { ascending: query.dir === 'asc' })
+    // 마지막 동점 깨기 — 같은 값이 쪽 경계에 걸려도 쪽마다 같은 순서(겹치거나 빠지지 않게)
+    .order('id', { ascending: query.dir === 'asc' })
     // 표지는 묶음의 첫 장 하나만 읽는다(장수는 pages 가 센다)
     .order('sort', { referencedTable: LIST_COVER_TABLE })
     .limit(1, { referencedTable: LIST_COVER_TABLE })

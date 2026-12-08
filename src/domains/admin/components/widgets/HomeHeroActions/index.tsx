@@ -32,6 +32,7 @@ export const HomeHeroActions = ({
   id,
   name,
   isDefault,
+  updatedAt,
   canCreate,
   canUpdate,
   canDelete,
@@ -44,6 +45,8 @@ export const HomeHeroActions = ({
   id: string;
   name: string;
   isDefault: boolean;
+  /** 화면을 연 때의 수정 시각 — 지우기는 그사이 누가 고쳤으면 «충돌» 로 멈춘다 */
+  updatedAt: string;
   canCreate: boolean;
   canUpdate: boolean;
   canDelete: boolean;
@@ -152,7 +155,7 @@ export const HomeHeroActions = ({
           open={confirm}
           onOpenChange={setConfirm}
           onConfirm={async () => {
-            const result = await deleteHomeHero(id);
+            const result = await deleteHomeHero(id, updatedAt);
             if (result.ok && afterDeleteHref) navigate(afterDeleteHref);
             return result;
           }}

@@ -120,6 +120,17 @@ describe('formatChanges', () => {
     ).toEqual([{ field: '담당 부서', before: '모든 부서', after: '영아부' }]);
   });
 
+  it('부서 담당자의 직분(role_id)도 이름표가 있으면 직분 이름으로', () => {
+    const P = '0190a0b0-0000-7000-8000-0000000000c1';
+    const E = '0190a0b0-0000-7000-8000-0000000000c2';
+    expect(
+      formatChanges(
+        { table_name: 'department_staff', action: 'UPDATE', changes: { role_id: [P, E] } },
+        { [P]: '목사', [E]: '전도사' }
+      )
+    ).toEqual([{ field: '직분', before: '목사', after: '전도사' }]);
+  });
+
   it('등록은 «→ 값», 삭제는 «값 →», id 칸은 뺀다', () => {
     expect(
       formatChanges({
@@ -199,6 +210,42 @@ describe('formatChanges', () => {
         },
       })
     ).toEqual([{ field: '명단', before: '이원효(4교구)', after: '이원효(5교구), 최미정' }]);
+    // 직분은 공통코드 id(role_id) — 이름표(names)로 «이름 직분», 옛 기록(role — 코드 값)은 그때의 이름으로
+    const P = '0190a0b0-0000-7000-8000-0000000000c1';
+    const E = '0190a0b0-0000-7000-8000-0000000000c2';
+    expect(
+      formatChanges(
+        {
+          table_name: 'staff_page',
+          action: 'UPDATE',
+          changes: {
+            members: [
+              [{ role: 'PASTOR', name: '이원효', duties: ['4교구'] }],
+              [
+                { role_id: P, name: '이원효', duties: ['4교구'] },
+                { role_id: E, name: '최미정', duties: [] },
+              ],
+            ],
+          },
+        },
+        { [P]: '목사', [E]: '전도사' }
+      )
+    ).toEqual([
+      { field: '명단', before: '이원효 목사(4교구)', after: '이원효 목사(4교구), 최미정 전도사' },
+    ]);
+    // 직분만 바꿔도 앞뒤가 다르게 — 이름표에 없는 직분은 id 그대로(다른 참조 칸과 같게)
+    expect(
+      formatChanges({
+        table_name: 'staff_page',
+        action: 'UPDATE',
+        changes: {
+          members: [
+            [{ role_id: P, name: '김', duties: [] }],
+            [{ role_id: E, name: '김', duties: [] }],
+          ],
+        },
+      })
+    ).toEqual([{ field: '명단', before: `김 ${P}`, after: `김 ${E}` }]);
     expect(
       formatChanges({
         table_name: 'training_page',

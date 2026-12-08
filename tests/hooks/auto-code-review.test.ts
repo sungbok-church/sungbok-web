@@ -325,6 +325,105 @@ describe('auto-code-review: 리뷰 횟수 상한', () => {
     ).toBe('');
   });
 
+  // 🔴 가 나온 리뷰를 고치면 횟수를 0으로 — 그 뒤로 다시 상한까지(2026-12-08 사용자 결정).
+  //   리뷰어는 결과 끝에 «CRITICAL: <🔴 개수>» 한 줄을 적는다(diff-review · design-qa 스킬). 훅은 리뷰 도구의 결과에서만 읽는다.
+  describe('🔴 가 나오면 횟수를 0으로', () => {
+    const toolUse = (id: string, name: string, input: Record<string, unknown>) =>
+      JSON.stringify({
+        type: 'assistant',
+        message: { role: 'assistant', content: [{ type: 'tool_use', id, name, input }] },
+      });
+    // 바로 끝나는 서브에이전트 — 결과가 tool_result 로 온다
+    const result = (id: string, text: string) =>
+      JSON.stringify({
+        type: 'user',
+        message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: text }] },
+      });
+    // 뒤에서 도는 서브에이전트 — 결과가 알림 글로 온다(<tool-use-id> 로 어느 호출의 결과인지 안다)
+    const notice = (id: string, text: string) =>
+      JSON.stringify({
+        type: 'user',
+        message: {
+          role: 'user',
+          content: `<task-notification>\n<tool-use-id>${id}</tool-use-id>\n<result>${text}</result>\n</task-notification>`,
+        },
+      });
+    const reviewer = (id: string) => toolUse(id, 'Agent', { subagent_type: 'code-reviewer' });
+    const editRow = (repo: string) =>
+      toolUse('e', 'Edit', { file_path: join(repo, 'src/x/util.ts') });
+    const run = (repo: string, rows: string[]) => {
+      const transcript_path = join(repo, 'transcript.jsonl');
+      writeFileSync(transcript_path, rows.join('\n') + '\n');
+      return runHook({ stop_hook_active: false, transcript_path }, repo, undefined, '2').stdout;
+    };
+
+    it('🔴 없이 2번이면 상한 — 🔴 가 나온 리뷰가 있으면 그 뒤 1번뿐이라 다시 요구한다', () => {
+      const repo = makeRepo();
+      big(repo);
+      const clean = [
+        reviewer('r1'),
+        result('r1', '## 코드 리뷰 결과\n### 🔴 must-fix\n없음.\nCRITICAL: 0'),
+        reviewer('r2'),
+        result('r2', 'CRITICAL: 0'),
+        editRow(repo),
+      ];
+      expect(run(repo, clean).trim()).toBe('');
+      const critical = [
+        reviewer('r1'),
+        result('r1', '### 🔴 must-fix\n- a.ts:1 — 데이터가 지워진다\nCRITICAL: 1'),
+        reviewer('r2'),
+        result('r2', 'CRITICAL: 0'),
+        editRow(repo),
+      ];
+      expect(run(repo, critical)).toContain('"decision":"block"');
+    });
+
+    it('🔴 뒤로 다시 2번 돌렸으면 상한', () => {
+      const repo = makeRepo();
+      big(repo);
+      const rows = [
+        reviewer('r1'),
+        result('r1', 'CRITICAL: 2'),
+        reviewer('r2'),
+        result('r2', 'CRITICAL: 0'),
+        reviewer('r3'),
+        result('r3', 'CRITICAL: 0'),
+        editRow(repo),
+      ];
+      expect(run(repo, rows).trim()).toBe('');
+    });
+
+    it('뒤에서 돈 리뷰어의 알림 결과에서도 읽는다', () => {
+      const repo = makeRepo();
+      big(repo);
+      const rows = [
+        reviewer('r1'),
+        result('r1', 'Async agent launched successfully.'),
+        notice('r1', 'CRITICAL: 1'),
+        reviewer('r2'),
+        notice('r2', 'CRITICAL: 0'),
+        editRow(repo),
+      ];
+      expect(run(repo, rows)).toContain('"decision":"block"');
+    });
+
+    it('리뷰가 아닌 도구의 결과(파일 읽기 등)에 그 글자가 있어도 되돌리지 않는다', () => {
+      const repo = makeRepo();
+      big(repo);
+      const rows = [
+        reviewer('r1'),
+        result('r1', 'CRITICAL: 0'),
+        reviewer('r2'),
+        result('r2', 'CRITICAL: 0'),
+        toolUse('x', 'Read', { file_path: '/tmp/a' }),
+        result('x', 'CRITICAL: 3'),
+        notice('x', 'CRITICAL: 3'),
+        editRow(repo),
+      ];
+      expect(run(repo, rows).trim()).toBe('');
+    });
+  });
+
   it('명령 글자에 «git commit» 이 들어 있을 뿐인 셸 명령은 리뷰 횟수를 되돌리지 않는다', () => {
     const repo = makeRepo();
     big(repo);

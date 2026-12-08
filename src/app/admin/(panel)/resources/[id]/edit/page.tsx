@@ -2,6 +2,7 @@ import { MissingItem } from '@/domains/admin/components/features/MissingItem';
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { loadResource } from '@/domains/admin/api/server/resource.server';
 import { loadSeriesBySection } from '@/domains/admin/api/server/resourceSeries.server';
+import { getCategoryBook } from '@/shared/api/codeBook.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
 import { FormScreenSkeleton } from '@/domains/admin/components/features/ScreenSkeleton';
 import { PageHeader } from '@/domains/admin/components/features/PageHeader';
@@ -29,6 +30,8 @@ const resourceEdit = async (params: Params) => {
   const [ctx, resource] = await Promise.all([
     requirePermission('resources', 'UPDATE'),
     loadResource(supabase, id),
+    // 묶음 선택지(loadSeriesBySection)가 쓰는 분류 목록 — 글과 함께 읽어 둔다(한 요청 안에서 한 번 — React cache)
+    getCategoryBook(),
   ]);
   if (!resource) return <MissingItem back={{ href: '/admin/resources', label: '목록으로' }} />;
   if (resource.trashed)

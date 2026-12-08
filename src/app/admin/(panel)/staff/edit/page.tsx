@@ -7,6 +7,7 @@ import { FormScreenSkeleton } from '@/domains/admin/components/features/ScreenSk
 import { StaffForm } from '@/domains/admin/components/widgets/StaffForm';
 import { can, screenLabel } from '@/domains/admin/lib/adminNav';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/shared/components/ui/empty';
 import { redirect } from 'next/navigation';
 
 // 폼은 원래 값이 있어야 그릴 수 있어 화면 전체가 서버에서 오는 대로(Deferred — ADR 0027), 오기 전에는 폼 뼈대
@@ -29,12 +30,23 @@ const screen = async () => {
   return (
     <>
       <PageHeader title={screenLabel(nav, 'staff', '섬기는 이들')} />
-      <StaffForm
-        key={page.updatedAt}
-        userId={ctx.user.id}
-        updatedAt={page.updatedAt}
-        initial={page.members}
-      />
+      {page.roles.length > 0 ? (
+        <StaffForm
+          key={page.updatedAt}
+          userId={ctx.user.id}
+          updatedAt={page.updatedAt}
+          initial={page.members}
+          roles={page.roles}
+        />
+      ) : (
+        // 직분(공통코드 STAFF_ROLE)이 모두 꺼졌고 명단도 비었다 — 탭이 하나도 없다
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyTitle>쓰는 직분이 없습니다</EmptyTitle>
+            <EmptyDescription>«코드 관리» 의 직분에서 켜거나 더한 뒤 고칩니다.</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      )}
     </>
   );
 };

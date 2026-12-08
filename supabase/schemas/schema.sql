@@ -56,6 +56,10 @@ create type public.department_slug   as enum ('INFANT', 'KINDERGARTEN', 'LOWER_E
 create type public.worship_day       as enum ('SUNDAY', 'DAWN', 'WEDNESDAY', 'FRIDAY');
 -- 홈페이지 분류(메뉴 안 항목)의 종류(ADR 0034) — BUILTIN: 코드로 만든 페이지, VIDEO: 유튜브 재생목록을 연결한 영상 페이지
 create type public.site_page_kind    as enum ('BUILTIN', 'VIDEO');
+-- 원로 · 담임목사 두 줄의 자리(pastors.role) · 파비콘을 어디서 가져오나(site_brand.favicon_from) — 프로그램이 분기하는 값이라 enum
+-- (2026-12-08 점검 — 전에는 글자 칸 + check).
+create type public.pastor_role       as enum ('LEAD', 'EMERITUS');
+create type public.favicon_source    as enum ('LOGO', 'OWN');
 
 -- ----------------------------------------------------------------------------
 -- id 생성 — uuid v7(RFC 9562). Postgres 18 의 내장 uuidv7() 이 Supabase 에 열리면 본문만
@@ -92,7 +96,7 @@ $$;
 create table public.profiles (
   id                   uuid primary key references auth.users (id) on delete restrict,
   email                text not null,
-  name                 text not null check (char_length(name) between 1 and 50),
+  name                 text not null check (char_length(btrim(name)) between 1 and 50),
   -- 지정하면 «다음세대 부서» 에서 그 부서만 다룬다. 비어 있으면 모든 부서.
   department           public.department_slug,
   is_active            boolean not null default true,
@@ -108,7 +112,7 @@ create table public.profiles (
 create table public.groups (
   id          uuid primary key default private.uuid_v7(),
   key         text unique check (key ~ '^[a-z][a-z0-9-]*$'),
-  name        text not null unique check (char_length(name) between 1 and 50),
+  name        text not null unique check (char_length(btrim(name)) between 1 and 50),
   description text check (char_length(description) <= 200),
   is_system   boolean not null default false,
   is_active   boolean not null default true,
@@ -233,7 +237,7 @@ create table public.categories (
   id         uuid primary key default private.uuid_v7(),
   group_key  text not null references public.category_groups (key),
   slug       text not null check (slug ~ '^[a-z0-9][a-z0-9-]*$' and char_length(slug) <= 50),
-  label      text not null check (char_length(label) between 1 and 50),
+  label      text not null check (char_length(btrim(label)) between 1 and 50),
   sort       integer not null default 0,
   is_active  boolean not null default true,
   created_at timestamptz not null default now(),
@@ -264,7 +268,7 @@ create table public.codes (
   id          uuid primary key default private.uuid_v7(),
   group_key   text not null references public.code_groups (key),
   code        text not null check (code ~ '^[A-Z][A-Z0-9_]*$' and char_length(code) <= 50),
-  label       text not null check (char_length(label) between 1 and 50),
+  label       text not null check (char_length(btrim(label)) between 1 and 50),
   sort        integer not null default 0,
   is_active   boolean not null default true,
   created_at  timestamptz not null default now(),
@@ -458,7 +462,7 @@ create index resource_videos_video_id_idx on public.resource_videos (video_id);
 -- 홈 히어로 — 여러 모습을 만들어 두고 하나만 홈에 보인다(2026-12-01 사용자 — 시안 B). «기본»(is_default)은 늘 하나 —
 -- 기간(show_from ~ show_until, 서울 날짜)을 정한 모습은 그 기간에만 저절로 보이고, 끝나면 «기본» 으로 돌아간다. 기간이 겹치면
 -- 늦게 시작하는 쪽. «기본» 은 기간이 없고 지울 수 없다(바꾸기는 public.set_home_hero_default). 대표 사진은 어느 종류에서나 필수.
--- 청년 예배 영상(홈 LP 턴테이블)도 이 줄에 둔다 — 관리자 «홈 히어로» 화면에서 함께 고친다(2026-11-29 사용자 결정). 늘 있다.
+-- 청년 예배 영상(홈 LP 턴테이블)은 홈 화면(home_page)이 맡는다(2026-12-07 옮김 · 2026-12-08 이 표의 youth_* 칸을 지움).
 create table public.home_hero (
   id               uuid primary key default private.uuid_v7(),
   name             text not null default '기본' check (char_length(btrim(name)) between 1 and 40),
@@ -468,19 +472,11 @@ create table public.home_hero (
   kind             public.hero_media_kind not null default 'PHOTO',
   photo_list_id    uuid not null unique references public.file_lists (id),
   youtube_video_id text check (youtube_video_id ~ '^[A-Za-z0-9_-]{11}$'),
-  youth_video_id   text not null default 'HYruCseVKZo' check (youth_video_id ~ '^[A-Za-z0-9_-]{11}$'),
-  -- LP 영상 위 글자 · 채널 칩(2026-12-01 사용자 — 청년 예배가 아닌 영상도 올라간다). 칩은 글자 · 주소가 함께 있거나 함께 없다
-  youth_eyebrow       text not null default '● 청년 예배 · YOUTH WORSHIP' check (char_length(youth_eyebrow) <= 60),
-  youth_title         text not null default '청년 예배' check (char_length(btrim(youth_title)) between 1 and 40),
-  youth_channel_label text default '청년부 유튜브 채널' check (char_length(btrim(youth_channel_label)) between 1 and 40),
-  youth_channel_href  text default 'https://www.youtube.com/@allliveworship'
-                      check (youth_channel_href ~ '^https://\S+$' and char_length(youth_channel_href) <= 300),
   created_at       timestamptz not null default now(),
   created_by       uuid,
   updated_at       timestamptz not null default now(),
   updated_by       uuid,
   check ((kind = 'YOUTUBE') = (youtube_video_id is not null)),
-  check ((youth_channel_label is null) = (youth_channel_href is null)),
   check ((show_from is null) = (show_until is null)),
   check (show_from is null or show_from <= show_until),
   check (not (is_default and show_from is not null))
@@ -496,7 +492,7 @@ create table public.site_brand (
   id               uuid primary key default private.uuid_v7(),
   singleton        boolean not null default true unique check (singleton),
   logo_list_id     uuid unique references public.file_lists (id),
-  favicon_from     text not null default 'OWN' check (favicon_from in ('LOGO', 'OWN')),
+  favicon_from     public.favicon_source not null default 'OWN',
   favicon_list_id  uuid unique references public.file_lists (id),
   created_at       timestamptz not null default now(),
   created_by       uuid,
@@ -506,7 +502,7 @@ create table public.site_brand (
 
 -- 홈 화면 — 한 줄뿐(singleton, reference.sql 이 만든다. 2026-12-07 ADR 0035 · 설계 2026-12-07 3.3). 홈의 표어 · 사진 띠 ·
 -- 청년 예배 LP(턴테이블 영상 · 글자 · 채널 칩 · 모이는 때·곳). 첫 화면(히어로)은 home_hero(여러 모습). LP 칸은 home_hero 의
--- «기본» 줄에서 옮겨 왔다(home_hero.youth_* 는 다음 정리 때 지운다 — 지금은 쓰지 않는다). 사진 띠가 비면 화면이 레포의 사진을 쓴다.
+-- «기본» 줄에서 옮겨 왔다(home_hero.youth_* 는 2026-12-08 지움). 사진 띠가 비면 화면이 레포의 사진을 쓴다.
 create table public.home_page (
   id               uuid primary key default private.uuid_v7(),
   singleton        boolean not null default true unique check (singleton),
@@ -584,7 +580,7 @@ create table public.church_location (
 -- 섬기는 이들 · 꼬리말도 쓴다. 인사말은 빈 줄 = 문단, 줄바꿈 = 줄. 사진 · 서명 묶음이 비면 화면이 레포의 그림을 쓴다.
 create table public.pastors (
   id               uuid primary key default private.uuid_v7(),
-  role             text not null unique check (role in ('LEAD', 'EMERITUS')),
+  role             public.pastor_role not null unique,
   name             text not null check (char_length(btrim(name)) between 1 and 20),
   photo_list_id    uuid unique references public.file_lists (id),
   sign_list_id     uuid unique references public.file_lists (id),
@@ -598,8 +594,9 @@ create table public.pastors (
 );
 
 -- 섬기는 이들 — 한 줄뿐(singleton, reference.sql 이 만든다. 2026-12-07 ADR 0035 · 설계 2026-12-07 3.5). 명단은 줄 목록(jsonb
--- members — [{ role: PASTOR · EVANGELIST · COORDINATOR, name, duties: [담당…], photo: 묶음 안 파일 경로 | null, legacy: 레포 사진 이름
--- | null }], 순서 그대로). 사진은 한 묶음(photos_list_id)에 모으고 사람마다 그 안의 경로를 적는다. 올린 사진이 없으면 legacy(처음
+-- members — [{ role_id: 직분(공통코드 STAFF_ROLE 의 id — 다음세대 담당자와 같은 직분, 2026-12-08), name, duties: [담당…],
+-- photo: 묶음 안 파일 경로 | null, legacy: 레포 사진 이름 | null }], 순서 그대로). 직분 이름 · 순서는 코드 관리의 값. 옛 줄에 남은
+-- role(PASTOR …)은 배포 사이를 위한 것 — 새 코드는 role_id 를 먼저, 없으면 role 을 코드 값으로 읽는다(다음 DB 변경에서 지운다). 사진은 한 묶음(photos_list_id)에 모으고 사람마다 그 안의 경로를 적는다. 올린 사진이 없으면 legacy(처음
 -- 홈페이지에서 옮긴 레포 사진), 그것도 없으면 빈 자리. 항목 모양 · 글자 수는 화면 입력(aboutListsInput)이 지키고 여기는 크기만.
 create table public.staff_page (
   id               uuid primary key default private.uuid_v7(),
@@ -614,12 +611,13 @@ create table public.staff_page (
 );
 
 -- 양육·훈련 — 한 줄뿐(singleton, 2026-12-07). 코스(기초 · 성장 · 섬김) › 과정 — stages [{ title, courses: [{ name, weeks, description }] }].
--- 코스 수는 화면이 정한다(셋). 항목 모양 · 글자 수는 화면 입력(aboutListsInput)이 지키고 여기는 크기만.
+-- 코스 수는 화면이 정한다(셋). 항목 모양 · 글자 수는 화면 입력(aboutListsInput)이 지키고 여기는 크기만 — 입력 한도까지 한글로
+-- 채우면 약 79KB 라 그 위로(aboutListsInput.test 가 «가장 긴 입력 ≤ 이 한도» 를 잠근다).
 create table public.training_page (
   id               uuid primary key default private.uuid_v7(),
   singleton        boolean not null default true unique check (singleton),
   stages           jsonb not null check (jsonb_typeof(stages) = 'array' and jsonb_array_length(stages) between 1 and 6
-                                        and octet_length(stages::text) <= 60000),
+                                        and octet_length(stages::text) <= 100000),
   created_at       timestamptz not null default now(),
   created_by       uuid,
   updated_at       timestamptz not null default now(),
@@ -631,9 +629,9 @@ create table public.training_page (
 create table public.departments (
   id             uuid primary key default private.uuid_v7(),
   slug           public.department_slug not null unique,
-  ages           text not null check (char_length(ages) <= 50),
-  tagline        text not null check (char_length(tagline) <= 100),
-  intro          text not null check (char_length(intro) <= 3000),
+  ages           text not null check (char_length(btrim(ages)) between 1 and 50),
+  tagline        text not null check (char_length(btrim(tagline)) between 1 and 100),
+  intro          text not null check (char_length(btrim(intro)) between 1 and 3000),
   extra          text check (char_length(extra) <= 300),
   -- 첫 장이 도입부 사진, 나머지가 쇼케이스. 최소 한 장은 화면 규칙(설계 6.13).
   photos_list_id uuid not null unique references public.file_lists (id),
@@ -647,7 +645,7 @@ create table public.department_staff (
   id             uuid primary key default private.uuid_v7(),
   department_id  uuid not null references public.departments (id) on delete cascade,
   sort           integer not null,
-  name           text not null check (char_length(name) between 1 and 50),
+  name           text not null check (char_length(btrim(name)) between 1 and 50),
   -- 직분(목사 · 전도사 · 간사 …) — 공통코드 STAFF_ROLE 에서 고른다.
   role_group     text not null default 'STAFF_ROLE' check (role_group = 'STAFF_ROLE'),
   role_id        uuid not null,
@@ -767,7 +765,7 @@ create table public.youtube_channel_playlists (
   synced_at   timestamptz not null default now()
 );
 
--- 변경 이력 — 추가만 한다(수정 · 삭제 권한을 아무에게도 주지 않는다).
+-- 변경 이력 — 추가만 한다(수정 · 삭제 권한을 아무에게도 주지 않는다). 2년이 지난 줄은 예약 작업(purge_expired)이 지운다(ADR 0036).
 -- changes: 등록 = 새 값, 삭제 = 지워진 값, 수정 = 바뀐 칸만 {칸: [이전, 이후]}.
 -- 개인정보 칸은 값 대신 null(어느 칸이 바뀌었는지만). 딸린 행은 parent_* 로 부모 글에 묶는다.
 create table public.audit_log (
@@ -787,10 +785,15 @@ create table public.audit_log (
   -- 엑셀 다운로드는 여러 건이라 행을 가리키지 않는다(건수는 changes.count).
   check (action = 'EXPORT' or row_id is not null or parent_id is not null)
 );
--- 글 한 건의 이력(각 화면의 «변경 이력» 창) · 딸린 행의 이력. 사람별 · 기간별 색인은 전체 «변경 이력» 화면과 함께 지웠다
+-- 글 한 건의 이력(각 화면의 «변경 이력» 창) · 딸린 행의 이력. 기간별 색인은 전체 «변경 이력» 화면과 함께 지웠다
 -- (2026-11-26 — 읽는 곳이 없고 이력을 남기는 모든 쓰기에 비용만 든다).
 create index audit_log_row_idx on public.audit_log (table_name, row_id, id desc) where row_id is not null;
 create index audit_log_parent_idx on public.audit_log (parent_table, parent_id, id desc) where parent_id is not null;
+-- 표 하나의 이력(메뉴 · 분류 · 코드 · 예배 시간표 화면의 «변경 이력» · 새가족 엑셀 받기 기록 — row_id 가 없어 위 색인에 없다)과
+-- «쓰인 적 있나»(private.in_use · audit_mentions — 표 이름으로 좁힌 뒤 칸 값을 본다). 없으면 이력 표 전체를 훑는다(2026-12-08 점검).
+create index audit_log_table_idx on public.audit_log (table_name, id desc);
+-- 사용자를 지울 수 있나(private.in_use — 무엇이든 바꾼 적이 있는가). 사람 없는 변경(null)은 넣지 않는다.
+create index audit_log_actor_idx on public.audit_log (actor_id) where actor_id is not null;
 
 -- ----------------------------------------------------------------------------
 -- 파일 묶음의 주인 — 묶음이 어느 글의 어느 자리에 붙었는가.
@@ -937,6 +940,8 @@ $$;
 -- 화면용: 로그인한 사람이 가진 권한 목록(메뉴 key, 기능) — 왼쪽 메뉴와 버튼을 그릴 때 한 번 읽는다.
 -- 판정 함수는 API 로 열리지 않는 private 스키마라, 화면 · Server Action 은 이 함수로 받는다.
 -- 막는 것은 여전히 RLS 다(이 목록은 그릴지 말지만 정한다).
+-- user_has_permission 과 같은 판정을 한 쿼리로(메뉴 × 기능마다 함수를 부르면 관리자 화면 · 저장마다 100번 넘게 돈다 — 2026-12-08).
+-- supabase/tests 가 두 판정이 같은지 잠근다.
 create function public.my_permissions()
 returns table (menu_key text, action public.permission_action)
 language sql stable security definer
@@ -946,7 +951,21 @@ as $$
     from public.menus m
     cross join lateral unnest(m.actions) as a (action)
    where m.area = 'ADMIN'
-     and private.user_has_permission((select auth.uid()), m.key, a.action)
+     and m.is_active
+     and exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.is_active)
+     and exists (
+       select 1
+         from public.user_groups ug
+         join public.groups g on g.id = ug.group_id and g.is_active
+        where ug.user_id = (select auth.uid())
+          and (
+            g.is_system
+            or exists (
+              select 1 from public.group_permissions gp
+               where gp.group_id = g.id and gp.menu_id = m.id and gp.action = a.action
+            )
+          )
+     )
 $$;
 
 -- 화면 · 지키는 규칙용: 로그인한 사람의 부서 범위 — «전체 관리» 가 아니고 담당 부서가 정해져 있으면 그 부서, 아니면 null(범위 없음).
@@ -1078,6 +1097,14 @@ begin
            where c.id = p_id and (c.created_by is null or g.is_locked)
         )
         or exists (select 1 from public.department_staff s where s.role_id = p_id)
+        -- 섬기는 이들 명단(jsonb — 줄마다 role_id, 2026-12-08 직분 통일)과 그 이력(명단 통째로 남는다)
+        or exists (
+          select 1 from public.staff_page s, jsonb_array_elements(s.members) m where m ->> 'role_id' = p_id::text
+        )
+        or exists (
+          select 1 from public.audit_log a
+           where a.table_name = 'staff_page' and strpos(a.changes::text, p_id::text) > 0
+        )
         or private.audit_mentions(array['department_staff'], array['role_id'], p_id);
     else
       return true;
@@ -1340,17 +1367,13 @@ end
 $$;
 
 -- 홈 히어로의 «기본» 을 바꾼다(관리자 «기본으로 정하기») — 하나뿐이라 앞 «기본» 을 먼저 내리고 올린다. «기본» 은 기간이 없다
--- (기간을 지운다). LP 영상(youth_*)은 사이트에 하나라 «기본» 줄에 두므로, 새 «기본» 이 앞 «기본» 의 LP 를 이어받는다. 없는 모습이면 false.
--- 이어받기와 «기본» 올리기는 한 번에 고친다 — 변경 이력에 한 건(«기본» 이 됨 + LP)으로 남아, 이력 화면이 이어받은 LP 를
--- «LP 바뀜» 으로 보이지 않게 뺄 수 있다(historyRows). 따로 고치면 LP 만 바뀐 건이 남아 실제로 고친 것과 구별되지 않는다.
+-- (기간을 지운다). 없는 모습이면 false.
 -- security definer — 화면(로그인한 사람)은 is_default 칸을 직접 고칠 수 없고(칸 단위 GRANT) 이 함수로만 바꾼다. 권한은 함수가
 -- 직접 확인한다(has_permission 은 auth.uid() 기준). 두 사람이 동시에 바꾸면 차례로(advisory lock).
 create function public.set_home_hero_default(p_id uuid) returns boolean
 language plpgsql security definer
 set search_path = ''
 as $$
-declare
-  prev public.home_hero;
 begin
   if not private.has_permission('home-hero', 'UPDATE') then
     raise exception '권한이 없습니다' using errcode = '42501';
@@ -1359,16 +1382,8 @@ begin
   if not exists (select 1 from public.home_hero where id = p_id) then
     return false;
   end if;
-  select * into prev from public.home_hero where is_default and id <> p_id;
   update public.home_hero set is_default = false where is_default and id <> p_id;
-  update public.home_hero
-     set is_default = true, show_from = null, show_until = null,
-         youth_video_id      = case when prev.id is null then youth_video_id else prev.youth_video_id end,
-         youth_eyebrow       = case when prev.id is null then youth_eyebrow else prev.youth_eyebrow end,
-         youth_title         = case when prev.id is null then youth_title else prev.youth_title end,
-         youth_channel_label = case when prev.id is null then youth_channel_label else prev.youth_channel_label end,
-         youth_channel_href  = case when prev.id is null then youth_channel_href else prev.youth_channel_href end
-   where id = p_id;
+  update public.home_hero set is_default = true, show_from = null, show_until = null where id = p_id;
   return true;
 end
 $$;
@@ -1385,6 +1400,26 @@ begin
   end if;
   perform private.replace_worship(p_department, p_rows);
   return true;
+end
+$$;
+
+-- 시트지의 설교 영상 연결을 목록 그대로 맞춘다(관리자 시트지 저장) — 없어진 것만 빼고 새 것만 넣는다(그대로인 줄은 건드리지
+-- 않아 변경 이력이 «넣음 · 뺌» 만 남는다). 한 트랜잭션이라 빼기만 되고 넣기가 막혀 반쯤 맞춰진 채로 남지 않는다(2026-12-08 점검).
+-- 부르는 사람의 권한으로 돈다(security invoker — resource_videos 의 행 권한: «수정» 권한 또는 «등록» 권한 + 자기 임시저장 글).
+create function public.save_resource_videos(p_resource uuid, p_video_ids text[]) returns void
+language plpgsql
+set search_path = ''
+as $$
+begin
+  delete from public.resource_videos v
+   where v.resource_id = p_resource
+     and v.video_id <> all (coalesce(p_video_ids, '{}'));
+  insert into public.resource_videos (resource_id, video_id)
+  select distinct p_resource, x
+    from unnest(coalesce(p_video_ids, '{}')) x
+   where not exists (
+     select 1 from public.resource_videos v where v.resource_id = p_resource and v.video_id = x
+   );
 end
 $$;
 
@@ -1969,6 +2004,9 @@ as $$
 declare
   parent record;
   slug text;
+  others integer;
+  before_total integer;
+  after_total integer;
 begin
   if (select auth.uid()) is null then
     return coalesce(new, old);
@@ -2008,6 +2046,22 @@ begin
   end if;
   if new.is_active is distinct from old.is_active and not private.is_full_admin() then
     raise exception '메뉴 켜기 · 끄기는 «전체 관리» 만 합니다' using errcode = '42501';
+  end if;
+  -- 홈페이지 대메뉴 이름 합계 — 켜진 것을 합쳐 28자(화면의 siteMenuLimits 와 같다 — 한 줄에 여섯 개가 로고와 함께 놓인다).
+  -- 화면도 먼저 보지만 두 사람이 다른 대메뉴를 동시에 늘리면 넘을 수 있어 여기서 차례로(잠금) 다시 본다(2026-12-08).
+  -- 이미 넘은 상태에서 줄이는 저장은 된다 — 늘리는 저장만 막는다.
+  if new.area = 'SITE' and new.parent_id is null
+     and (new.label is distinct from old.label or new.is_active is distinct from old.is_active) then
+    perform pg_advisory_xact_lock(hashtext('site_top_menus'));
+    select coalesce(sum(char_length(coalesce(m.label, m.default_label))) filter (where m.is_active), 0)
+      into others
+      from public.menus m
+     where m.area = 'SITE' and m.parent_id is null and m.id <> new.id;
+    after_total := others + case when new.is_active then char_length(coalesce(new.label, new.default_label)) else 0 end;
+    before_total := others + case when old.is_active then char_length(coalesce(old.label, old.default_label)) else 0 end;
+    if after_total > 28 and after_total > before_total then
+      raise exception '켜진 대메뉴 이름을 모두 합쳐 28자까지입니다(지금 %자).', after_total using errcode = '23514';
+    end if;
   end if;
   return new;
 end
@@ -2389,8 +2443,9 @@ end
 $$;
 
 -- ----------------------------------------------------------------------------
--- 예약 작업(하루 한 번 — 서버 전용 키로만 부른다). Storage 의 실제 파일은 SQL 로 지울 수 없어서
--- 지울 파일 목록은 private.orphan_file_lists 를 앱이 읽어 Storage API 로 지운 뒤 묶음을 지운다.
+-- 예약 작업(하루 한 번 — 서버 전용 키로만 부른다, /api/cron/daily). ① purge_expired 가 기한이 지난 행과 주인 없는 묶음
+-- (파일 줄째)을 지우고 ② orphan_storage_objects 가 어느 파일 줄도 가리키지 않는 Storage 파일을 찾으면 앱이 Storage API 로
+-- 지운다(Storage 의 실제 파일은 SQL 로 지울 수 없다).
 -- ----------------------------------------------------------------------------
 
 create function public.purge_expired() returns jsonb
@@ -2419,6 +2474,9 @@ begin
   -- 어느 글에도 붙지 않은, 만든 지 8일 넘은 묶음(파일 행은 함께 지워진다). 휴지통에서 지운 글의 묶음도 여기서 정리된다.
   delete from public.file_lists where id in (select id from private.orphan_file_lists);
   get diagnostics n = row_count; result := result || jsonb_build_object('file_lists', n);
+  -- 변경 이력 2년(ADR 0036) — 엑셀 받기 기록(개인정보를 내려받은 기록)도 같다. 묶음 정리(파일 줄 «지움» 이력) 뒤에 지운다
+  delete from public.audit_log where at < now() - interval '2 years';
+  get diagnostics n = row_count; result := result || jsonb_build_object('audit_log', n);
   return result;
 end
 $$;
@@ -2444,7 +2502,7 @@ $$;
 -- 유튜브 동기화 — 받은 재생목록들로 그 페이지의 줄을 바꾼다(한 트랜잭션). 재생목록에서 빠진(삭제 · 비공개 · 다른 목록으로
 -- 옮긴) 영상은 지운다. p_rows = [{video_id, playlist_id, position, title, description, published_at, added_at, thumbnail,
 -- poster}, …] — 그 페이지에 연결된 재생목록 전부의 줄((재생목록, 영상)마다 하나 — 영상마다 playlist_ids 로 모은다).
--- 줄에 재생목록이 없으면(옛 코드 — 두 인자 함수) 받아 둔 playlist_ids 를 그대로 둔다(카테고리가 비지 않게).
+-- 줄에 재생목록이 없으면 받아 둔 playlist_ids 를 그대로 둔다(카테고리가 비지 않게).
 -- p_counts = 재생목록마다의 영상 수 {재생목록 id: 수} — 다음 받기가 수가 그대로인 재생목록을 건너뛰는 데 쓴다.
 -- 반쪽 목록으로 부르지 않는다 — 받다가 실패하면 부르지 않는 것은 앱(youtubeSync.server)이 지킨다. 빈 목록 · null 은 거절한다
 -- (재생목록을 실수로 비웠거나 유튜브 응답이 이상할 때 사이트 목록이 통째로 지워지지 않게 — 한두 편 빠짐은 반영한다).
@@ -2525,17 +2583,13 @@ begin
 end
 $$;
 
--- 옮겨 가는 동안만(ADR 0034, 2026-12-03) — 위 함수에 인자(p_counts)가 늘었다. 이 변경을 운영 DB 에 먼저 적용해도 아직 배포 전인
--- 코드(인자 둘로 부른다)의 받기가 실패하지 않게 둔다. 영상 수는 비워 두므로 새 코드의 다음 받기는 모두 다시 받는다.
--- 새 코드가 배포된 뒤 다음 DB 변경에서 지운다.
--- plpgsql — 변경 파일에서 세 인자 함수보다 먼저 만들어져도(sql 함수는 만들 때 본문을 검사한다) 실패하지 않게.
-create function public.replace_youtube_videos(p_page text, p_rows jsonb) returns integer
-language plpgsql security invoker
+-- 관리자 «예배 영상» 목록 — 분류(page)마다 받아 둔 영상 수를 한 번에(분류마다 따로 세지 않게, 2026-12-08). 부르는 사람의 권한.
+create function public.youtube_video_counts(p_pages text[])
+returns table (page text, videos bigint)
+language sql stable
 set search_path = ''
 as $$
-begin
-  return public.replace_youtube_videos(p_page, p_rows, '{}'::jsonb);
-end
+  select v.page, count(*) from public.youtube_videos v where v.page = any (p_pages) group by v.page
 $$;
 
 -- 첫 화면 «저장 공간» — 올린 파일(media 버킷)의 크기 합(바이트). 로그인한 관리자 누구나(합계만 — 파일 이름 · 경로는 주지 않는다).
@@ -2556,16 +2610,19 @@ create function public.orphan_storage_objects(p_limit integer default 1000) retu
 language sql stable security definer
 set search_path = ''
 as $$
+  -- 파일 줄이 가리키는 경로를 한 번에 모은다(Storage 파일마다 폭별 목록을 다시 펼치지 않게 — 2026-12-08).
+  -- 폭별 파일(files.variants 의 [[가로, 경로], …])도 그 줄이 가리키는 파일이다
+  with used as (
+    select f.path from public.files f where f.bucket = 'media'
+    union
+    select v ->> 1 from public.files f, jsonb_array_elements(f.variants) v
+     where f.bucket = 'media' and f.variants is not null
+  )
   select o.name
     from storage.objects o
    where o.bucket_id = 'media'
      and o.created_at < now() - interval '8 days'
-     and not exists (select 1 from public.files f where f.bucket = o.bucket_id and f.path = o.name)
-     -- 폭별 파일(부서 · 히어로 사진 — files.variants 의 [[가로, 경로], …])도 그 줄이 가리키는 파일이다
-     and not exists (
-       select 1 from public.files f, jsonb_array_elements(f.variants) v
-        where f.bucket = o.bucket_id and f.variants is not null and v ->> 1 = o.name
-     )
+     and not exists (select 1 from used u where u.path = o.name)
    order by o.created_at
    limit p_limit
 $$;
@@ -3139,18 +3196,19 @@ grant execute on function public.save_group(uuid, timestamptz, text, text, boole
 grant execute on function public.create_group(text, text, text[]) to authenticated;
 grant execute on function public.save_department(public.department_slug, timestamptz, text, text, text, text, uuid, jsonb, jsonb, jsonb) to authenticated;
 grant execute on function public.save_worship(jsonb, jsonb, public.department_slug) to authenticated;
+grant execute on function public.save_resource_videos(uuid, text[]) to authenticated;
 grant execute on function public.set_home_hero_default(uuid) to authenticated;
 grant execute on function public.reorder_rows(text, uuid[]) to authenticated;
 grant execute on function public.save_video_menu(uuid, timestamptz, text, text, text) to authenticated;
 grant execute on function public.save_video_categories(uuid, jsonb, jsonb) to authenticated;
 grant execute on function private.video_categories_state(uuid) to authenticated;
 grant execute on function public.storage_usage() to authenticated;
+grant execute on function public.youtube_video_counts(text[]) to authenticated;
 grant execute on function public.purge_expired() to service_role;
 grant execute on function public.orphan_storage_objects(integer) to service_role;
 grant execute on function public.newcomer_notify_emails() to service_role;
 grant execute on function public.claim_youtube_sync(text, interval) to service_role;
 grant execute on function public.replace_youtube_videos(text, jsonb, jsonb) to service_role;
-grant execute on function public.replace_youtube_videos(text, jsonb) to service_role;
 grant execute on function public.replace_channel_playlists(jsonb) to service_role;
 
 -- 방문자: 공개 화면이 읽는 표만 읽기
@@ -3184,12 +3242,8 @@ grant select, insert, update, delete on public.bulletins, public.news_videos, pu
 grant select, insert, delete on public.resource_videos to authenticated;
 -- «기본»(is_default)은 칸을 직접 고칠 수 없다 — set_home_hero_default 로만(늘 하나 · 지울 수 없음을 지킨다)
 grant select, delete on public.home_hero to authenticated;
-grant insert (id, name, show_from, show_until, kind, photo_list_id, youtube_video_id, youth_video_id, youth_eyebrow,
-              youth_title, youth_channel_label, youth_channel_href)
-  on public.home_hero to authenticated;
-grant update (name, show_from, show_until, kind, photo_list_id, youtube_video_id, youth_video_id, youth_eyebrow,
-              youth_title, youth_channel_label, youth_channel_href)
-  on public.home_hero to authenticated;
+grant insert (id, name, show_from, show_until, kind, photo_list_id, youtube_video_id) on public.home_hero to authenticated;
+grant update (name, show_from, show_until, kind, photo_list_id, youtube_video_id) on public.home_hero to authenticated;
 grant select, update (logo_list_id, favicon_from, favicon_list_id) on public.site_brand to authenticated;
 grant select, update (motto_eyebrow, motto_text, motto_accent, motto_verse, strip_list_id, youth_video_id, youth_eyebrow,
                       youth_title, youth_channel_label, youth_channel_href, youth_when)

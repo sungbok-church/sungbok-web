@@ -104,14 +104,14 @@ export const loadDepartmentList = async (client: Client) => {
 /** 담당자 직분(공통코드 STAFF_ROLE) — 쓰는 것만, 이미 고른 값은 꺼졌어도 남긴다 */
 export const loadStaffRoles = async (
   client: Client,
-  selected: readonly string[] = []
+  /** 이미 고른 직분 — 약속으로 주면 부서를 읽는 동안 직분도 함께 읽는다(화면이 한 번 덜 기다린다) */
+  selected: readonly string[] | PromiseLike<readonly string[]> = []
 ): Promise<StaffRoleOption[]> => {
-  const { data } = await client
-    .from('codes')
-    .select('id, label, is_active')
-    .eq('group_key', 'STAFF_ROLE')
-    .order('sort');
+  const [{ data }, chosen] = await Promise.all([
+    client.from('codes').select('id, label, is_active').eq('group_key', 'STAFF_ROLE').order('sort'),
+    selected,
+  ]);
   return (data ?? [])
-    .filter(c => c.is_active || selected.includes(c.id))
+    .filter(c => c.is_active || chosen.includes(c.id))
     .map(c => ({ value: c.id, label: c.label }));
 };

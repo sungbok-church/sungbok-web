@@ -1,11 +1,11 @@
 import { MissingItem } from '@/domains/admin/components/features/MissingItem';
-import { loadAdminNav, requirePermission } from '@/domains/admin/api/server/adminContext.server';
+import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { loadAdminBrand } from '@/domains/admin/api/server/brand.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
-import { PageHeader } from '@/domains/admin/components/features/PageHeader';
+import { ScreenHeader } from '@/domains/admin/components/features/AdminSession';
 import { FormScreenSkeleton } from '@/domains/admin/components/features/ScreenSkeleton';
 import { BrandForm } from '@/domains/admin/components/widgets/BrandForm';
-import { can, screenLabel } from '@/domains/admin/lib/adminNav';
+import { can } from '@/domains/admin/lib/adminNav';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
 import { redirect } from 'next/navigation';
 
@@ -19,16 +19,15 @@ export default function AdminBrandEditPage() {
 
 const brandScreen = async () => {
   const supabase = await createSupabaseServerClient();
-  const [ctx, nav, brand] = await Promise.all([
+  const [ctx, brand] = await Promise.all([
     requirePermission('brand', 'READ'),
-    loadAdminNav(),
     loadAdminBrand(supabase),
   ]);
   if (!can(ctx.permissions, 'brand', 'UPDATE')) redirect('/admin/brand');
   if (!brand) return <MissingItem back={{ href: '/admin/brand', label: '로고 · 파비콘으로' }} />;
   return (
     <>
-      <PageHeader title={screenLabel(nav, 'brand', '로고 · 파비콘')} />
+      <ScreenHeader menuKey="brand" fallback="로고 · 파비콘" />
       <BrandForm key={brand.updatedAt} brand={brand} cancelHref="/admin/brand" />
     </>
   );

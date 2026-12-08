@@ -3,17 +3,20 @@
 import { slugFromLabel, uniqueSlug } from '@/domains/admin/lib/input/slugFromLabel';
 import { fail } from '@/shared/api/result';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
+import { STAFF_TAG } from '@/domains/about/api/aboutTags';
 import { ALBUMS_TAG } from '@/domains/news/api/newsTags';
 import { DEPARTMENTS_TAG } from '@/domains/next-generation/api/departmentTags';
 import { RESOURCES_TAG } from '@/domains/resources/api/resourceTags';
 import { revalidatePath, updateTag } from 'next/cache';
 
-import { type ActionResult } from '../../lib/actionResult';
+import { type ActionResult, parseInput, toActionError } from '../../lib/actionResult';
 import { NEWS_FEEDS } from '../../lib/newsFeed';
+import { actionPermission, NO_PERMISSION } from '../server/adminContext.server';
 import { permittedInput } from '../server/permittedInput.server';
 import {
   categoryCreateSchema,
   codeCreateSchema,
+  itemDeletableSchema,
   itemUpdateSchema,
 } from '../../lib/input/itemInput';
 import { addRowLast, deleteRow, saveRow, saveRowOrder } from '../server/rowActions.server';
@@ -45,11 +48,12 @@ const categories = {
 const codes = {
   table: 'codes',
   menuKey: 'codes',
-  // 담당자 직분(STAFF_ROLE) 이름이 공개 부서 페이지에 보인다
+  // 직분(STAFF_ROLE) 이름 · 순서가 공개 부서 페이지(담당자)와 교회소개 › 섬기는 이들(직분 묶음)에 보인다
   // 직분은 다음세대 부서 화면의 [직분 편집] 창에서도 고친다 — 그 화면이 새로 그려지게 관리자 전체를 다시 읽는다
   revalidate: () => {
     revalidatePath('/admin', 'layout');
     updateTag(DEPARTMENTS_TAG);
+    updateTag(STAFF_TAG);
   },
 } as const;
 
@@ -125,3 +129,19 @@ export const deleteCategory = async (raw: unknown) =>
 
 /** 한 번도 쓰이지 않은 코드 지우기(직분이 쓴 적 있거나 잠긴 묶음이면 DB 가 막는다 — 끄기만). */
 export const deleteCode = async (raw: unknown) => deleteRow(codes, raw, '코드를 지웠습니다.');
+
+/**
+ * [○○ 편집] 창(ItemEditDialog)이 열릴 때 — 받은 줄 중 지울 수 있는 것(권한 + 한 번도 쓰이지 않음 — DB 의 deletable 이 판정).
+ * 목록 화면을 그릴 때마다 묻지 않게 창이 열릴 때 · 창 안에서 고친 뒤에만 부른다. 그 종류(분류 · 코드)의 삭제 권한으로.
+ */
+export const readDeletableItems = async (raw: unknown): Promise<ActionResult<string[]>> => {
+  const input = parseInput(itemDeletableSchema, raw);
+  if (!input.ok) return input;
+  const { kind, ids } = input.data;
+  if (!(await actionPermission(kind, 'DELETE'))) return NO_PERMISSION;
+  if (ids.length === 0) return { ok: true, data: [] };
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.rpc('deletable', { p_table: kind, p_ids: ids });
+  if (error) return { ok: false, error: toActionError(error) };
+  return { ok: true, data: data ?? [] };
+};

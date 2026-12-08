@@ -5,6 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { toFileItems } from '../../lib/fileItems';
 import type { FileItem } from '../../lib/input/fileInput';
+import type { OtherBulletins } from '../../lib/uploadChecks';
 
 export type AdminBulletin = {
   id: string;
@@ -49,20 +50,32 @@ export const loadBulletin = async (
   };
 };
 
-/** «올리기 전 확인» 이 쓰는 다른 주보(휴지통 제외)의 날짜 · 장수 — 같은 날 주보 · 지난주 장수. 고치는 주보는 뺀다. 읽지 못하면 null */
+/** «올리기 전 확인» 이 받는 다른 주보 수 — 주마다 하나라 약 5년 */
+const OTHER_BULLETINS = 260;
+
+/**
+ * «올리기 전 확인» 이 쓰는 다른 주보(휴지통 제외)의 날짜 · 장수 — 같은 날 주보 · 지난주 장수. 고치는 주보는 뺀다. 최근 주보부터
+ * 정해 둔 수까지만 읽고, 다 차면 받은 범위의 첫날(since)을 함께 준다(그보다 이른 날은 화면이 «같은 날» 을 판단하지 않는다 —
+ * bulletinNeighbors). 읽지 못하면 null
+ */
 export const loadOtherBulletins = async (
   client: SupabaseClient<Database>,
   excludeId?: string
-): Promise<{ date: string; pages: number }[] | null> => {
+): Promise<OtherBulletins | null> => {
   const q = client
     .from('bulletins')
     .select('date, file_lists(files(count))')
     .is('deleted_at', null);
-  const { data, error } = await (excludeId ? q.neq('id', excludeId) : q);
+  const { data, error } = await (excludeId ? q.neq('id', excludeId) : q)
+    .order('date', { ascending: false })
+    .limit(OTHER_BULLETINS);
   // 읽지 못하면 null — 화면은 «같은 날 주보» 를 판단하지 않는다(맞음으로 잘못 보이지 않게)
   if (error || !data) return null;
-  return data.map(b => ({
-    date: b.date,
-    pages: b.file_lists?.files?.[0]?.count ?? 0,
-  }));
+  return {
+    list: data.map(b => ({
+      date: b.date,
+      pages: b.file_lists?.files?.[0]?.count ?? 0,
+    })),
+    since: data.length < OTHER_BULLETINS ? null : (data.at(-1)?.date ?? null),
+  };
 };

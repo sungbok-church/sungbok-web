@@ -1,5 +1,8 @@
 import { MissingItem } from '@/domains/admin/components/features/MissingItem';
-import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
+import {
+  loadMyDepartmentLimit,
+  requirePermission,
+} from '@/domains/admin/api/server/adminContext.server';
 import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { loadDepartment, loadStaffRoles } from '@/domains/admin/api/server/department.server';
 import { loadWorshipGroups } from '@/domains/admin/api/server/worship.server';
@@ -42,11 +45,18 @@ const departmentView = async (params: Params) => {
   const { slug } = await params;
   if (!isSlug(slug)) notFound();
   const supabase = await createSupabaseServerClient();
-  const [ctx, limit, dept, worship] = await Promise.all([
+  const deptRead = loadDepartment(supabase, slug);
+  const [ctx, limit, dept, worship, roles] = await Promise.all([
     requirePermission('departments', 'READ'),
-    supabase.rpc('my_department_limit'),
-    loadDepartment(supabase, slug),
+    // 왼쪽 메뉴(레이아웃)와 같은 읽기 — 한 요청 안에서 한 번
+    loadMyDepartmentLimit(),
+    deptRead,
     loadWorshipGroups(supabase),
+    // 직분은 부서와 함께 읽는다(고른 직분은 부서가 오면 — 꺼진 직분도 남기려고)
+    loadStaffRoles(
+      supabase,
+      deptRead.then(d => d?.staff.map(s => s.roleId) ?? [])
+    ),
   ]);
   // 맡은 부서가 아니면 없는 페이지(있는지조차 드러내지 않는다), 맡은 부서인데 줄이 없으면 «정보 없음»
   if (limit.data && limit.data !== toDbSlug(slug)) notFound();
@@ -61,13 +71,7 @@ const departmentView = async (params: Params) => {
         }
       />
     );
-  const [roles, names] = await Promise.all([
-    loadStaffRoles(
-      supabase,
-      dept.staff.map(s => s.roleId)
-    ),
-    actorNameMap(supabase, [dept.createdBy, dept.updatedBy]),
-  ]);
+  const names = await actorNameMap(supabase, [dept.createdBy, dept.updatedBy]);
   const roleLabel = (id: string) => roles.find(r => r.value === id)?.label ?? '';
   const name = DEPARTMENT_INFO[slug].name;
   const rows = worship.departments[slug];

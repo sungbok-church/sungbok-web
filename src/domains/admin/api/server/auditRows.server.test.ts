@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { menuRowNames, referenceNames, withActorNames } from './auditRows.server';
+import { menuRowNames, referenceNames, withHistoryNames } from './auditRows.server';
 
 const row = (id: number, actor_id: string | null) => ({
   id,
@@ -9,27 +9,6 @@ const row = (id: number, actor_id: string | null) => ({
   at: 't',
   changes: {},
   actor_id,
-});
-
-describe('withActorNames', () => {
-  it('이름을 한 번에 읽어 붙이고, 사람이 없으면 «시스템», 못 찾으면 «알 수 없는 사용자»', async () => {
-    const rpc = vi.fn(async () => ({ data: [{ id: 'u1', name: '홍길동' }], error: null }));
-    const out = await withActorNames({ rpc } as never, [
-      row(1, 'u1'),
-      row(2, null),
-      row(3, 'u2'),
-      row(4, 'u1'),
-    ]);
-    expect(rpc).toHaveBeenCalledTimes(1);
-    expect(rpc).toHaveBeenCalledWith('actor_names', { p_ids: ['u1', 'u2'] });
-    expect(out.map(r => r.actorName)).toEqual(['홍길동', '시스템', '알 수 없는 사용자', '홍길동']);
-  });
-
-  it('사람이 하나도 없으면 DB 를 부르지 않는다', async () => {
-    const rpc = vi.fn();
-    await withActorNames({ rpc } as never, [row(1, null)]);
-    expect(rpc).not.toHaveBeenCalled();
-  });
 });
 
 const M1 = '01a1f5c5-0000-7000-8000-0000000000m1'.replace('m1', 'a1');
@@ -56,6 +35,41 @@ describe('referenceNames', () => {
       { changes: { user_id: [U1, U1], name: '무시' } },
     ]);
     expect(names).toEqual({ [M1]: '주보', [G1]: '콘텐츠 담당', [U1]: '홍길동' });
+  });
+
+  it('직분 — 담당자의 role_id 와 섬기는 이들 명단(members, 등록 · 수정 모양 모두) 안의 role_id 를 공통코드 이름으로', async () => {
+    const R1 = '01a1f5c5-0000-7000-8000-0000000000e1';
+    const R2 = '01a1f5c5-0000-7000-8000-0000000000e2';
+    const R3 = '01a1f5c5-0000-7000-8000-0000000000e3';
+    const asked: string[][] = [];
+    const client = {
+      from: (t: string) => ({
+        select: () => ({
+          in: async (_c: string, ids: string[]) => {
+            if (t === 'codes') asked.push([...ids].sort());
+            return {
+              data:
+                t === 'codes'
+                  ? [
+                      { id: R1, label: '목사' },
+                      { id: R2, label: '전도사' },
+                      { id: R3, label: '장로' },
+                    ]
+                  : [],
+              error: null,
+            };
+          },
+        }),
+      }),
+      rpc: vi.fn(),
+    };
+    const names = await referenceNames(client as never, [
+      { changes: { role_id: R1 } },
+      { changes: { members: [{ role_id: R2, name: '가' }] } },
+      { changes: { members: [[{ role_id: R2 }], [{ role_id: R3 }, { role: 'PASTOR' }]] } },
+    ]);
+    expect(asked).toEqual([[R1, R2, R3].sort()]);
+    expect(names).toEqual({ [R1]: '목사', [R2]: '전도사', [R3]: '장로' });
   });
 
   it('예배 영상 — 카테고리 id 는 카테고리 이름(공통 분류에 없으면), 재생목록 id 는 채널 재생목록 이름', async () => {
@@ -85,16 +99,22 @@ describe('referenceNames', () => {
     const client = {
       from: (t: string) => ({
         select: () => ({
+          // 묶음과 그 파일을 한 번에(file_lists → files) — 파일 표를 따로 읽지 않는다
           in: async () => ({
             data:
               t === 'file_lists'
-                ? [{ id: L1 }, { id: L2 }]
-                : [
-                    { list_id: L1, original_name: 'b.jpg', sort: 2 },
-                    { list_id: L1, original_name: 'a.jpg', sort: 1 },
-                    { list_id: L1, original_name: 'c.jpg', sort: 3 },
-                    { list_id: L2, original_name: 'd.jpg', sort: 1 },
-                  ],
+                ? [
+                    {
+                      id: L1,
+                      files: [
+                        { original_name: 'b.jpg', sort: 2 },
+                        { original_name: 'a.jpg', sort: 1 },
+                        { original_name: 'c.jpg', sort: 3 },
+                      ],
+                    },
+                    { id: L2, files: [{ original_name: 'd.jpg', sort: 1 }] },
+                  ]
+                : null,
             error: null,
           }),
         }),
@@ -126,8 +146,8 @@ describe('referenceNames', () => {
             return {
               data:
                 t === 'file_lists'
-                  ? values.map(id => ({ id }))
-                  : values.map(id => ({ list_id: id, original_name: 'a.jpg', sort: 1 })),
+                  ? values.map(id => ({ id, files: [{ original_name: 'a.jpg', sort: 1 }] }))
+                  : null,
               error: null,
             };
           },
@@ -141,8 +161,8 @@ describe('referenceNames', () => {
     );
     expect(Object.values(names).every(n => n === '파일 1개(a.jpg)')).toBe(true);
     expect(Object.keys(names)).toHaveLength(45);
-    // 20개씩 — 묶음 표 3번 · 파일 표 3번
-    expect(calls.filter(c => c.table === 'files').map(c => c.n)).toEqual([20, 20, 5]);
+    // 20개씩 — 묶음 표만 3번(파일은 묶음에 딸려 함께 온다)
+    expect(calls.filter(c => c.table === 'files')).toEqual([]);
     expect(calls.filter(c => c.table === 'file_lists').map(c => c.n)).toEqual([20, 20, 5]);
   });
 
@@ -168,6 +188,43 @@ describe('referenceNames', () => {
     const client = { from: vi.fn(), rpc: vi.fn() };
     expect(await referenceNames(client as never, [{ changes: { name: '가' } }])).toEqual({});
     expect(client.from).not.toHaveBeenCalled();
+  });
+});
+
+describe('withHistoryNames — 이력 창의 «누가» 와 바뀐 칸의 이름표를 함께', () => {
+  it('사람 이름은 한 번에 — 한 사람(actor) · 바뀐 칸의 사람을 합쳐 actor_names 를 한 번만 부른다', async () => {
+    const U2 = 'd935ee10-e856-4ddd-a9c4-02ed6d730a98';
+    const rpc = vi.fn(async () => ({
+      data: [
+        { id: U1, name: '홍길동' },
+        { id: U2, name: '김철수' },
+      ],
+      error: null,
+    }));
+    const { items, names } = await withHistoryNames({ rpc } as never, [
+      { ...row(1, U2), changes: { user_id: U1 } },
+      row(2, null),
+      row(3, 'u9'),
+      row(4, U2),
+    ]);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith('actor_names', { p_ids: [U1, U2, 'u9'] });
+    // 사람이 없는 변경은 «시스템», 이름을 못 찾으면 «알 수 없는 사용자»
+    expect(items.map(r => r.actorName)).toEqual([
+      '김철수',
+      '시스템',
+      '알 수 없는 사용자',
+      '김철수',
+    ]);
+    // 이름표는 바뀐 칸에 나온 것만
+    expect(names).toEqual({ [U1]: '홍길동' });
+  });
+
+  it('사람이 하나도 없으면 DB 를 부르지 않는다', async () => {
+    const rpc = vi.fn();
+    const { items } = await withHistoryNames({ rpc } as never, [row(1, null)]);
+    expect(rpc).not.toHaveBeenCalled();
+    expect(items[0]?.actorName).toBe('시스템');
   });
 });
 

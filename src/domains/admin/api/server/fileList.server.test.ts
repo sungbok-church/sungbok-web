@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
-import { copyFileList, keepFileList, writeFileList } from './fileList.server';
+import { copyFileList, keepFileList, menuIdOnce, writeFileList } from './fileList.server';
 
 const OLD = '0190a0b0-0000-7000-8000-00000000000b';
 const path = (n: number) => `bulletin/${OLD}/0190a0b0-0000-7000-8000-00000000000${n}.webp`;
@@ -12,26 +12,42 @@ const m = vi.hoisted(() => ({
   listInsert: vi.fn(),
   filesInsert: vi.fn(),
   source: [] as Record<string, unknown>[],
-  sourceList: { menus: { key: 'bulletin' } } as unknown,
+  sourceList: { menu_id: 'menu-src', files: [] } as unknown,
+  // 표마다 읽은 횟수
+  reads: {} as Record<string, number>,
 }));
+
+const read = (table: string) => (m.reads[table] = (m.reads[table] ?? 0) + 1);
 
 const client = {
   from: (table: string) => {
     if (table === 'menus')
       return {
-        select: () => ({
-          eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: m.menu }) }) }),
-        }),
+        select: () => (
+          read('menus'),
+          { eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: m.menu }) }) }) }
+        ),
       };
     if (table === 'file_lists')
       return {
         // 돌려받기(select)를 붙이지 않는다 — 새 묶음은 같은 문장 안에서 읽기 규칙(can_read_list)이 못 본다
         insert: async (row: unknown) => m.listInsert(row),
-        select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: m.sourceList }) }) }),
+        // 묶음 + 파일 줄을 한 번에(files 를 끼워 읽고 순서로)
+        select: () => (
+          read('file_lists'),
+          {
+            eq: () => ({
+              order: () => ({ maybeSingle: async () => ({ data: m.sourceList, error: null }) }),
+            }),
+          }
+        ),
       };
     return {
       insert: async (rows: unknown) => m.filesInsert(rows),
-      select: () => ({ eq: () => ({ order: async () => ({ data: m.source, error: null }) }) }),
+      select: () => (
+        read('files'),
+        { eq: () => ({ order: async () => ({ data: m.source, error: null }) }) }
+      ),
     };
   },
 } as never;
@@ -51,6 +67,7 @@ beforeEach(() => {
   m.listInsert.mockReset().mockResolvedValue({ error: null });
   m.filesInsert.mockReset().mockResolvedValue({ error: null });
   m.source = [];
+  m.reads = {};
 });
 
 describe('writeFileList', () => {
@@ -98,22 +115,46 @@ describe('writeFileList', () => {
   });
 });
 
+describe('menuIdOnce — 한 저장에서 메뉴 id 를 한 번만 찾는다', () => {
+  it('여러 번(동시에) 불러도 메뉴를 한 번만 읽는다', async () => {
+    const menuId = menuIdOnce(client, 'departments');
+    expect(await Promise.all([menuId(), menuId()])).toEqual(['menu-1', 'menu-1']);
+    expect(m.reads.menus).toBe(1);
+  });
+
+  it('넘겨받은 찾기로 여러 묶음을 써도 메뉴는 한 번', async () => {
+    const menuId = menuIdOnce(client, 'departments');
+    await Promise.all([
+      writeFileList(client, menuId, [item(1)]),
+      writeFileList(client, menuId, [item(2)]),
+      keepFileList(client, menuId, [item(3)], null),
+    ]);
+    expect(m.reads.menus).toBe(1);
+    expect(m.listInsert).toHaveBeenCalledTimes(3);
+  });
+});
+
 describe('copyFileList', () => {
-  it('원래 묶음의 줄을 같은 Storage 파일을 가리키는 새 묶음으로 복사한다(복제)', async () => {
-    m.source = [
-      {
-        path: path(1),
-        kind: 'IMAGE',
-        width: 1200,
-        height: 854,
-        bytes: 10,
-        original_name: '1.webp',
-        alt: null,
-      },
-    ];
+  it('원래 묶음의 줄을 같은 Storage 파일을 가리키는 새 묶음으로 복사한다(복제) — 한 번 읽어서', async () => {
+    m.sourceList = {
+      menu_id: 'menu-src',
+      files: [
+        {
+          path: path(1),
+          kind: 'IMAGE',
+          width: 1200,
+          height: 854,
+          bytes: 10,
+          original_name: '1.webp',
+          alt: null,
+          variants: null,
+        },
+      ],
+    };
     const res = await copyFileList(client, OLD);
     if (!res.ok || !res.data) throw new Error('fail');
     expect(res.data.listId).not.toBe(OLD);
+    expect(m.listInsert).toHaveBeenCalledWith({ id: res.data.listId, menu_id: 'menu-src' });
     expect(m.filesInsert.mock.calls[0][0]).toEqual([
       expect.objectContaining({
         list_id: res.data.listId,
@@ -122,6 +163,15 @@ describe('copyFileList', () => {
         original_name: '1.webp',
       }),
     ]);
+    expect(m.reads).toEqual({ file_lists: 1 });
+  });
+
+  it('원래 묶음이 안 보이면 NOT_FOUND', async () => {
+    m.sourceList = null;
+    expect(await copyFileList(client, OLD)).toMatchObject({
+      ok: false,
+      error: { code: 'NOT_FOUND' },
+    });
   });
 });
 

@@ -104,6 +104,44 @@ describe('loadPreviewVideos — 받아 둔 영상을 1,000줄씩 끝까지', () 
     );
     expect(rows).toHaveLength(1003);
   });
+
+  it('첫 쪽에서 전체 줄 수를 받아 나머지 쪽은 한꺼번에 읽는다 — 순서는 쪽 순서대로', async () => {
+    const all = Array.from({ length: 2500 }, (_, i) => ({
+      video_id: `v${i}`,
+      playlist_ids: [],
+      title: 't',
+      thumbnail: 'x',
+      published_at: null,
+    }));
+    let pending = 0;
+    let most = 0;
+    const rows = await loadPreviewVideos(
+      client(async ({ range }) => {
+        pending += 1;
+        most = Math.max(most, pending);
+        await new Promise(r => setTimeout(r, 0));
+        pending -= 1;
+        return { data: all.slice(range![0], range![1] + 1), count: all.length, error: null };
+      }),
+      'friday'
+    );
+    expect(rows.map(r => r.video_id)).toEqual(all.map(r => r.video_id));
+    expect(most).toBe(2);
+  });
+
+  it('읽는 사이 줄이 늘었으면(받기가 도는 중) 이어서 끝까지', async () => {
+    const row = { video_id: 'v', playlist_ids: [], title: 't', thumbnail: 'x', published_at: null };
+    const rows = await loadPreviewVideos(
+      client(({ range }) => ({
+        // 처음에는 2,000줄이라 했지만 둘째 쪽도 꽉 차고, 셋째 쪽에 5줄이 더 있다
+        data: Array.from({ length: range![0] < 2000 ? 1000 : 5 }, () => row),
+        count: 2000,
+        error: null,
+      })),
+      'friday'
+    );
+    expect(rows).toHaveLength(2005);
+  });
 });
 
 describe('loadChannelPlaylists — 채널 재생목록(DB 사본)', () => {

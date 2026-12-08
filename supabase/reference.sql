@@ -48,7 +48,7 @@ on conflict do nothing;
 -- ----------------------------------------------------------------------------
 
 insert into public.code_groups (key, name, description, is_locked, sort) values
-  ('STAFF_ROLE',      '직분',             '다음세대 부서 담당자의 직분',                                         false, 10),
+  ('STAFF_ROLE',      '직분',             '다음세대 부서 담당자 · 교회소개 › 섬기는 이들의 직분',                                         false, 10),
   ('CONTENT_STATUS',  '콘텐츠 상태',      '주보 · 주일광고 · 성복의 뜰 · 교회앨범 · 설교 시트지의 공개 여부',  true,  20),
   ('NEWCOMER_INTENT', '새가족 구분',      '새가족 접수의 종류',                                                  true,  30),
   ('NEWCOMER_STATUS', '새가족 처리 상태', '새가족 접수를 처리한 단계',                                           true,  40)
@@ -276,7 +276,8 @@ end
 $$;
 
 -- ----------------------------------------------------------------------------
--- 홈 화면 한 줄(2026-12-07) — 없을 때만 만든다. LP 칸은 홈 히어로 «기본» 줄의 값을 옮긴다(없으면 표의 기본값).
+-- 홈 화면 한 줄(2026-12-07) — 없을 때만 만든다(처음 값은 표의 기본값). 처음 옮길 때(운영 2026-12-08)는 LP 칸을 홈 히어로 «기본»
+-- 줄에서 가져왔고, 그 칸(home_hero.youth_*)은 지웠다.
 -- ----------------------------------------------------------------------------
 
 -- 홈 화면이 처음 생길 때 한 번만(아래 home_page 줄이 아직 없을 때) — 첫 화면(홈 히어로)을 볼 · 고칠 수 있던 그룹에 홈 화면도
@@ -290,14 +291,8 @@ select gp.group_id, home.id, gp.action
    and not exists (select 1 from public.home_page)
 on conflict do nothing;
 
-insert into public.home_page (youth_video_id, youth_eyebrow, youth_title, youth_channel_label, youth_channel_href)
-select coalesce(h.youth_video_id, 'HYruCseVKZo'),
-       coalesce(h.youth_eyebrow, '● 청년 예배 · YOUTH WORSHIP'),
-       coalesce(h.youth_title, '청년 예배'),
-       case when h.id is null then '청년부 유튜브 채널' else h.youth_channel_label end,
-       case when h.id is null then 'https://www.youtube.com/@allliveworship' else h.youth_channel_href end
-  from (select 1) as one
-  left join public.home_hero h on h.is_default
+insert into public.home_page (singleton)
+select true
  where not exists (select 1 from public.home_page);
 
 -- ----------------------------------------------------------------------------
@@ -349,7 +344,7 @@ select g.id, m.id, a.action
 on conflict do nothing;
 
 insert into public.pastors (role, name, salutation, headline, greeting)
-select v.role, v.name, '할렐루야!', v.headline, v.greeting
+select v.role::public.pastor_role, v.name, '할렐루야!', v.headline, v.greeting
   from (values
     ('LEAD', '이요셉', '예수님의 이름으로 환영합니다.',
      E'성복교회의 모든 가족들은\n예배를 통해 예수님의 은혜를 전 인격적으로 경험하고\n말씀 교제를 통해 성령 안에서 삶의 소망을 회복하여\n진정한 자유를 누립니다.\n\n'
@@ -396,6 +391,26 @@ select $json$[
          {"role": "COORDINATOR", "name": "천지현", "duties": ["유년부", "예배지원"], "photo": null, "legacy": "chun-jihyun"}
        ]$json$::jsonb
  where not exists (select 1 from public.staff_page);
+
+-- 직분 통일(2026-12-08, ADR 0037) — 명단의 직분에 공통코드 STAFF_ROLE 의 id(role_id)를 더한다(다음세대 담당자와 같은 직분 — 코드
+-- 관리에서 이름 · 순서를 고치면 섬기는 이들에도 보인다). 옛 글자(role: PASTOR …)는 이번에는 남긴다 — DB 를 먼저 적용하고 코드를
+-- 나중에 배포하는 사이 지금 코드가 role 을 읽는다. role 은 새 코드가 배포된 뒤 다음 DB 변경에서 지운다.
+-- role_id 가 없는 줄이 있을 때만, 그 줄들의 직분을 모두 찾을 수 있을 때만 바꾼다(여러 번 돌려도 같다 · 못 찾는 직분이 있으면 그대로
+-- 두어 사람이 빠지지 않게). role_id 가 이미 있는 줄은 그대로 둔다.
+update public.staff_page s
+   set members = (
+     select coalesce(jsonb_agg(
+              case when x.m ? 'role_id' then x.m else x.m || jsonb_build_object('role_id', c.id) end
+              order by x.o), '[]'::jsonb)
+       from jsonb_array_elements(s.members) with ordinality as x (m, o)
+       left join public.codes c on c.group_key = 'STAFF_ROLE' and c.code = x.m ->> 'role'
+   )
+ where exists (select 1 from jsonb_array_elements(s.members) m where not m ? 'role_id')
+   and not exists (
+     select 1 from jsonb_array_elements(s.members) m
+      where not m ? 'role_id'
+        and not exists (select 1 from public.codes c where c.group_key = 'STAFF_ROLE' and c.code = m ->> 'role')
+   );
 
 insert into public.group_permissions (group_id, menu_id, action)
 select g.id, m.id, a.action

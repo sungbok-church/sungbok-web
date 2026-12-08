@@ -1,11 +1,13 @@
-import { loadAdminNav, requirePermission } from '@/domains/admin/api/server/adminContext.server';
+import {
+  loadMyDepartmentLimit,
+  requirePermission,
+} from '@/domains/admin/api/server/adminContext.server';
 import { loadWorshipGroups, type WorshipEditRow } from '@/domains/admin/api/server/worship.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
-import { HistorySheet } from '@/domains/admin/components/features/HistorySheet';
+import { ScreenHeader, ScreenHistory } from '@/domains/admin/components/features/AdminSession';
 import { IntentLink as Link } from '@/domains/admin/components/features/IntentLink';
-import { PageHeader } from '@/domains/admin/components/features/PageHeader';
 import { DetailScreenSkeleton } from '@/domains/admin/components/features/ScreenSkeleton';
-import { can, screenLabel } from '@/domains/admin/lib/adminNav';
+import { can } from '@/domains/admin/lib/adminNav';
 import { formatAdminTime } from '@/domains/admin/lib/adminTime';
 import { formatKoTime, WORSHIP_DAY_LABEL } from '@/domains/home/api/worshipSchedule';
 import { DEPARTMENT_INFO } from '@/domains/next-generation/config/departmentInfo';
@@ -41,10 +43,10 @@ export default function AdminWorshipPage() {
 
 const worshipView = async () => {
   const supabase = await createSupabaseServerClient();
-  const [ctx, nav, limit, groups] = await Promise.all([
+  const [ctx, limit, groups] = await Promise.all([
     requirePermission('worship', 'READ'),
-    loadAdminNav(),
-    supabase.rpc('my_department_limit'),
+    // 왼쪽 메뉴(레이아웃)와 같은 읽기 — 한 요청 안에서 한 번
+    loadMyDepartmentLimit(),
     loadWorshipGroups(supabase),
   ]);
   const mine = limit.data ? fromDbSlug(limit.data) : null;
@@ -59,8 +61,10 @@ const worshipView = async () => {
 
   return (
     <>
-      <PageHeader
-        title={screenLabel(nav, 'worship', '예배 시간표')}
+      {/* 제목 · 이력 창 이름은 메뉴 관리에서 바꾼 이름 — 틀이 받은 메뉴로(서버가 메뉴를 다시 읽지 않는다) */}
+      <ScreenHeader
+        menuKey="worship"
+        fallback="예배 시간표"
         actions={
           <>
             <Button
@@ -73,10 +77,7 @@ const worshipView = async () => {
             </Button>
             {/* 예배 줄 전체의 이력 — 부서 수정 화면의 «예배» 구역에서 고친 것도 여기 남는다 */}
             {can(ctx.permissions, 'worship', 'HISTORY') && (
-              <HistorySheet
-                table="worship_services"
-                subject={screenLabel(nav, 'worship', '예배 시간표')}
-              />
+              <ScreenHistory menuKey="worship" fallback="예배 시간표" table="worship_services" />
             )}
             {can(ctx.permissions, 'worship', 'UPDATE') && (
               <Button

@@ -1,11 +1,11 @@
 import { MissingItem } from '@/domains/admin/components/features/MissingItem';
-import { loadAdminNav, requirePermission } from '@/domains/admin/api/server/adminContext.server';
+import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { loadAdminNewcomerGuide } from '@/domains/admin/api/server/newcomerGuide.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
-import { PageHeader } from '@/domains/admin/components/features/PageHeader';
+import { ScreenHeader } from '@/domains/admin/components/features/AdminSession';
 import { FormScreenSkeleton } from '@/domains/admin/components/features/ScreenSkeleton';
 import { NewcomerGuideForm } from '@/domains/admin/components/widgets/NewcomerGuideForm';
-import { can, screenLabel } from '@/domains/admin/lib/adminNav';
+import { can } from '@/domains/admin/lib/adminNav';
 import { loadChurchLocation } from '@/shared/api/churchLocationLoad.server';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
 import { redirect } from 'next/navigation';
@@ -20,9 +20,8 @@ export default function AdminNewcomerGuideEditPage() {
 
 const guideScreen = async () => {
   const supabase = await createSupabaseServerClient();
-  const [ctx, nav, guide, location] = await Promise.all([
+  const [ctx, guide, location] = await Promise.all([
     requirePermission('newcomer-guide', 'READ'),
-    loadAdminNav(),
     loadAdminNewcomerGuide(supabase),
     // 미리보기 카드 아래 주소 한 줄 — 못 읽어도 화면이 열리게 기본값(관리자 화면은 «직전 페이지» 가 없다)
     loadChurchLocation({ keepPrevious: false }),
@@ -31,7 +30,7 @@ const guideScreen = async () => {
   if (!guide) return <MissingItem back={{ href: '/admin', label: '대시보드로' }} />;
   return (
     <>
-      <PageHeader title={screenLabel(nav, 'newcomer-guide', '새가족 안내')} />
+      <ScreenHeader menuKey="newcomer-guide" fallback="새가족 안내" />
       <NewcomerGuideForm
         key={guide.updatedAt}
         userId={ctx.user.id}

@@ -46,7 +46,15 @@ vi.mock('@/shared/api/supabase/serverClient.server', () => ({
     from: () => ({
       select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: m.row, error: null }) }) }),
       insert: async (row: unknown) => m.insert(row),
-      delete: () => ({ eq: () => ({ select: async () => m.del() }) }),
+      // .delete().eq('id').eq('updated_at').select() — 건 조건을 그대로 넘긴다
+      delete: () => {
+        const filters: Record<string, unknown> = {};
+        const chain = {
+          eq: (column: string, value: unknown) => ((filters[column] = value), chain),
+          select: async () => m.del(filters),
+        };
+        return chain;
+      },
     }),
     rpc: async (name: string, args: unknown) => m.rpc(name, args),
   })),
@@ -109,13 +117,6 @@ describe('saveHomeHero — 한 모습 고치기', () => {
     expect(m.updateTag).toHaveBeenCalledWith('home-hero');
     expect(m.revalidatePath).toHaveBeenCalledWith('/admin/home-hero', 'layout');
   });
-  it('LP(youth_*) 칸은 적지 않는다 — 홈 화면(home_page)이 맡는다(2026-12-07)', async () => {
-    m.row = { ...m.row!, is_default: true };
-    await saveHomeHero(HERO, input);
-    expect(Object.keys(m.versioned.mock.calls[0][4]).filter(k => k.startsWith('youth_'))).toEqual(
-      []
-    );
-  });
   it('«기본» 에는 기간을 저장하지 않는다(늘 보이는 모습)', async () => {
     m.row = { ...m.row!, is_default: true };
     await saveHomeHero(HERO, input);
@@ -167,11 +168,25 @@ describe('setHomeHeroDefault · deleteHomeHero · duplicateHomeHero', () => {
     expect(await setHomeHeroDefault(HERO)).toMatchObject({ error: { code: 'NOT_FOUND' } });
   });
   it('지우기 — «기본» 은 지울 수 없다고 알린다', async () => {
-    expect(await deleteHomeHero(HERO)).toMatchObject({ ok: true });
+    expect(await deleteHomeHero(HERO, 't1')).toMatchObject({ ok: true });
     m.row = { ...m.row!, is_default: true };
-    expect(await deleteHomeHero(HERO)).toMatchObject({ ok: false, error: { code: 'NOT_ALLOWED' } });
+    expect(await deleteHomeHero(HERO, 't1')).toMatchObject({
+      ok: false,
+      error: { code: 'NOT_ALLOWED' },
+    });
     m.allowed.delete('DELETE');
-    expect(await deleteHomeHero(HERO)).toMatchObject({ error: { code: 'NO_PERMISSION' } });
+    expect(await deleteHomeHero(HERO, 't1')).toMatchObject({ error: { code: 'NO_PERMISSION' } });
+  });
+  it('지우기 — 화면을 연 때의 수정 시각으로만 지운다(그사이 누가 고쳤으면 «충돌»)', async () => {
+    await deleteHomeHero(HERO, 't1');
+    expect(m.del).toHaveBeenCalledWith({ id: HERO, updated_at: 't1' });
+    m.del.mockResolvedValueOnce({ data: [], error: null });
+    expect(await deleteHomeHero(HERO, 't1')).toMatchObject({
+      error: { code: 'CONFLICT', message: expect.stringContaining('지웠습니다') },
+    });
+    m.del.mockClear();
+    expect(await deleteHomeHero(HERO, '')).toMatchObject({ error: { code: 'CONFLICT' } });
+    expect(m.del).not.toHaveBeenCalled();
   });
   it('복제 — 사진 묶음을 복사하고 «(복사)» 이름으로, 기간 없이 · «기본» 아니게', async () => {
     const res = await duplicateHomeHero(HERO);
@@ -187,7 +202,7 @@ describe('setHomeHeroDefault · deleteHomeHero · duplicateHomeHero', () => {
     expect(res).toMatchObject({ ok: true });
   });
   it('id 모양이 틀리면 DB 를 부르지 않는다', async () => {
-    expect(await deleteHomeHero('x')).toMatchObject({ ok: false });
+    expect(await deleteHomeHero('x', 't1')).toMatchObject({ ok: false });
     expect(m.del).not.toHaveBeenCalled();
   });
 });

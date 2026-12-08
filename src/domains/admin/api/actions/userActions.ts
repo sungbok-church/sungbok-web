@@ -178,18 +178,22 @@ export const resetPassword = async (
   const admin = createSupabaseAdminClient();
   if (!admin) return fail('NOT_CONFIGURED', { detail: NO_SECRET });
 
+  // 먼저 «비밀번호를 바꿔야 함» 을 켠다 — 로그인한 사람의 세션으로(변경 이력에 «누가 초기화했는지» 가 남는다).
+  // 못 켜면 비밀번호를 바꾸지 않는다: 임시 비밀번호를 그대로 계속 쓰게 되는 길을 막는다
+  const marked = await supabase
+    .from('profiles')
+    .update({ must_change_password: true })
+    .eq('id', userId)
+    .select('id');
+  if (marked.error) return { ok: false, error: toActionError(marked.error) };
+  if (!marked.data?.length) return fail('NO_PERMISSION');
+
   const tempPassword = generateTempPassword();
   const { error } = await admin.auth.admin.updateUserById(userId, { password: tempPassword });
   if (error) {
     console.error('[resetPassword] Auth API', error);
     return { ok: false, error: toActionError(null) };
   }
-  // 로그인한 사람의 세션으로 — 변경 이력에 «누가 초기화했는지» 가 남는다. 실패하면 첫 로그인 때 바꾸라는 안내만 빠진다(로그만)
-  const marked = await supabase
-    .from('profiles')
-    .update({ must_change_password: true })
-    .eq('id', userId);
-  if (marked?.error) console.error('[resetPassword] 비밀번호 바꾸기 표시 실패', marked.error);
 
   revalidatePath(`${LIST}/${userId}`);
   return { ok: true, data: { tempPassword }, message: '비밀번호를 초기화했습니다.' };

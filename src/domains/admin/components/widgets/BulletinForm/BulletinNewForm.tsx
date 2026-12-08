@@ -1,6 +1,7 @@
 'use client';
 
 import { useArrived } from '@/domains/admin/hooks/useArrived';
+import type { OtherBulletins } from '@/domains/admin/lib/uploadChecks';
 
 import { BulletinForm } from './index';
 
@@ -9,7 +10,7 @@ export type BulletinNewData = {
   userId: string;
   date: string;
   /** 다른 주보의 날짜 · 장수(«올리기 전 확인») */
-  others: { date: string; pages: number }[] | null;
+  others: OtherBulletins | null;
 };
 
 const INITIAL = { date: '', pages: [] };

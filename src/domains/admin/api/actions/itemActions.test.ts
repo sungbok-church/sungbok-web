@@ -5,6 +5,7 @@ import {
   createCode,
   deleteCategory,
   deleteCode,
+  readDeletableItems,
   reorderCategories,
   reorderCodes,
   updateCode,
@@ -18,6 +19,7 @@ const m = vi.hoisted(() => ({
   versioned: vi.fn(),
   reorder: vi.fn(async () => ({ ok: true, message: '순서를 바꿨습니다.' })),
   updateTag: vi.fn(),
+  rpc: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => ({ data: [], error: null })),
   deleteRow: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => ({
     ok: true,
     message: '지웠습니다.',
@@ -37,14 +39,21 @@ vi.mock('../server/rowActions.server', async importOriginal => ({
 }));
 vi.mock('@/shared/api/supabase/serverClient.server', () => ({
   createSupabaseServerClient: vi.fn(async () => ({
+    rpc: m.rpc,
     from: (table: string) => ({
       select: () => {
+        const filters: string[] = [];
         const chain = {
-          eq: () => chain,
+          eq: (column: string) => (filters.push(column), chain),
           order: () => chain,
           limit: async () => ({ data: m.siblings.slice(-1), error: null }),
           maybeSingle: async () => ({
-            data: table === 'code_groups' ? m.group : { group_key: 'STAFF_ROLE' },
+            // 겹칠 때 찾아보는 꺼 둔 같은 이름(is_active = false)은 없다
+            data: filters.includes('is_active')
+              ? null
+              : table === 'code_groups'
+                ? m.group
+                : { group_key: 'STAFF_ROLE' },
             error: null,
           }),
           then: (resolve: (v: unknown) => unknown) =>
@@ -121,6 +130,11 @@ describe('updateCode · reorderCodes', () => {
     expect(await reorderCodes({ ids: [ID] })).toEqual({ ok: true, message: '순서를 바꿨습니다.' });
     expect(m.permission).toHaveBeenCalledWith('codes', 'UPDATE');
     expect(m.reorder).toHaveBeenCalledWith(expect.anything(), 'codes', [ID]);
+  });
+
+  it('직분(STAFF_ROLE) 이름 · 순서는 공개 부서 페이지와 «섬기는 이들» 에 보이므로 그 캐시를 지운다', async () => {
+    await reorderCodes({ ids: [ID] });
+    for (const tag of ['departments', 'staff']) expect(m.updateTag).toHaveBeenCalledWith(tag);
   });
 
   it('권한이 없으면 순서를 저장하지 않는다', async () => {
@@ -220,5 +234,48 @@ describe('deleteCategory · deleteCode — 한 번도 쓰이지 않은 줄만 �
       { id: ID },
       '코드를 지웠습니다.'
     );
+  });
+});
+
+describe('readDeletableItems — [○○ 편집] 창이 열릴 때만 묻는다', () => {
+  const OTHER = '0190a0b0-0000-7000-8000-000000000002';
+
+  it('그 종류의 삭제 권한으로, 받은 줄 중 지울 수 있는 것(DB 의 deletable)을 돌려준다', async () => {
+    m.rpc.mockResolvedValueOnce({ data: [ID], error: null });
+    expect(await readDeletableItems({ kind: 'codes', ids: [ID, OTHER] })).toEqual({
+      ok: true,
+      data: [ID],
+    });
+    expect(m.permission).toHaveBeenCalledWith('codes', 'DELETE');
+    expect(m.rpc).toHaveBeenCalledWith('deletable', { p_table: 'codes', p_ids: [ID, OTHER] });
+  });
+
+  it('줄이 없으면 DB 에 묻지 않는다', async () => {
+    expect(await readDeletableItems({ kind: 'categories', ids: [] })).toEqual({
+      ok: true,
+      data: [],
+    });
+    expect(m.rpc).not.toHaveBeenCalled();
+  });
+
+  it('삭제 권한이 없으면 묻지 않는다', async () => {
+    m.permission.mockResolvedValueOnce(null);
+    expect(await readDeletableItems({ kind: 'categories', ids: [ID] })).toMatchObject({
+      ok: false,
+      error: { code: 'NO_PERMISSION' },
+    });
+    expect(m.rpc).not.toHaveBeenCalled();
+  });
+
+  it('모르는 종류 · 틀린 id 는 거절', async () => {
+    expect(await readDeletableItems({ kind: 'menus', ids: [ID] })).toMatchObject({ ok: false });
+    expect(await readDeletableItems({ kind: 'codes', ids: ['x'] })).toMatchObject({ ok: false });
+    expect(m.rpc).not.toHaveBeenCalled();
+  });
+
+  it('DB 오류면 실패로 알린다', async () => {
+    m.rpc.mockResolvedValueOnce({ data: null, error: { code: 'XX000', message: 'boom' } });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await readDeletableItems({ kind: 'codes', ids: [ID] })).toMatchObject({ ok: false });
   });
 });
