@@ -10,7 +10,7 @@ const PASTOR = '0190a0b0-0000-7000-8000-0000000000c1';
 const m = vi.hoisted(() => ({
   allowed: new Set<string>(),
   row: null as Record<string, unknown> | null,
-  codes: [] as { id: string; code?: string }[],
+  codes: [] as { id: string }[],
   codeQuery: vi.fn(),
   keep: vi.fn(),
   versioned: vi.fn(),
@@ -54,7 +54,7 @@ const img = {
 beforeEach(() => {
   m.allowed = new Set(['staff', 'training']);
   m.row = { id: ROW, photos_list_id: 'L-old' };
-  m.codes = [{ id: PASTOR, code: 'PASTOR' }];
+  m.codes = [{ id: PASTOR }];
   m.keep.mockResolvedValue({ ok: true, data: { listId: 'L-new' } });
   m.versioned.mockResolvedValue({ ok: true, data: { updatedAt: 't2' }, message: '저장했습니다.' });
 });
@@ -81,7 +81,6 @@ describe('saveStaff', () => {
       members: [
         {
           role_id: PASTOR,
-          role: 'PASTOR',
           name: '이원효',
           duties: ['수석목사'],
           photo: img.path,
@@ -92,13 +91,9 @@ describe('saveStaff', () => {
     expect(m.updateTag).toHaveBeenCalledWith('staff');
   });
 
-  it('사람이 만든 직분(옛 코드에 없는 코드 값)도 role 에 코드 값을 — 옛 코드로 되돌려도 아는 직분은 그대로 보인다(ADR 0037)', async () => {
-    m.codes = [{ id: PASTOR, code: 'ELDER' }];
+  it('직분은 role_id 하나로만 적는다(옛 글자 role 은 적지 않는다 — ADR 0037)', async () => {
     await saveStaff(input);
-    expect(m.versioned.mock.calls[0][4].members[0]).toMatchObject({
-      role_id: PASTOR,
-      role: 'ELDER',
-    });
+    expect(m.versioned.mock.calls[0][4].members[0]).not.toHaveProperty('role');
   });
 
   it('직분은 공통코드 STAFF_ROLE 에 있는 것만 — 없으면(지워졌거나 다른 묶음) 저장하지 않는다', async () => {

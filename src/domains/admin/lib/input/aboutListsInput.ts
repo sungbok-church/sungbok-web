@@ -49,15 +49,10 @@ type StaffMember = z.output<typeof memberSchema>;
  * 저장 모양 — 직분은 role_id(공통코드 id), 사진은 한 묶음(files, 명단 순서)에 모으고 사람마다 그 경로를. 올린 사진이 있으면 레포
  * 사진 이름은 버린다
  */
-export const staffToDb = (
-  members: readonly StaffMember[],
-  /** 직분 id → 코드 값 — 주면 옛 모양의 role 도 함께 적는다(옛 코드로 되돌려도 명단이 비지 않게, ADR 0037 — 다음 DB 변경에서 뺀다) */
-  codeOf?: ReadonlyMap<string, string>
-) => ({
+export const staffToDb = (members: readonly StaffMember[]) => ({
   files: members.flatMap(m => m.photo) as FileItem[],
   members: members.map(m => ({
     role_id: m.roleId,
-    ...(codeOf?.has(m.roleId) ? { role: codeOf.get(m.roleId) } : {}),
     name: m.name,
     duties: m.duties,
     photo: m.photo[0]?.path ?? null,

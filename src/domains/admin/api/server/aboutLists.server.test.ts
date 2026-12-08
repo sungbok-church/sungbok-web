@@ -39,10 +39,10 @@ const META = { created_at: 'c', created_by: null, updated_at: 'u', updated_by: '
 
 describe('loadAdminStaff', () => {
   const codes = [
-    { id: P, code: 'PASTOR', label: '목사', is_active: true },
-    { id: E, code: 'EVANGELIST', label: '전도사', is_active: true },
-    { id: C, code: 'COORDINATOR', label: '간사', is_active: true },
-    { id: OLD, code: 'OLD', label: '옛 직분', is_active: false },
+    { id: P, label: '목사', is_active: true },
+    { id: E, label: '전도사', is_active: true },
+    { id: C, label: '간사', is_active: true },
+    { id: OLD, label: '옛 직분', is_active: false },
   ];
 
   it('명단을 폼의 줄로 — 담당은 줄바꿈 글자, 사진은 묶음 안의 그 파일, 줄마다 key(직분 id 가 들어간)', async () => {
@@ -61,7 +61,7 @@ describe('loadAdminStaff', () => {
             },
             { role_id: C, name: '심흥숙', duties: [], photo: null, legacy: 'shim-heungsook' },
             { role_id: '0190a0b0-0000-7000-8000-0000000000ff', name: '모르는 직분' },
-            { role: 'ELDER', name: '모르는 옛 직분' },
+            { role: 'PASTOR', name: '옛 모양' },
           ],
           photos: { files: [file] },
         },
@@ -104,26 +104,6 @@ describe('loadAdminStaff', () => {
         await loadAdminStaff(client(page([{ role_id: OLD, name: '김옛', duties: [] }]), codes))
       )?.roles.map(r => r.id)
     ).toEqual([P, E, C, OLD]);
-  });
-});
-
-describe('loadAdminStaff — 옛 모양', () => {
-  it('role(코드 값)만 있는 줄도 그 코드의 직분 줄로 읽는다(DB 를 먼저 옮긴 뒤 옛 코드가 저장한 줄)', async () => {
-    const got = await loadAdminStaff(
-      client(
-        {
-          id: 'r',
-          ...META,
-          members: [{ role: 'EVANGELIST', name: '최미정', duties: [] }],
-          photos: null,
-        },
-        [
-          { id: P, code: 'PASTOR', label: '목사', is_active: true },
-          { id: E, code: 'EVANGELIST', label: '전도사', is_active: true },
-        ]
-      )
-    );
-    expect(got?.members.map(m => [m.name, m.roleId])).toEqual([['최미정', E]]);
   });
 });
 

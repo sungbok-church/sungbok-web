@@ -392,20 +392,19 @@ select $json$[
        ]$json$::jsonb
  where not exists (select 1 from public.staff_page);
 
--- 직분 통일(2026-12-08, ADR 0037) — 명단의 직분에 공통코드 STAFF_ROLE 의 id(role_id)를 더한다(다음세대 담당자와 같은 직분 — 코드
--- 관리에서 이름 · 순서를 고치면 섬기는 이들에도 보인다). 옛 글자(role: PASTOR …)는 이번에는 남긴다 — DB 를 먼저 적용하고 코드를
--- 나중에 배포하는 사이 지금 코드가 role 을 읽는다. role 은 새 코드가 배포된 뒤 다음 DB 변경에서 지운다.
--- role_id 가 없는 줄이 있을 때만, 그 줄들의 직분을 모두 찾을 수 있을 때만 바꾼다(여러 번 돌려도 같다 · 못 찾는 직분이 있으면 그대로
--- 두어 사람이 빠지지 않게). role_id 가 이미 있는 줄은 그대로 둔다.
+-- 직분 통일(2026-12-08, ADR 0037) — 명단의 직분은 공통코드 STAFF_ROLE 의 id(role_id) 하나다(다음세대 담당자와 같은 직분 — 코드
+-- 관리에서 이름 · 순서를 고치면 섬기는 이들에도 보인다). 위의 처음 명단과 옛 줄은 글자(role: PASTOR …)라 여기서 role_id 로 바꾸고
+-- role 을 지운다. 옛 글자가 남은 줄이 있을 때만, 그 줄들의 직분을 모두 찾을 수 있을 때만 바꾼다(여러 번 돌려도 같다 · 못 찾는
+-- 직분이 있으면 그대로 두어 사람이 빠지지 않게). role_id 가 이미 있는 줄은 그 값을 지킨다.
 update public.staff_page s
    set members = (
      select coalesce(jsonb_agg(
-              case when x.m ? 'role_id' then x.m else x.m || jsonb_build_object('role_id', c.id) end
+              (x.m - 'role') || jsonb_build_object('role_id', coalesce(x.m ->> 'role_id', c.id::text))
               order by x.o), '[]'::jsonb)
        from jsonb_array_elements(s.members) with ordinality as x (m, o)
        left join public.codes c on c.group_key = 'STAFF_ROLE' and c.code = x.m ->> 'role'
    )
- where exists (select 1 from jsonb_array_elements(s.members) m where not m ? 'role_id')
+ where exists (select 1 from jsonb_array_elements(s.members) m where m ? 'role')
    and not exists (
      select 1 from jsonb_array_elements(s.members) m
       where not m ? 'role_id'
