@@ -79,7 +79,8 @@ const groupDetail = async (params: Params) => {
     .flatMap(m => (m.profiles ? [m.profiles] : []))
     .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   const memberCount = (members ?? []).length;
-  const granted = matrix.reduce((n, r) => n + r.cells.filter(c => c.checked).length, 0);
+  // 권한이 있는 메뉴 수 — 표가 메뉴마다 한 단계(없음 / 보기 / 관리)라 기능 하나하나가 아니라 메뉴를 센다
+  const granted = matrix.filter(r => r.cells.some(c => c.checked)).length;
 
   const count = (n: number) => (
     <span className="text-muted-foreground ml-1.5 font-normal tabular-nums">{n}</span>
@@ -166,7 +167,7 @@ const groupDetail = async (params: Params) => {
         <Card>
           <CardHeader>
             <CardTitle>
-              권한
+              권한 있는 메뉴
               {count(granted)}
             </CardTitle>
           </CardHeader>

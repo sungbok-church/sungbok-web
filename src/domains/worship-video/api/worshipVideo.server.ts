@@ -5,7 +5,7 @@
 // 않지만, 서버 캐시가 비어 요청 안에서 채울 때(빌드 때 안 만든 설교 한 편의 첫 방문 · /api · 자료실 링크 · 홈 영상 피드가
 // 새로 뜬 서버에 닿을 때)는 받는 시간(유튜브 몇 쪽 + DB)을 기다릴 수 있다.
 // 시리즈 · 날짜는 제목 · 설명에서 읽는다(videoRows · sermonParse). 예배 분류마다의 카테고리(이름 · 담은 재생목록 · 순서)는
-// DB(menus · video_categories · video_playlists — 관리자 «사이트 화면 › 예배 영상», ADR 0034)에서 읽는다.
+// DB(menus · video_categories · video_playlists — 관리자 «예배 › 예배 영상», ADR 0034)에서 읽는다.
 
 import 'server-only'; // 화면(클라이언트) 코드가 가져다 쓰면 빌드가 실패한다
 

@@ -1,6 +1,6 @@
 // 유튜브 재생목록 → DB 동기화(묶음 E — .md/specs/2026-11-25-videos-from-youtube-plan.md). 서버 전용.
 // 영상은 유튜브만 관리한다. 사이트는 재생목록을 DB(youtube_videos)에 받아 두고 DB 만 읽는다 — 쿼터 · 유튜브 장애가 화면에 닿지 않게.
-// 어느 재생목록을 받을지는 영상 분류의 카테고리에 담은 재생목록(video_categories · video_playlists — 관리자 «사이트 화면 ›
+// 어느 재생목록을 받을지는 영상 분류의 카테고리에 담은 재생목록(video_categories · video_playlists — 관리자 «예배 ›
 // 예배 영상», ADR 0034). 두 카테고리에 같은 재생목록이면 한 번 받는다. 같은 영상이 두 재생목록에 있으면 (재생목록, 영상)마다
 // 한 줄씩 보내고 DB 가 영상 한 줄의 playlist_ids 로 모은다(카테고리를 가른다).
 // 교회 채널의 재생목록 목록(관리자 «재생목록 고르기» 가 읽는 사본 youtube_channel_playlists)도 여기서 받는다 — 예약 작업 · 관리자 [새로 고침].

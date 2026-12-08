@@ -214,6 +214,7 @@ export const NewcomerGuideForm = ({
                         field={field}
                         id="guide-lead"
                         label="소개 글"
+                        description="줄을 바꾸면 홈페이지에서도 줄이 바뀝니다."
                         required
                         multiline
                         max={200}
@@ -258,6 +259,7 @@ export const NewcomerGuideForm = ({
                                 field={field}
                                 id={`guide-step-${row.key}-desc`}
                                 label="설명"
+                                description="줄을 바꾸면 홈페이지에서도 줄이 바뀝니다."
                                 multiline
                                 max={200}
                               />
@@ -306,6 +308,7 @@ export const NewcomerGuideForm = ({
                                 field={field}
                                 id={`guide-week-${row.key}-desc`}
                                 label="설명"
+                                description="줄을 바꾸면 홈페이지에서도 줄이 바뀝니다."
                                 multiline
                                 max={200}
                               />

@@ -6,19 +6,10 @@ import {
   navRows,
   navSection,
 } from '@/domains/admin/lib/adminNav';
-import { sections as siteSections } from '@/shared/config/siteNav';
 import { cn } from '@/shared/lib/utils';
 import { Badge } from '@/shared/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card';
 import { ChevronRightIcon, CircleIcon } from 'lucide-react';
-
-/** 고칠 화면이 없는 홈페이지 메뉴 — 무엇이 채우는지만 흐리게(예배 영상은 유튜브 재생목록에서 온다) */
-const AUTO_ROWS: Readonly<Record<string, readonly { label: string; source: string }[]>> = {
-  'site-worship': (siteSections.find(s => s.slug === 'worship')?.children ?? []).map(c => ({
-    label: c.label,
-    source: '유튜브',
-  })),
-};
 
 const TITLES: Record<Exclude<NavSection, 'top'>, string> = { site: '홈페이지', manage: '관리' };
 
@@ -57,7 +48,6 @@ const GroupCard = ({ group }: { group: AdminNavGroup }) => {
   const leaf = !group.label ? group.items[0] : null;
   const Icon = MENU_ICONS[leaf?.key ?? group.key] ?? CircleIcon;
   const rows = leaf ? [] : navRows(group);
-  const auto = leaf ? [] : (AUTO_ROWS[group.key] ?? []);
   return (
     // 묶음 밖 화면(홈)은 한 줄짜리 칸 — 옆 칸 높이만큼 늘이지 않는다
     <Card size="sm" className={cn(!leaf && 'h-full')}>
@@ -77,7 +67,7 @@ const GroupCard = ({ group }: { group: AdminNavGroup }) => {
           )}
         </CardTitle>
       </CardHeader>
-      {rows.length + auto.length > 0 && (
+      {rows.length > 0 && (
         <CardContent>
           <ul className="m-0 -mx-2.5 flex list-none flex-col p-0">
             {rows.map(row => (
@@ -93,15 +83,6 @@ const GroupCard = ({ group }: { group: AdminNavGroup }) => {
                   ) : null}
                   <ChevronRightIcon aria-hidden className="text-muted-foreground ml-auto size-4" />
                 </Link>
-              </li>
-            ))}
-            {auto.map(a => (
-              <li
-                key={a.label}
-                className="text-muted-foreground flex min-h-9 items-center gap-2 px-2.5 py-1.5 text-sm"
-              >
-                {a.label}
-                <span className="ml-auto text-xs">{a.source}</span>
               </li>
             ))}
           </ul>

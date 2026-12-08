@@ -77,7 +77,8 @@ const SOURCE_BADGE: Record<Source, { text: string; variant: 'accent' | 'neutral'
 
 // 홈의 구역 — 위에서부터(설계 2026-12-07 3.3). 자동 · 다른 화면은 어디서 오는지만 알리고 그 화면으로 보낸다.
 const SECTIONS: Section[] = [
-  { id: 'hero', label: '첫 화면', source: 'here' },
+  // 첫 화면은 모습마다 «첫 화면» 화면에서 고친다(아래 [저장] 과 상관없다) — 여기서는 모습 목록만
+  { id: 'hero', label: '첫 화면', source: 'other', from: '첫 화면 모습' },
   { id: 'strip', label: '사진 띠', source: 'here' },
   { id: 'motto', label: '표어', source: 'here' },
   { id: 'pastor', label: '담임목사 인사', source: 'other', from: '교회소개 › 담임목사' },
@@ -147,7 +148,10 @@ const TextInput = ({
   required,
   max,
   inputMode,
+  hint,
 }: {
+  /** 칸 아래 도움말 */
+  hint?: string;
   id: string;
   label: string;
   value: string;
@@ -193,6 +197,7 @@ const TextInput = ({
         inputMode={inputMode}
       />
     )}
+    {hint && <FieldDescription>{hint}</FieldDescription>}
     {error && <FieldError>{error}</FieldError>}
   </Field>
 );
@@ -370,6 +375,7 @@ export const HomePageForm = ({
               max={80}
               label="표어"
               rows={2}
+              hint="줄을 바꾸면 홈에서도 줄이 바뀝니다(세 줄까지)."
               value={values.mottoText}
               onChange={mottoText => set({ mottoText })}
               error={errors.mottoText}
@@ -500,7 +506,7 @@ export const HomePageForm = ({
       case 'firstvisit':
         return <GoLink href={links.newcomerGuide ?? null} label="새가족 안내" />;
       case 'pastor':
-        return <GoLink href={links.pastor ?? null} label="담임목사 소개" />;
+        return <GoLink href={links.pastor ?? null} label="담임목사" />;
       default:
         return null;
     }
@@ -666,8 +672,13 @@ export const HomePageForm = ({
         </Card>
       </div>
 
+      {/* 보기와 고치기가 한 화면이라 [취소] 대신 [되돌리기] — 대시보드로 나가지 않고 값만 처음으로 */}
       {canUpdate && (
-        <FormActions submitting={pending} canSubmit={dirty && !uploading} cancelHref="/admin" />
+        <FormActions
+          submitting={pending}
+          canSubmit={dirty && !uploading}
+          onReset={{ run: () => setValues(initial), enabled: dirty && !uploading }}
+        />
       )}
     </form>
   );

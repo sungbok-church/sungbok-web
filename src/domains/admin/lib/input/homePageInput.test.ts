@@ -95,7 +95,7 @@ describe('homePageSaveSchema — 청년 예배 LP(홈 히어로에서 옮겨 옴
       homePageSaveSchema.safeParse({ ...valid, youthTitle: ' ' }).error?.issues[0]
     ).toMatchObject({
       path: ['youthTitle'],
-      message: 'LP 영상 제목을 넣어 주세요.',
+      message: '청년 예배 영상의 제목을 넣어 주세요.',
     });
   });
 

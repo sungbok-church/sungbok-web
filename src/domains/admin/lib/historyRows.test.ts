@@ -180,7 +180,7 @@ describe('toHistoryRows — 이력 한 건을 고정 칸 표의 줄로(바뀐 �
       'home_hero'
     );
     expect(rows.filter(r => r.entryId === 9).map(r => r.field)).toEqual(['기본', '보이기 시작일']);
-    expect(rows.filter(r => r.entryId === 8).map(r => r.field)).toEqual(['LP 제목']);
+    expect(rows.filter(r => r.entryId === 8).map(r => r.field)).toEqual(['청년 예배 영상 제목']);
   });
 
   it('표 전체의 이력에서 수정은 어느 줄인지 앞에 붙인다(rowNames — 예배 시간표 «장년 수요예배 · 시각»)', () => {

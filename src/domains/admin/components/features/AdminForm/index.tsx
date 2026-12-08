@@ -46,13 +46,19 @@ export const FormActions = ({
   submitting,
   canSubmit = true,
   cancelHref,
+  onReset,
   submitLabel = '저장',
   extra,
   onSubmitClick,
 }: {
   submitting: boolean;
   canSubmit?: boolean;
-  cancelHref: string;
+  /** [취소] 로 갈 곳(보기 화면) */
+  cancelHref?: string;
+  /**
+   * 보기와 고치기가 한 화면(관리자 «홈»)이면 [취소] 대신 [되돌리기] — 값만 처음으로(화면을 떠나지 않는다). 바뀐 것이 없으면 꺼진다
+   */
+  onReset?: { run: () => void; enabled: boolean };
   submitLabel?: string;
   extra?: ReactNode;
   /**
@@ -65,9 +71,22 @@ export const FormActions = ({
     <span className="text-muted-foreground mr-auto hidden text-xs sm:inline">
       <span className="text-destructive">*</span> 필수 · Ctrl/⌘+S 로 저장
     </span>
-    <Button variant="outline" nativeButton={false} render={<Link href={cancelHref} />}>
-      취소
-    </Button>
+    {onReset ? (
+      <Button
+        type="button"
+        variant="outline"
+        disabled={submitting || !onReset.enabled}
+        onClick={onReset.run}
+      >
+        되돌리기
+      </Button>
+    ) : (
+      cancelHref && (
+        <Button variant="outline" nativeButton={false} render={<Link href={cancelHref} />}>
+          취소
+        </Button>
+      )
+    )}
     {extra}
     <Button
       type={onSubmitClick ? 'button' : 'submit'}

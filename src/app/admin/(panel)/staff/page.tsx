@@ -80,15 +80,12 @@ const view = async () => {
           },
         }}
         items={[
+          { label: '보이는 곳', value: '교회소개 › 섬기는 이들' },
           {
             label: '명단',
             value: STAFF_ROLES.map(
               r => `${STAFF_ROLE_LABEL[r]} ${page.members.filter(m => m.role === r).length}명`
             ).join(' · '),
-          },
-          {
-            label: '보이는 곳',
-            value: '교회소개 › 섬기는 이들',
           },
         ]}
         meta={

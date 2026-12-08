@@ -191,13 +191,14 @@ describe('formatChanges', () => {
         changes: {
           members: [
             [{ name: '이원효', duties: ['4교구'] }],
-            [{ name: '이원효', duties: ['5교구'] }, { name: '최미정', duties: [] }],
+            [
+              { name: '이원효', duties: ['5교구'] },
+              { name: '최미정', duties: [] },
+            ],
           ],
         },
       })
-    ).toEqual([
-      { field: '명단', before: '이원효(4교구)', after: '이원효(5교구), 최미정' },
-    ]);
+    ).toEqual([{ field: '명단', before: '이원효(4교구)', after: '이원효(5교구), 최미정' }]);
     expect(
       formatChanges({
         table_name: 'training_page',
@@ -212,6 +213,39 @@ describe('formatChanges', () => {
     ).toEqual([
       { field: '코스', before: '기초코스(새가족 훈련 5주)', after: '기초코스(새가족 훈련 6주)' },
     ]);
+  });
+
+  it('양육·훈련 — 과정 설명만 바꿔도 앞뒤가 다르게(설명은 앞 20자)', () => {
+    const [line] = formatChanges({
+      table_name: 'training_page',
+      action: 'UPDATE',
+      changes: {
+        stages: [
+          [
+            {
+              title: '성장코스',
+              courses: [
+                {
+                  name: '일대일 양육',
+                  weeks: 16,
+                  description: '일대일 리더와 함께하는 훈련과정입니다.',
+                },
+              ],
+            },
+          ],
+          [
+            {
+              title: '성장코스',
+              courses: [
+                { name: '일대일 양육', weeks: 16, description: '리더와 함께하는 16주 과정입니다.' },
+              ],
+            },
+          ],
+        ],
+      },
+    });
+    expect(line.before).not.toBe(line.after);
+    expect(line.before).toBe('성장코스(일대일 양육 16주 — 일대일 리더와 함께하는 훈련과정입니다…)');
   });
 
   it('찾아오시는 길 — 전화 칸 이름은 «전화»(새가족의 «연락처» 와 다르다)', () => {

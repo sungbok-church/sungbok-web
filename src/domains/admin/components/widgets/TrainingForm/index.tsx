@@ -199,6 +199,7 @@ export const TrainingForm = ({
                                     field={field}
                                     id={`training-${row.key}-desc`}
                                     label="설명"
+                                    description="줄을 바꾸면 홈페이지에서도 줄이 바뀝니다."
                                     multiline
                                     max={500}
                                   />
