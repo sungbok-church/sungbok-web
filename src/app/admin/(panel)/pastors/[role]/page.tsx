@@ -92,10 +92,14 @@ const pastorView = async (params: Params) => {
         items={[
           { label: '이름', value: v.name },
           { label: '사진', value: v.photo.length ? '올린 사진' : '기본 사진' },
-          { label: '서명', value: v.sign.length ? '올린 그림' : '기본 그림' },
-          ...(role.data === 'LEAD'
-            ? [{ label: '같은 값을 쓰는 곳', value: '홈 «담임목사 인사» · 섬기는 이들 · 꼬리말' }]
-            : []),
+          { label: '서명', value: v.sign.length ? '올린 서명' : '기본 서명' },
+          {
+            label: '보이는 곳',
+            value:
+              role.data === 'LEAD'
+                ? '교회소개 › 담임목사 · 홈 «담임목사 인사» · 섬기는 이들 · 꼬리말'
+                : '교회소개 › 원로목사',
+          },
         ]}
         meta={
           <RecordMeta

@@ -11,7 +11,6 @@ import { PageHeader } from '@/domains/admin/components/features/PageHeader';
 import { DetailScreenSkeleton } from '@/domains/admin/components/features/ScreenSkeleton';
 import { actorLabel } from '@/domains/admin/lib/actorLabel';
 import { can } from '@/domains/admin/lib/adminNav';
-import { courseHeading } from '@/domains/home/api/newcomerGuide';
 import { loadChurchLocation } from '@/shared/api/churchLocationLoad.server';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
 import { Button } from '@/shared/components/ui/button';
@@ -31,7 +30,8 @@ const guideView = async () => {
   const [ctx, guide, location] = await Promise.all([
     requirePermission('newcomer-guide', 'READ'),
     loadAdminNewcomerGuide(supabase),
-    loadChurchLocation(),
+    // 미리보기 카드 아래 주소 한 줄 — 못 읽어도 화면이 열리게 기본값(관리자 화면은 «직전 페이지» 가 없다)
+    loadChurchLocation({ keepPrevious: false }),
   ]);
   if (!guide) return <MissingItem back={{ href: '/admin', label: '대시보드로' }} />;
   const names = await actorNameMap(supabase, [guide.createdBy, guide.updatedBy]);
@@ -84,7 +84,7 @@ const guideView = async () => {
           { label: '보이는 곳', value: '홈 «처음 오신 분께» · 새가족 등록·문의 창' },
           { label: '배경 사진', value: guide.bg.length ? '올린 사진' : '기본 사진' },
           { label: '등록 절차', value: `${guide.steps.length}단계` },
-          { label: '새가족 과정', value: courseHeading(guide.weeks) },
+          { label: '새가족 과정', value: `${guide.weeks.length}주` },
         ]}
         meta={
           <RecordMeta

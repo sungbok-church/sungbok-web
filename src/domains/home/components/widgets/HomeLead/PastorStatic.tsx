@@ -82,7 +82,7 @@ export const PastorStatic = ({ pastor }: { pastor: PastorData }) => {
 
       <div className="relative mx-auto flex w-full max-w-[1320px] items-center gap-[6%] max-[860px]:flex-col max-[860px]:gap-8">
         <Reveal className="min-w-0 flex-1">
-          <p className="b1-brush text-b1-accent text-[clamp(40px,4.2vw,60px)] leading-none">
+          <p className="b1-brush text-b1-accent text-[clamp(40px,4.2vw,60px)] leading-none break-words">
             {pastor.salutation}
           </p>
           <h2 className="text-b1-text mt-4 line-clamp-3 text-[clamp(26px,3.2vw,46px)] leading-[1.22] font-extrabold tracking-[-0.025em] text-balance break-words">

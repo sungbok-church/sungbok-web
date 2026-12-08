@@ -231,7 +231,7 @@ function GuidePanel({
       <div className="text-caption flex gap-2">
         <a
           href={contact.phoneHref}
-          className="border-b1-border text-b1-sub flex flex-1 items-center justify-center gap-1.5 rounded-lg border py-2.5 no-underline"
+          className="border-b1-border text-b1-sub flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border py-2.5 no-underline"
         >
           <Phone size={14} />
           전화
@@ -239,7 +239,7 @@ function GuidePanel({
         {contact.email && (
           <a
             href={`mailto:${contact.email}`}
-            className="border-b1-border text-b1-sub flex flex-1 items-center justify-center gap-1.5 rounded-lg border py-2.5 no-underline"
+            className="border-b1-border text-b1-sub flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border py-2.5 no-underline"
           >
             <Mail size={14} />
             메일

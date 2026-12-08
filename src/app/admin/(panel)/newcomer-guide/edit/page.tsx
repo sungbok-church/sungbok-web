@@ -23,7 +23,8 @@ const guideScreen = async () => {
   const [ctx, guide, location] = await Promise.all([
     requirePermission('newcomer-guide', 'READ'),
     loadAdminNewcomerGuide(supabase),
-    loadChurchLocation(),
+    // 미리보기 카드 아래 주소 한 줄 — 못 읽어도 화면이 열리게 기본값(관리자 화면은 «직전 페이지» 가 없다)
+    loadChurchLocation({ keepPrevious: false }),
   ]);
   if (!can(ctx.permissions, 'newcomer-guide', 'UPDATE')) redirect('/admin/newcomer-guide');
   if (!guide) return <MissingItem back={{ href: '/admin', label: '대시보드로' }} />;

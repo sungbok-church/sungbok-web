@@ -1,5 +1,5 @@
 import { MissingItem } from '@/domains/admin/components/features/MissingItem';
-import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
+import { loadAdminNav, requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { loadAdminChurchLocation } from '@/domains/admin/api/server/churchLocation.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
@@ -10,7 +10,7 @@ import { IntentLink as Link } from '@/domains/admin/components/features/IntentLi
 import { PageHeader } from '@/domains/admin/components/features/PageHeader';
 import { DetailScreenSkeleton } from '@/domains/admin/components/features/ScreenSkeleton';
 import { actorLabel } from '@/domains/admin/lib/actorLabel';
-import { can } from '@/domains/admin/lib/adminNav';
+import { can, screenLabel } from '@/domains/admin/lib/adminNav';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
 import { Button } from '@/shared/components/ui/button';
 import { ExternalLinkIcon, PencilIcon } from 'lucide-react';
@@ -26,17 +26,20 @@ export default function AdminLocationPage() {
 
 const locationView = async () => {
   const supabase = await createSupabaseServerClient();
-  const [ctx, location] = await Promise.all([
+  const [ctx, nav, location] = await Promise.all([
     requirePermission('location', 'READ'),
+    loadAdminNav(),
     loadAdminChurchLocation(supabase),
   ]);
+  // 메뉴 관리에서 바꾼 이름을 따른다(예배 시간표 · 로고와 같다)
+  const title = screenLabel(nav, 'location', '찾아오시는 길');
   if (!location) return <MissingItem back={{ href: '/admin', label: '대시보드로' }} />;
   const names = await actorNameMap(supabase, [location.createdBy, location.updatedBy]);
 
   return (
     <>
       <PageHeader
-        title="찾아오시는 길"
+        title={title}
         actions={
           <>
             <Button
@@ -48,7 +51,7 @@ const locationView = async () => {
               사이트에서 보기
             </Button>
             {can(ctx.permissions, 'location', 'HISTORY') && (
-              <HistorySheet table="church_location" rowId={location.id} subject="찾아오시는 길" />
+              <HistorySheet table="church_location" rowId={location.id} subject={title} />
             )}
             {can(ctx.permissions, 'location', 'UPDATE') && (
               <Button
@@ -64,10 +67,13 @@ const locationView = async () => {
         }
       />
       <DetailWithPreview
-        title="찾아오시는 길"
+        title={title}
         payload={{ menu: 'location', values: location.values }}
         items={[
-          { label: '같은 값을 쓰는 곳', value: '꼬리말 · 홈 «처음 오신 분께» · 새가족 등록 창' },
+          {
+            label: '보이는 곳',
+            value: '찾아오시는 길 · 꼬리말 · 홈 «처음 오신 분께» · 새가족 등록·문의 창',
+          },
         ]}
         meta={
           <RecordMeta

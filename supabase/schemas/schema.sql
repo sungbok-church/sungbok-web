@@ -501,7 +501,7 @@ create table public.newcomer_guide (
   -- 등록 절차 [{ title, desc }] — 번호(01 …)는 순서로
   steps            jsonb not null check (jsonb_typeof(steps) = 'array' and jsonb_array_length(steps) between 1 and 12
                                          and octet_length(steps::text) <= 12000),
-  -- 새가족 과정 [{ wk, title, desc }]
+  -- 새가족 과정 [{ title, desc }] — 주 이름(«1주»)은 순서로(화면)
   weeks            jsonb not null check (jsonb_typeof(weeks) = 'array' and jsonb_array_length(weeks) between 1 and 12
                                          and octet_length(weeks::text) <= 12000),
   created_at       timestamptz not null default now(),

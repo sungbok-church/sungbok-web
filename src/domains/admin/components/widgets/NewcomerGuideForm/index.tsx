@@ -367,7 +367,10 @@ export const NewcomerGuideForm = ({
                           disabled={life.submitting}
                           invalid={!field.state.meta.isValid}
                         />
-                        <FieldDescription>비우면 기본 사진이 보입니다.</FieldDescription>
+                        <FieldDescription>
+                          비우면 기본 사진이 보입니다. 카드 아래 주소와 창의 전화 · 메일은
+                          «찾아오시는 길» 에서 고칩니다.
+                        </FieldDescription>
                         <FieldError errors={field.state.meta.errors} />
                       </Field>
                     )}

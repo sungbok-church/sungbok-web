@@ -17,10 +17,13 @@ import { churchLocationSaveSchema } from '@/domains/admin/lib/input/churchLocati
 import { notifyResult } from '@/domains/admin/lib/notify';
 import type { PreviewPayload } from '@/domains/admin/lib/preview';
 import { Card, CardContent } from '@/shared/components/ui/card';
-import { FieldDescription, FieldGroup, FieldSeparator } from '@/shared/components/ui/field';
+import { FieldGroup, FieldSeparator } from '@/shared/components/ui/field';
 import { useForm, useStore } from '@tanstack/react-form';
+import { useEffect, useState } from 'react';
 
 const formSchema = churchLocationSaveSchema.omit({ updatedAt: true });
+/** 여러 줄 칸(주차 · 대중교통 · 응대 시간)의 도움말 */
+const LINES_HINT = '줄을 바꾸면 홈페이지에서도 줄이 바뀝니다.';
 
 /**
  * 찾아오시는 길 고치기(2026-12-07 — ADR 0034 · 설계 2026-12-07 3.5, C안). 왼쪽은 고치는 값 그대로의 «오시는 길»(지도 · 주소 ·
@@ -60,7 +63,13 @@ export const ChurchLocationForm = ({
   });
   const { canSave, saveAsIs, draft } = life;
   const values = useStore(form.store, s => s.values);
-  const payload: PreviewPayload = { menu: 'location', values };
+  // 미리보기의 지도는 주소로 다시 받는다(약 1.8MB) — 주소는 치기를 멈춘 뒤에만 넘긴다(다른 칸은 바로)
+  const [mapAddress, setMapAddress] = useState(values.address);
+  useEffect(() => {
+    const t = setTimeout(() => setMapAddress(values.address), 800);
+    return () => clearTimeout(t);
+  }, [values.address]);
+  const payload: PreviewPayload = { menu: 'location', values: { ...values, address: mapAddress } };
   const KEYS = Object.keys(initial) as (keyof ChurchLocationValues)[];
 
   return (
@@ -96,18 +105,28 @@ export const ChurchLocationForm = ({
                 {field => <TextField field={field} id="loc-detail" label="건물" max={60} />}
               </form.Field>
               <FieldSeparator />
-              {/* 여러 줄 칸(주차 · 대중교통 · 응대 시간) 모두에 해당 — 한 번만 */}
-              <FieldDescription>
-                주차 · 대중교통 · 응대 시간은 줄을 바꾸면 홈페이지에서도 줄이 바뀝니다.
-              </FieldDescription>
               <form.Field name="parking">
                 {field => (
-                  <TextField field={field} id="loc-parking" label="주차" multiline max={200} />
+                  <TextField
+                    field={field}
+                    id="loc-parking"
+                    label="주차"
+                    multiline
+                    max={200}
+                    description={LINES_HINT}
+                  />
                 )}
               </form.Field>
               <form.Field name="transit">
                 {field => (
-                  <TextField field={field} id="loc-transit" label="대중교통" multiline max={200} />
+                  <TextField
+                    field={field}
+                    id="loc-transit"
+                    label="대중교통"
+                    multiline
+                    max={200}
+                    description={LINES_HINT}
+                  />
                 )}
               </form.Field>
               <FieldSeparator />
@@ -126,7 +145,14 @@ export const ChurchLocationForm = ({
               </form.Field>
               <form.Field name="phoneHours">
                 {field => (
-                  <TextField field={field} id="loc-hours" label="응대 시간" multiline max={100} />
+                  <TextField
+                    field={field}
+                    id="loc-hours"
+                    label="응대 시간"
+                    multiline
+                    max={100}
+                    description={LINES_HINT}
+                  />
                 )}
               </form.Field>
               <form.Field name="email">
@@ -138,6 +164,7 @@ export const ChurchLocationForm = ({
                     max={100}
                     type="email"
                     inputMode="email"
+                    description="꼬리말 · 새가족 등록·문의 창에만 보입니다."
                   />
                 )}
               </form.Field>

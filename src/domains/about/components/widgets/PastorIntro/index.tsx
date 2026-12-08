@@ -21,7 +21,7 @@ export const PastorIntro = ({ pastor }: { pastor: PastorData }) => (
         />
       </div>
       <div className="lg:py-4 lg:pr-6">
-        <p className="b1-brush text-b1-text text-[46px] leading-none md:text-[60px]">
+        <p className="b1-brush text-b1-text text-[46px] leading-none break-words md:text-[60px]">
           {pastor.salutation}
         </p>
         <h2 className="text-b1-text mt-5 text-[clamp(25px,2.4vw,34px)] leading-[1.3] font-bold tracking-[-0.025em] break-words">

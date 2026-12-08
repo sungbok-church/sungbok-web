@@ -27,7 +27,9 @@ export function GuideLists({ steps, weeks }: GuideListsProps) {
               <div>
                 <div className="text-b1-text text-caption font-bold">{s.title}</div>
                 {s.desc && (
-                  <p className="text-b1-sub text-caption mt-0.5 leading-[1.55]">{s.desc}</p>
+                  <p className="text-b1-sub text-caption mt-0.5 leading-[1.55] break-words whitespace-pre-line">
+                    {s.desc}
+                  </p>
                 )}
               </div>
             </li>
@@ -42,7 +44,11 @@ export function GuideLists({ steps, weeks }: GuideListsProps) {
               <div className="text-b1-text text-caption font-bold">
                 <span className="text-b1-accent">{weekLabel(i)}</span> {w.title}
               </div>
-              {w.desc && <p className="text-b1-sub text-caption mt-0.5 leading-[1.5]">{w.desc}</p>}
+              {w.desc && (
+                <p className="text-b1-sub text-caption mt-0.5 leading-[1.5] break-words whitespace-pre-line">
+                  {w.desc}
+                </p>
+              )}
             </li>
           ))}
         </ul>

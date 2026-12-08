@@ -18,7 +18,7 @@ import { tabForErrors, tabForServerError } from '@/domains/admin/lib/errorTab';
 import { pastorSaveSchema } from '@/domains/admin/lib/input/pastorInput';
 import { notifyResult } from '@/domains/admin/lib/notify';
 import type { PreviewPayload } from '@/domains/admin/lib/preview';
-import type { PastorRole } from '@/domains/about/api/pastors';
+import { PASTOR_ROLE_LABEL, type PastorRole } from '@/domains/about/api/pastors';
 import { Card, CardContent, CardHeader } from '@/shared/components/ui/card';
 import {
   Field,
@@ -32,7 +32,7 @@ import { useForm, useStore } from '@tanstack/react-form';
 import { useCallback, useState } from 'react';
 
 type Tab = 'photo' | 'letter' | 'sign';
-const TABS: readonly Tab[] = ['photo', 'letter', 'sign'];
+const TABS: readonly Tab[] = ['letter', 'photo', 'sign'];
 const asTab = (t: unknown): Tab => (TABS.includes(t as Tab) ? (t as Tab) : 'letter');
 const tabOfField = (name: string): Tab =>
   name === 'photo' ? 'photo' : name === 'name' || name === 'sign' ? 'sign' : 'letter';
@@ -46,9 +46,12 @@ const ImageField = ({
   field,
   disabled,
   onBusyChange,
+  hint,
 }: {
   id: string;
   label: string;
+  /** 덧붙일 한마디(서명 — 바탕이 투명한 그림) */
+  hint?: string;
   field: {
     state: { value: PastorValues['photo']; meta: { isValid: boolean; errors: unknown[] } };
     handleChange: (v: PastorValues['photo']) => void;
@@ -66,7 +69,7 @@ const ImageField = ({
       menuKey="pastors"
       kinds={['IMAGE']}
       max={1}
-      itemLabel="번째 그림"
+      itemLabel={`번째 ${label}`}
       variants
       value={field.state.value}
       onChange={next => field.handleChange(next)}
@@ -74,7 +77,9 @@ const ImageField = ({
       disabled={disabled}
       invalid={!field.state.meta.isValid}
     />
-    <FieldDescription>비우면 기본 {label}이 보입니다.</FieldDescription>
+    <FieldDescription>
+      비우면 기본 {label}이 보입니다.{hint && ` ${hint}`}
+    </FieldDescription>
     <FieldError errors={field.state.meta.errors as never} />
   </Field>
 );
@@ -172,13 +177,13 @@ export const PastorForm = ({
           }
         />
       )}
-      <EditWithPreview payload={payload} title="편지지 미리보기">
+      <EditWithPreview payload={payload} title={`${PASTOR_ROLE_LABEL[role]} 소개 미리보기`}>
         <Card>
           <Tabs value={tab} onValueChange={t => setTab(asTab(t))}>
             <CardHeader>
               <TabsList className="w-full">
-                <TabsTrigger value="photo">사진</TabsTrigger>
                 <TabsTrigger value="letter">인사말</TabsTrigger>
+                <TabsTrigger value="photo">사진</TabsTrigger>
                 <TabsTrigger value="sign">이름 · 서명</TabsTrigger>
               </TabsList>
             </CardHeader>
@@ -218,6 +223,11 @@ export const PastorForm = ({
                         label="큰 글"
                         required
                         max={120}
+                        description={
+                          role === 'LEAD'
+                            ? '홈 «담임목사 인사» 에는 세 줄까지 보입니다.'
+                            : undefined
+                        }
                       />
                     )}
                   </form.Field>
@@ -232,7 +242,7 @@ export const PastorForm = ({
                         max={3000}
                         description={
                           role === 'LEAD'
-                            ? '빈 줄을 넣으면 문단이 나뉩니다. 마지막 문단은 홈 «담임목사 인사» 에도 나옵니다.'
+                            ? '빈 줄을 넣으면 문단이 나뉩니다. 마지막 문단은 홈 «담임목사 인사» 에 세 줄까지 나옵니다.'
                             : '빈 줄을 넣으면 문단이 나뉩니다.'
                         }
                       />
@@ -252,6 +262,7 @@ export const PastorForm = ({
                       <ImageField
                         id="pastor-sign"
                         label="서명"
+                        hint="바탕이 투명한 그림(PNG)이 좋습니다."
                         field={field}
                         disabled={life.submitting}
                         onBusyChange={onBusy('sign')}

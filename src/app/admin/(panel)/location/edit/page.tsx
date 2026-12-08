@@ -1,11 +1,11 @@
 import { MissingItem } from '@/domains/admin/components/features/MissingItem';
-import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
+import { loadAdminNav, requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { loadAdminChurchLocation } from '@/domains/admin/api/server/churchLocation.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
 import { PageHeader } from '@/domains/admin/components/features/PageHeader';
 import { FormScreenSkeleton } from '@/domains/admin/components/features/ScreenSkeleton';
 import { ChurchLocationForm } from '@/domains/admin/components/widgets/ChurchLocationForm';
-import { can } from '@/domains/admin/lib/adminNav';
+import { can, screenLabel } from '@/domains/admin/lib/adminNav';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
 import { redirect } from 'next/navigation';
 
@@ -19,15 +19,16 @@ export default function AdminLocationEditPage() {
 
 const locationScreen = async () => {
   const supabase = await createSupabaseServerClient();
-  const [ctx, location] = await Promise.all([
+  const [ctx, nav, location] = await Promise.all([
     requirePermission('location', 'READ'),
+    loadAdminNav(),
     loadAdminChurchLocation(supabase),
   ]);
   if (!can(ctx.permissions, 'location', 'UPDATE')) redirect('/admin/location');
   if (!location) return <MissingItem back={{ href: '/admin', label: '대시보드로' }} />;
   return (
     <>
-      <PageHeader title="찾아오시는 길" />
+      <PageHeader title={screenLabel(nav, 'location', '찾아오시는 길')} />
       <ChurchLocationForm
         key={location.updatedAt}
         userId={ctx.user.id}

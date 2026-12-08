@@ -26,7 +26,13 @@ import {
   CardHeader,
   CardTitle,
 } from '@/shared/components/ui/card';
-import { Field, FieldError, FieldGroup, FieldLabel } from '@/shared/components/ui/field';
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from '@/shared/components/ui/field';
 import { Input } from '@/shared/components/ui/input';
 import { Switch } from '@/shared/components/ui/switch';
 import { Textarea } from '@/shared/components/ui/textarea';
@@ -125,7 +131,7 @@ const GoLink = ({ href, label }: { href: string | null; label: string }) =>
       <ArrowRightIcon data-icon="inline-end" />
     </Button>
   ) : (
-    <p className="text-muted-foreground m-0 text-sm">{label}에서 고칩니다</p>
+    <p className="text-muted-foreground m-0 text-sm">{label}에서 고칩니다.</p>
   );
 
 /** 글자 칸 하나 — 오류는 칸 아래 */
@@ -341,6 +347,7 @@ export const HomePageForm = ({
               disabled={locked}
               invalid={Boolean(errors.strip)}
             />
+            <FieldDescription>비우면 기본 사진이 보입니다.</FieldDescription>
             {errors.strip && <FieldError>{errors.strip}</FieldError>}
           </Field>
         );
@@ -493,7 +500,7 @@ export const HomePageForm = ({
       case 'firstvisit':
         return <GoLink href={links.newcomerGuide ?? null} label="새가족 안내" />;
       case 'pastor':
-        return <GoLink href={links.pastor ?? null} label="담임목사" />;
+        return <GoLink href={links.pastor ?? null} label="담임목사 소개" />;
       default:
         return null;
     }
