@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { albumChecks, bulletinChecks, previousBulletin } from './uploadChecks';
+import { albumChecks, bulletinChecks, bulletinNeighbors, previousBulletin } from './uploadChecks';
 
 const page = (w = 2000, h = 1414, name = 'p.webp') => ({ width: w, height: h, originalName: name });
 
@@ -105,5 +105,32 @@ describe('previousBulletin — 지난주(고른 날짜보다 앞선 가장 늦�
     expect(previousBulletin(others, '2026-11-29')).toEqual({ date: '2026-11-22', pages: 3 });
     expect(previousBulletin(others, '2026-11-01')).toBeNull();
     expect(previousBulletin(others, '')).toBeNull();
+  });
+});
+
+describe('bulletinNeighbors — 고른 날짜의 «같은 날 · 지난주» 재료(받은 다른 주보에서)', () => {
+  const list = [
+    { date: '2026-12-06', pages: 4 },
+    { date: '2026-11-22', pages: 3 },
+  ];
+  it('다 받았으면(since 없음) 받은 날짜 모두 · 지난주', () => {
+    expect(bulletinNeighbors({ list, since: null }, '2026-11-29')).toEqual({
+      existingDates: ['2026-12-06', '2026-11-22'],
+      last: { date: '2026-11-22', pages: 3 },
+    });
+  });
+  it('받은 범위보다 이른 날이면 «같은 날» 을 판단하지 않는다(null) — 범위 밖에 있을 수 있다', () => {
+    expect(bulletinNeighbors({ list, since: '2026-11-22' }, '2026-11-15')).toEqual({
+      existingDates: null,
+      last: null,
+    });
+    // 범위의 첫날부터는 판단한다
+    expect(bulletinNeighbors({ list, since: '2026-11-22' }, '2026-11-22').existingDates).toEqual([
+      '2026-12-06',
+      '2026-11-22',
+    ]);
+  });
+  it('읽지 못했으면(null) 둘 다 판단하지 않는다', () => {
+    expect(bulletinNeighbors(null, '2026-11-29')).toEqual({ existingDates: null, last: null });
   });
 });

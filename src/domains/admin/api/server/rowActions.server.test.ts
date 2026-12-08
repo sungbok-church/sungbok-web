@@ -8,6 +8,9 @@ const m = vi.hoisted(() => ({
   versioned: vi.fn(),
   reorder: vi.fn(),
   last: [] as { sort: number }[],
+  // 같은 이름의 꺼 둔 줄(겹칠 때 찾아본다)
+  inactive: null as { id: string } | null,
+  lookups: [] as [string, unknown][],
   inserted: vi.fn(),
   deleted: vi.fn(),
   deleteClient: null as unknown,
@@ -36,9 +39,10 @@ const client = () => ({
   from: () => ({
     select: () => {
       const chain = {
-        eq: () => chain,
+        eq: (column: string, value: unknown) => (m.lookups.push([column, value]), chain),
         order: () => chain,
         limit: async () => ({ data: m.last, error: null }),
+        maybeSingle: async () => ({ data: m.inactive, error: null }),
       };
       return chain;
     },
@@ -51,6 +55,8 @@ beforeEach(() => {
   m.reorder.mockResolvedValue({ ok: true, message: '순서를 바꿨습니다.' });
   m.inserted.mockResolvedValue({ error: null });
   m.last = [];
+  m.inactive = null;
+  m.lookups = [];
 });
 afterEach(() => vi.clearAllMocks());
 
@@ -139,6 +145,30 @@ describe('addRowLast', () => {
     ).toEqual({ ok: false, error: { code: 'DUPLICATE', message: '이미 있는 값입니다.' } });
     expect(m.inserted).toHaveBeenCalledWith({ group_key: 'A', code: 'X', label: '가', sort: 10 });
     expect(revalidate).not.toHaveBeenCalled();
+  });
+
+  it('겹친 이름이 꺼 둔 줄이면 그 줄을 켜라고 알린다', async () => {
+    m.inserted.mockResolvedValueOnce({ error: { code: '23505', message: 'dup' } });
+    m.inactive = { id: ID };
+    const INACTIVE = '꺼 둔 같은 이름이 있습니다 — 그 줄을 켜서 써 주세요.';
+    expect(
+      await addRowLast(
+        client() as never,
+        'categories',
+        { group_key: 'A', slug: 'a', label: '가' },
+        { message: '더했습니다.', revalidate }
+      )
+    ).toEqual({
+      ok: false,
+      error: { code: 'DUPLICATE', message: INACTIVE, fields: { label: [INACTIVE] } },
+    });
+    expect(m.lookups).toEqual(
+      expect.arrayContaining([
+        ['group_key', 'A'],
+        ['label', '가'],
+        ['is_active', false],
+      ])
+    );
   });
 });
 

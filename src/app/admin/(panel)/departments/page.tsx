@@ -1,4 +1,7 @@
-import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
+import {
+  loadMyDepartmentLimit,
+  requirePermission,
+} from '@/domains/admin/api/server/adminContext.server';
 import { loadDepartmentList } from '@/domains/admin/api/server/department.server';
 import { ScreenHeader } from '@/domains/admin/components/features/AdminSession';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
@@ -37,7 +40,8 @@ const departmentTable = async () => {
   const supabase = await createSupabaseServerClient();
   const [, limit, list] = await Promise.all([
     requirePermission('departments', 'READ'),
-    supabase.rpc('my_department_limit'),
+    // 왼쪽 메뉴(레이아웃)와 같은 읽기 — 한 요청 안에서 한 번
+    loadMyDepartmentLimit(),
     loadDepartmentList(supabase),
   ]);
   const mine = limit.data ? fromDbSlug(limit.data) : null;

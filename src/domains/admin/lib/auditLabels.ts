@@ -189,6 +189,8 @@ export const REFERENCE_FIELDS = new Set([
   'category_id',
   'series_id',
   'playlist_id',
+  // 부서 담당자의 직분(공통코드 STAFF_ROLE)
+  'role_id',
   'handled_by',
   'deleted_by',
   'list_id',

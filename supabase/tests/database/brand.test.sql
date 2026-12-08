@@ -12,9 +12,9 @@ select throws_ok(
 );
 select throws_ok(
   $$update public.site_brand set favicon_from = 'OTHER'$$,
-  '23514',
+  '22P02',
   null,
-  '파비콘은 «로고와 같게»(LOGO) · «따로»(OWN) 둘 중 하나'
+  '파비콘은 «로고와 같게»(LOGO) · «따로»(OWN) 둘 중 하나(enum)'
 );
 
 -- 다른 메뉴의 묶음은 붙일 수 없다

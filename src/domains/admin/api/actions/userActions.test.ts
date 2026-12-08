@@ -290,6 +290,23 @@ describe('resetPassword', () => {
     });
   });
 
+  it('«비밀번호를 바꿔야 함» 을 먼저 켜고, 그다음 비밀번호를 바꾼다', async () => {
+    m.rpc.mockResolvedValue({ data: true, error: null });
+    await resetPassword(G);
+    const marked = m.updateProfile.mock.invocationCallOrder[0];
+    const changed = m.admin!.auth.admin.updateUserById.mock.invocationCallOrder[0];
+    expect(marked).toBeLessThan(changed);
+  });
+
+  it('표시를 못 켜면(오류 · 바뀐 줄 없음) 비밀번호를 바꾸지 않고 오류', async () => {
+    m.rpc.mockResolvedValue({ data: true, error: null });
+    m.updateProfile.mockResolvedValueOnce({ data: null, error: { code: '42501', message: 'x' } });
+    expect(await resetPassword(G)).toMatchObject({ ok: false });
+    m.updateProfile.mockResolvedValueOnce({ data: [], error: null });
+    expect(await resetPassword(G)).toMatchObject({ ok: false });
+    expect(m.admin?.auth.admin.updateUserById).not.toHaveBeenCalled();
+  });
+
   it('id 모양이 틀리면 거절', async () => {
     expect(await resetPassword('x')).toMatchObject({ ok: false });
   });

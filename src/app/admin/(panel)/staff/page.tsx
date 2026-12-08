@@ -11,7 +11,6 @@ import { PageHeader } from '@/domains/admin/components/features/PageHeader';
 import { DetailScreenSkeleton } from '@/domains/admin/components/features/ScreenSkeleton';
 import { actorLabel } from '@/domains/admin/lib/actorLabel';
 import { can, screenLabel } from '@/domains/admin/lib/adminNav';
-import { STAFF_ROLE_LABEL, STAFF_ROLES } from '@/domains/about/api/staff';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
 import { Button } from '@/shared/components/ui/button';
 import { ExternalLinkIcon, PencilIcon } from 'lucide-react';
@@ -70,8 +69,9 @@ const view = async () => {
         payload={{
           menu: 'staff',
           values: {
+            roles: page.roles.map(r => ({ id: r.id, label: r.label })),
             members: page.members.map(m => ({
-              role: m.role,
+              roleId: m.roleId,
               name: m.name,
               duties: m.duties,
               photo: m.photo[0] ?? null,
@@ -83,9 +83,10 @@ const view = async () => {
           { label: '보이는 곳', value: '교회소개 › 섬기는 이들' },
           {
             label: '명단',
-            value: STAFF_ROLES.map(
-              r => `${STAFF_ROLE_LABEL[r]} ${page.members.filter(m => m.role === r).length}명`
-            ).join(' · '),
+            // 직분(공통코드 STAFF_ROLE)의 순서 · 이름 그대로
+            value: page.roles
+              .map(r => `${r.label} ${page.members.filter(m => m.roleId === r.id).length}명`)
+              .join(' · '),
           },
         ]}
         meta={

@@ -76,6 +76,7 @@ export const saveRowOrder = async (
 };
 
 const STEP = 10;
+const INACTIVE_SAME_LABEL = '꺼 둔 같은 이름이 있습니다 — 그 줄을 켜서 써 주세요.';
 
 /**
  * 분류 · 코드 한 줄을 묶음의 맨 뒤 순서(마지막 + 10)로 넣는다. 권한 · 입력 검사는 부르는 쪽이 먼저 한다
@@ -95,6 +96,21 @@ export const addRowLast = async (
     .limit(1);
   const sort = (last?.[0]?.sort ?? 0) + STEP;
   const { error } = await supabase.from(table).insert({ ...row, sort } as never);
+  if (error?.code === '23505') {
+    // 분류 · 코드는 지우지 않고 끈다 — 같은 이름 규칙(group_key, label)이 꺼 둔 줄에도 걸린다. 그 줄이면 켜서 쓰라고 알린다
+    const { data: inactive } = await supabase
+      .from(table)
+      .select('id')
+      .eq('group_key', row.group_key)
+      .eq('label', row.label)
+      .eq('is_active', false)
+      .maybeSingle();
+    if (inactive)
+      return fail('DUPLICATE', {
+        detail: INACTIVE_SAME_LABEL,
+        fields: { label: [INACTIVE_SAME_LABEL] },
+      });
+  }
   if (error) return { ok: false, error: toActionError(error) };
   revalidate();
   return { ok: true, message };

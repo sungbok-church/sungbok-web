@@ -7,6 +7,7 @@ import {
   type PermissionAction,
   screenLabel,
 } from '@/domains/admin/lib/adminNav';
+import type { HistoryTarget } from '@/domains/admin/api/actions/historyActions';
 import { HistorySheet } from '@/domains/admin/components/features/HistorySheet';
 import { PageHeader } from '@/domains/admin/components/features/PageHeader';
 import { createContext, type ReactNode, useContext } from 'react';
@@ -59,15 +60,14 @@ export const ScreenHeader = ({
   <PageHeader title={screenLabel(useAdminSession().nav, menuKey, fallback)} actions={actions} />
 );
 
-/** 화면 머리의 «변경 이력»(표 전체 — 메뉴 · 코드 · 분류 · 새가족 · 예배 시간표) — 창 제목은 메뉴 관리에서 바꾼 이름(없으면 fallback). 미리 만든 틀에 들어간다 */
+/**
+ * 화면 머리의 «변경 이력» — 창 제목은 메뉴 관리에서 바꾼 이름(없으면 fallback). 표 전체(메뉴 · 코드 · 분류 · 새가족 · 예배 시간표)
+ * 또는 한 줄 설정 화면의 그 줄(rowId — 홈 · 찾아오시는 길 …). 서버가 메뉴를 다시 읽지 않게 틀이 받은 이름으로 그린다
+ */
 export const ScreenHistory = ({
   menuKey,
   fallback,
-  table,
-}: {
-  menuKey: string;
-  fallback: string;
-  table: 'categories' | 'codes' | 'menus' | 'newcomers' | 'worship_services';
-}) => (
-  <HistorySheet table={table} subject={screenLabel(useAdminSession().nav, menuKey, fallback)} />
+  ...target
+}: { menuKey: string; fallback: string } & HistoryTarget) => (
+  <HistorySheet {...target} subject={screenLabel(useAdminSession().nav, menuKey, fallback)} />
 );

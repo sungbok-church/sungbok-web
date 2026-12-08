@@ -282,14 +282,14 @@ isOneToOne: false
                   ]
                 },"home_hero": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"id": string,"is_default": boolean,"kind": Database["public"]['Enums']["hero_media_kind"],"name": string,"photo_list_id": string,"show_from": string | null,"show_until": string | null,"updated_at": string,"updated_by": string | null,"youth_channel_href": string | null,"youth_channel_label": string | null,"youth_eyebrow": string,"youth_title": string,"youth_video_id": string,"youtube_video_id": string | null
+                    "created_at": string,"created_by": string | null,"id": string,"is_default": boolean,"kind": Database["public"]['Enums']["hero_media_kind"],"name": string,"photo_list_id": string,"show_from": string | null,"show_until": string | null,"updated_at": string,"updated_by": string | null,"youtube_video_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"is_default"?: boolean,"kind"?: Database["public"]['Enums']["hero_media_kind"],"name"?: string,"photo_list_id": string,"show_from"?: string | null,"show_until"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"youth_channel_href"?: string | null,"youth_channel_label"?: string | null,"youth_eyebrow"?: string,"youth_title"?: string,"youth_video_id"?: string,"youtube_video_id"?: string | null
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"is_default"?: boolean,"kind"?: Database["public"]['Enums']["hero_media_kind"],"name"?: string,"photo_list_id": string,"show_from"?: string | null,"show_until"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"youtube_video_id"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"is_default"?: boolean,"kind"?: Database["public"]['Enums']["hero_media_kind"],"name"?: string,"photo_list_id"?: string,"show_from"?: string | null,"show_until"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"youth_channel_href"?: string | null,"youth_channel_label"?: string | null,"youth_eyebrow"?: string,"youth_title"?: string,"youth_video_id"?: string,"youtube_video_id"?: string | null
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"is_default"?: boolean,"kind"?: Database["public"]['Enums']["hero_media_kind"],"name"?: string,"photo_list_id"?: string,"show_from"?: string | null,"show_until"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"youtube_video_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -396,14 +396,14 @@ isOneToOne: false
                   ]
                 },"pastors": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"greeting": string,"headline": string,"id": string,"name": string,"photo_list_id": string | null,"role": string,"salutation": string,"sign_list_id": string | null,"updated_at": string,"updated_by": string | null
+                    "created_at": string,"created_by": string | null,"greeting": string,"headline": string,"id": string,"name": string,"photo_list_id": string | null,"role": Database["public"]['Enums']["pastor_role"],"salutation": string,"sign_list_id": string | null,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"greeting": string,"headline": string,"id"?: string,"name": string,"photo_list_id"?: string | null,"role": string,"salutation": string,"sign_list_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                    "created_at"?: string,"created_by"?: string | null,"greeting": string,"headline": string,"id"?: string,"name": string,"photo_list_id"?: string | null,"role": Database["public"]['Enums']["pastor_role"],"salutation": string,"sign_list_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"greeting"?: string,"headline"?: string,"id"?: string,"name"?: string,"photo_list_id"?: string | null,"role"?: string,"salutation"?: string,"sign_list_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                    "created_at"?: string,"created_by"?: string | null,"greeting"?: string,"headline"?: string,"id"?: string,"name"?: string,"photo_list_id"?: string | null,"role"?: Database["public"]['Enums']["pastor_role"],"salutation"?: string,"sign_list_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -488,14 +488,14 @@ isOneToOne: false
                   ]
                 },"site_brand": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"favicon_from": string,"favicon_list_id": string | null,"id": string,"logo_list_id": string | null,"singleton": boolean,"updated_at": string,"updated_by": string | null
+                    "created_at": string,"created_by": string | null,"favicon_from": Database["public"]['Enums']["favicon_source"],"favicon_list_id": string | null,"id": string,"logo_list_id": string | null,"singleton": boolean,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"favicon_from"?: string,"favicon_list_id"?: string | null,"id"?: string,"logo_list_id"?: string | null,"singleton"?: boolean,"updated_at"?: string,"updated_by"?: string | null
+                    "created_at"?: string,"created_by"?: string | null,"favicon_from"?: Database["public"]['Enums']["favicon_source"],"favicon_list_id"?: string | null,"id"?: string,"logo_list_id"?: string | null,"singleton"?: boolean,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"favicon_from"?: string,"favicon_list_id"?: string | null,"id"?: string,"logo_list_id"?: string | null,"singleton"?: boolean,"updated_at"?: string,"updated_by"?: string | null
+                    "created_at"?: string,"created_by"?: string | null,"favicon_from"?: Database["public"]['Enums']["favicon_source"],"favicon_list_id"?: string | null,"id"?: string,"logo_list_id"?: string | null,"singleton"?: boolean,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -729,8 +729,6 @@ isOneToOne: false
 { Args: { "p_rows": Json }; Returns: number
                            },
 "replace_youtube_videos":
-{ Args: { "p_page": string,"p_rows": Json }; Returns: number
-                           } |
 { Args: { "p_counts": Json,"p_page": string,"p_rows": Json }; Returns: number
                            },
 "save_department":
@@ -738,6 +736,9 @@ isOneToOne: false
                            },
 "save_group":
 { Args: { "p_description": string,"p_id": string,"p_is_active": boolean,"p_name": string,"p_permissions": (string)[],"p_seen_permissions": (string)[],"p_updated_at": string }; Returns: string
+                           },
+"save_resource_videos":
+{ Args: { "p_resource": string,"p_video_ids": (string)[] }; Returns: undefined
                            },
 "save_user":
 { Args: { "p_department": Database["public"]['Enums']["department_slug"],"p_group_ids": (string)[],"p_id": string,"p_is_active": boolean,"p_name": string,"p_seen_group_ids": (string)[],"p_updated_at": string }; Returns: string
@@ -756,10 +757,15 @@ isOneToOne: false
                            },
 "storage_usage":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"youtube_video_counts":
+{ Args: { "p_pages": (string)[] }; Returns: {
+              "page": string,"videos": number
+            }[]
                            }
           }
           Enums: {
-            "audit_action": "INSERT"|"UPDATE"|"DELETE"|"EXPORT","content_status": "DRAFT"|"PUBLISHED","date_source": "EVENT"|"UPLOAD","department_slug": "INFANT"|"KINDERGARTEN"|"LOWER_ELEMENTARY"|"ELEMENTARY"|"MIDDLE"|"HIGH"|"YOUNG_ADULT"|"ENGLISH","file_kind": "IMAGE"|"PDF"|"HWP","hero_media_kind": "PHOTO"|"YOUTUBE","menu_area": "ADMIN"|"SITE","newcomer_intent": "REGISTER"|"INQUIRY","newcomer_status": "NEW"|"CONTACTED"|"DONE","news_feed": "ANNOUNCEMENTS"|"GARDEN","permission_action": "READ"|"CREATE"|"UPDATE"|"DELETE"|"PURGE"|"EXPORT"|"HISTORY","resource_section": "SUNDAY"|"SERIES"|"SEASONAL","site_page_kind": "BUILTIN"|"VIDEO","worship_day": "SUNDAY"|"DAWN"|"WEDNESDAY"|"FRIDAY"
+            "audit_action": "INSERT"|"UPDATE"|"DELETE"|"EXPORT","content_status": "DRAFT"|"PUBLISHED","date_source": "EVENT"|"UPLOAD","department_slug": "INFANT"|"KINDERGARTEN"|"LOWER_ELEMENTARY"|"ELEMENTARY"|"MIDDLE"|"HIGH"|"YOUNG_ADULT"|"ENGLISH","favicon_source": "LOGO"|"OWN","file_kind": "IMAGE"|"PDF"|"HWP","hero_media_kind": "PHOTO"|"YOUTUBE","menu_area": "ADMIN"|"SITE","newcomer_intent": "REGISTER"|"INQUIRY","newcomer_status": "NEW"|"CONTACTED"|"DONE","news_feed": "ANNOUNCEMENTS"|"GARDEN","pastor_role": "LEAD"|"EMERITUS","permission_action": "READ"|"CREATE"|"UPDATE"|"DELETE"|"PURGE"|"EXPORT"|"HISTORY","resource_section": "SUNDAY"|"SERIES"|"SEASONAL","site_page_kind": "BUILTIN"|"VIDEO","worship_day": "SUNDAY"|"DAWN"|"WEDNESDAY"|"FRIDAY"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -875,7 +881,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "audit_action": ["INSERT", "UPDATE", "DELETE", "EXPORT"],"content_status": ["DRAFT", "PUBLISHED"],"date_source": ["EVENT", "UPLOAD"],"department_slug": ["INFANT", "KINDERGARTEN", "LOWER_ELEMENTARY", "ELEMENTARY", "MIDDLE", "HIGH", "YOUNG_ADULT", "ENGLISH"],"file_kind": ["IMAGE", "PDF", "HWP"],"hero_media_kind": ["PHOTO", "YOUTUBE"],"menu_area": ["ADMIN", "SITE"],"newcomer_intent": ["REGISTER", "INQUIRY"],"newcomer_status": ["NEW", "CONTACTED", "DONE"],"news_feed": ["ANNOUNCEMENTS", "GARDEN"],"permission_action": ["READ", "CREATE", "UPDATE", "DELETE", "PURGE", "EXPORT", "HISTORY"],"resource_section": ["SUNDAY", "SERIES", "SEASONAL"],"site_page_kind": ["BUILTIN", "VIDEO"],"worship_day": ["SUNDAY", "DAWN", "WEDNESDAY", "FRIDAY"]
+            "audit_action": ["INSERT", "UPDATE", "DELETE", "EXPORT"],"content_status": ["DRAFT", "PUBLISHED"],"date_source": ["EVENT", "UPLOAD"],"department_slug": ["INFANT", "KINDERGARTEN", "LOWER_ELEMENTARY", "ELEMENTARY", "MIDDLE", "HIGH", "YOUNG_ADULT", "ENGLISH"],"favicon_source": ["LOGO", "OWN"],"file_kind": ["IMAGE", "PDF", "HWP"],"hero_media_kind": ["PHOTO", "YOUTUBE"],"menu_area": ["ADMIN", "SITE"],"newcomer_intent": ["REGISTER", "INQUIRY"],"newcomer_status": ["NEW", "CONTACTED", "DONE"],"news_feed": ["ANNOUNCEMENTS", "GARDEN"],"pastor_role": ["LEAD", "EMERITUS"],"permission_action": ["READ", "CREATE", "UPDATE", "DELETE", "PURGE", "EXPORT", "HISTORY"],"resource_section": ["SUNDAY", "SERIES", "SEASONAL"],"site_page_kind": ["BUILTIN", "VIDEO"],"worship_day": ["SUNDAY", "DAWN", "WEDNESDAY", "FRIDAY"]
           }
         }
 } as const

@@ -1,4 +1,7 @@
-import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
+import {
+  loadMyDepartmentLimit,
+  requirePermission,
+} from '@/domains/admin/api/server/adminContext.server';
 import { loadMyGroups } from '@/domains/admin/api/server/myGroups.server';
 import { can } from '@/domains/admin/lib/adminNav';
 import { groupChoices } from '@/domains/admin/lib/groupScope';
@@ -10,23 +13,20 @@ import {
 } from '@/domains/admin/components/widgets/UserCreateForm/UserNewForm';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
 import { notFound } from 'next/navigation';
-import { cache, Suspense } from 'react';
+import { Suspense } from 'react';
 
 // 미리 만든 틀로 누르는 즉시 보이고 바로 쓴다(ADR 0027) — 제목 · 1단계 폼은 틀에, 그룹 · 부서 범위 · 권한은 약속으로 넘겨
 // 오는 대로 채우고, 권한 · 부서 범위 확인은 Suspense 안의 NewUserGate 가 한다(아니면 «없음»)
 export const instant = true;
 
 // 부서 범위(«전체 관리» 아님 · 담당 부서 있음)가 있으면 그 부서로만 만든다 — 폼은 부서를 고정해 보여 준다.
-// 확인(NewUserGate)과 폼 값(loadNewUser)이 함께 쓴다 — 한 요청 안에서 한 번만 읽는다(cache)
-const readDepartmentLimit = cache(async () =>
-  (await createSupabaseServerClient()).rpc('my_department_limit')
-);
+// 확인(NewUserGate)과 폼 값(loadNewUser) · 왼쪽 메뉴가 함께 쓴다 — 한 요청 안에서 한 번만 읽는다(loadMyDepartmentLimit 의 cache)
 
 /** 사용자 등록 권한 · 부서 범위를 확인만 한다 — 범위를 읽지 못하면 어느 부서로 만들지 모른다(createUser 도 같은 경우 만들지 않는다) */
 const NewUserGate = async () => {
   const [, { error }] = await Promise.all([
     requirePermission('users', 'CREATE'),
-    readDepartmentLimit(),
+    loadMyDepartmentLimit(),
   ]);
   if (error) notFound();
   return null;
@@ -50,7 +50,7 @@ const loadNewUser = async (): Promise<UserNewData> => {
         .select('id, name, is_system, is_active, description')
         .eq('is_active', true)
         .order('name'),
-      readDepartmentLimit(),
+      loadMyDepartmentLimit(),
       supabase
         .from('menus')
         .select(

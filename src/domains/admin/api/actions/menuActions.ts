@@ -1,12 +1,14 @@
 'use server';
 
+import { fail } from '@/shared/api/result';
 import type { Database } from '@/shared/api/supabase/database.types';
 import { SITE_MENU_TAG } from '@/shared/config/siteMenu';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { revalidatePath, updateTag } from 'next/cache';
 
 import { menuUpdateSchema } from '../../lib/input/menuInput';
-import { siteMenuLabelProblem } from '../../lib/siteMenuLimits';
+import type { ActionResult } from '../../lib/actionResult';
+import { SITE_TOPS_TOTAL_MAX, siteMenuLabelProblem } from '../../lib/siteMenuLimits';
 import { saveRow, saveRowOrder } from '../server/rowActions.server';
 
 // 메뉴 관리(설계 6.5)의 Server Action. 몸통은 분류 · 코드와 같다(rowActions.server).
@@ -26,7 +28,23 @@ const menus = {
  * 그 밖의 칸(주소 · 기능 · 상위)은 DB 가 막는다(guard_menus).
  */
 export const updateMenu = async (raw: unknown) =>
-  saveRow({ ...menus, schema: menuUpdateSchema, precheck: siteMenuLimit }, raw);
+  totalAsLabelError(
+    await saveRow({ ...menus, schema: menuUpdateSchema, precheck: siteMenuLimit }, raw)
+  );
+
+/**
+ * 대메뉴 이름 합계는 DB(guard_menus)도 본다 — 둘이 동시에 고쳐 미리 보기(siteMenuLimit)를 함께 지나면 DB 가 23514 로 막는다.
+ * 그 문장(«… 28자까지입니다(지금 n자).» — 미리 보기와 같은 문장)을 미리 본 것과 같은 모양(이름 칸 아래)으로 돌려준다.
+ */
+const totalAsLabelError = <T>(result: ActionResult<T>): ActionResult<T> =>
+  !result.ok &&
+  result.error.code === 'NOT_ALLOWED' &&
+  result.error.message.includes(`${SITE_TOPS_TOTAL_MAX}자`)
+    ? fail('INVALID_INPUT', {
+        detail: result.error.message,
+        fields: { label: [result.error.message] },
+      })
+    : result;
 
 /**
  * 홈페이지 메뉴 이름 한도(siteMenuLimits) — 한 칸(대메뉴 8 · 하위 20자)과 켜진 대메뉴 이름의 합(28자). 한 칸은 DB check 도 막지만

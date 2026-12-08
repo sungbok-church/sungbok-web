@@ -1,16 +1,15 @@
 import { MissingItem } from '@/domains/admin/components/features/MissingItem';
-import { loadAdminNav, requirePermission } from '@/domains/admin/api/server/adminContext.server';
+import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { actorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { loadAdminNewcomerGuide } from '@/domains/admin/api/server/newcomerGuide.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
 import { DetailWithPreview } from '@/domains/admin/components/features/Detail/DetailWithPreview';
 import { RecordMeta } from '@/domains/admin/components/features/Detail/RecordMeta';
-import { HistorySheet } from '@/domains/admin/components/features/HistorySheet';
 import { IntentLink as Link } from '@/domains/admin/components/features/IntentLink';
-import { PageHeader } from '@/domains/admin/components/features/PageHeader';
+import { ScreenHeader, ScreenHistory } from '@/domains/admin/components/features/AdminSession';
 import { DetailScreenSkeleton } from '@/domains/admin/components/features/ScreenSkeleton';
 import { actorLabel } from '@/domains/admin/lib/actorLabel';
-import { can, screenLabel } from '@/domains/admin/lib/adminNav';
+import { can } from '@/domains/admin/lib/adminNav';
 import { loadChurchLocation } from '@/shared/api/churchLocationLoad.server';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
 import { Button } from '@/shared/components/ui/button';
@@ -27,9 +26,8 @@ export default function AdminNewcomerGuidePage() {
 
 const guideView = async () => {
   const supabase = await createSupabaseServerClient();
-  const [ctx, nav, guide, location] = await Promise.all([
+  const [ctx, guide, location] = await Promise.all([
     requirePermission('newcomer-guide', 'READ'),
-    loadAdminNav(),
     loadAdminNewcomerGuide(supabase),
     // 미리보기 카드 아래 주소 한 줄 — 못 읽어도 화면이 열리게 기본값(관리자 화면은 «직전 페이지» 가 없다)
     loadChurchLocation({ keepPrevious: false }),
@@ -39,8 +37,10 @@ const guideView = async () => {
 
   return (
     <>
-      <PageHeader
-        title={screenLabel(nav, 'newcomer-guide', '새가족 안내')}
+      {/* 제목 · 이력 창 이름은 메뉴 관리에서 바꾼 이름 — 틀이 받은 메뉴로(서버가 메뉴를 다시 읽지 않는다) */}
+      <ScreenHeader
+        menuKey="newcomer-guide"
+        fallback="새가족 안내"
         actions={
           <>
             <Button
@@ -52,10 +52,11 @@ const guideView = async () => {
               사이트에서 보기
             </Button>
             {can(ctx.permissions, 'newcomer-guide', 'HISTORY') && (
-              <HistorySheet
+              <ScreenHistory
+                menuKey="newcomer-guide"
+                fallback="새가족 안내"
                 table="newcomer_guide"
                 rowId={guide.id}
-                subject={screenLabel(nav, 'newcomer-guide', '새가족 안내')}
               />
             )}
             {can(ctx.permissions, 'newcomer-guide', 'UPDATE') && (

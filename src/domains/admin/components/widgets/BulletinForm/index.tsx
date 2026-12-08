@@ -19,7 +19,11 @@ import type { ActionResult } from '@/domains/admin/lib/actionResult';
 import { bulletinCreateSchema, MAX_BULLETIN_PAGES } from '@/domains/admin/lib/input/bulletinInput';
 import type { FileItem } from '@/domains/admin/lib/input/fileInput';
 import { notifyResult } from '@/domains/admin/lib/notify';
-import { bulletinChecks, previousBulletin } from '@/domains/admin/lib/uploadChecks';
+import {
+  bulletinChecks,
+  bulletinNeighbors,
+  type OtherBulletins,
+} from '@/domains/admin/lib/uploadChecks';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/shared/components/ui/field';
 import { useForm } from '@tanstack/react-form';
@@ -38,10 +42,11 @@ interface Props {
   /** 새 주보: 서버가 정한 날짜(주소의 ?date= · 없으면 이번 주일) — 오면 아직 손대지 않은 날짜 칸에 넣는다(고친 것으로 치지 않는다) */
   arrivedDate?: string;
   /** 다른 주보(휴지통 제외 · 고치는 주보 빼고)의 날짜 · 장수 — «올리기 전 확인»(같은 날 주보 · 지난주 장수) */
-  others?: readonly { date: string; pages: number }[] | null;
+  others?: OtherBulletins | null;
 }
 
 const LIST = '/admin/bulletin';
+const NO_OTHERS: OtherBulletins = { list: [], since: null };
 
 /**
  * 주보 등록 · 수정(설계 6.10 — 한 장 폼). 주일 날짜(기본값은 이번 주일, 아무 날짜나 고를 수 있다) + 쪽 그림(올리기 · 순서 · 빼기).
@@ -55,7 +60,7 @@ export const BulletinForm = ({
   editing,
   pending = false,
   arrivedDate,
-  others = [],
+  others = NO_OTHERS,
 }: Props) => {
   const [uploading, setUploading] = useState(false);
   const current: Status = editing?.status ?? 'DRAFT';
@@ -179,9 +184,9 @@ export const BulletinForm = ({
                   checks={bulletinChecks({
                     date: values.date,
                     pages: values.pages,
-                    // 다른 주보를 읽지 못했으면(null) «같은 날 주보» · 지난주 비교를 하지 않는다
-                    existingDates: others ? others.map(o => o.date) : null,
-                    last: others ? previousBulletin(others, values.date) : null,
+                    // 다른 주보를 읽지 못했으면(null) «같은 날 주보» · 지난주 비교를 하지 않는다 — 받은 범위보다
+                    // 이른 날이면 «같은 날 주보» 를 판단하지 않는다(bulletinNeighbors)
+                    ...bulletinNeighbors(others, values.date),
                   })}
                 />
               )}

@@ -1,4 +1,4 @@
-import { loadAdminNav, requirePermission } from '@/domains/admin/api/server/adminContext.server';
+import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { loadVideoParent } from '@/domains/admin/api/server/videoMenu.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
 import { PageHeader } from '@/domains/admin/components/features/PageHeader';
@@ -22,9 +22,8 @@ const screen = async (searchParams: Props['searchParams']) => {
   // «예배 영상» 목록의 [분류 더하기] 로 왔으면 취소하면 그 목록으로
   const back = from === 'worship-videos' ? '/admin/worship-videos' : '/admin/menus';
   const supabase = await createSupabaseServerClient();
-  const [ctx, , parent] = await Promise.all([
+  const [ctx, parent] = await Promise.all([
     requirePermission('menus', 'READ'),
-    loadAdminNav(),
     loadVideoParent(supabase, key),
   ]);
   if (!can(ctx.permissions, 'menus', 'UPDATE')) redirect('/admin/menus');

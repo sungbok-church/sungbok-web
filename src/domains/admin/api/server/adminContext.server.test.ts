@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   actionPermission,
+  actionPermissionAny,
   loadAdminContext,
+  loadMyDepartmentLimit,
   NO_PERMISSION,
   requirePermission,
 } from './adminContext.server';
@@ -207,6 +209,34 @@ describe('requirePermission', () => {
     db.profile = { name: '홍길동', must_change_password: true, is_active: true };
     await expect(requirePermission('users', 'READ')).rejects.toThrow('REDIRECT');
     expect(redirect).toHaveBeenCalledWith('/admin/password');
+  });
+});
+
+describe('loadMyDepartmentLimit', () => {
+  it('담당 부서(DB 값)를 읽은 그대로 돌려준다 — 못 읽었는지(error)는 부르는 쪽이 본다', async () => {
+    db.departmentLimit = 'YOUNG_ADULT';
+    expect(await loadMyDepartmentLimit()).toEqual({ data: 'YOUNG_ADULT', error: null });
+    db.failed = true;
+    expect(await loadMyDepartmentLimit()).toMatchObject({ data: null, error: { message: 'x' } });
+  });
+});
+
+describe('actionPermissionAny', () => {
+  it('여러 메뉴 중 하나라도 권한이 있으면 맥락 — 권한은 한 번만 읽는다(Server Action 안에서는 cache 가 겹친 읽기를 덜지 못한다)', async () => {
+    db.permissions = [{ menu_key: 'garden', action: 'HISTORY' }];
+    expect(await actionPermissionAny(['announcements', 'garden'], 'HISTORY')).toMatchObject({
+      user: { id: 'u1' },
+    });
+    expect(db.reads).toEqual(['profiles']);
+  });
+
+  it('어느 메뉴에도 권한이 없거나 비밀번호를 바꿔야 하면 null', async () => {
+    db.permissions = [{ menu_key: 'garden', action: 'READ' }];
+    expect(await actionPermissionAny(['announcements', 'garden'], 'HISTORY')).toBeNull();
+    db.permissions = [{ menu_key: 'garden', action: 'HISTORY' }];
+    db.profile = { name: '홍길동', must_change_password: true, is_active: true };
+    expect(await actionPermissionAny(['garden'], 'HISTORY')).toBeNull();
+    expect(await actionPermissionAny([], 'HISTORY')).toBeNull();
   });
 });
 

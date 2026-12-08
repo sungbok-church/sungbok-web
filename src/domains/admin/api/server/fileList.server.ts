@@ -15,23 +15,40 @@ import type { ContentMenu, FileItem } from '../../lib/input/fileInput';
 
 type Client = SupabaseClient<Database>;
 
+/** 묶음 주인 메뉴의 id 찾기 — 한 저장에서 묶음을 여럿 쓸 때 메뉴를 한 번만 읽게(menuIdOnce) */
+export type MenuIdLookup = () => Promise<string | null>;
+
+/**
+ * 관리자 메뉴 id 를 처음 부를 때 한 번만 읽고 그 답을 같이 쓴다(동시에 불러도 한 번). 한 저장 안에서만 쓴다 —
+ * 다음세대 부서처럼 묶음을 여럿(부서 사진 · 담당자마다) 쓰는 저장이 메뉴를 묶음마다 다시 읽지 않게.
+ */
+export const menuIdOnce = (client: Client, menuKey: ContentMenu): MenuIdLookup => {
+  let found: Promise<string | null> | undefined;
+  return () =>
+    (found ??= (async () => {
+      // 메뉴 key 는 영역(관리자 · 홈페이지) 안에서만 유일하다 — 관리자 메뉴로 찾는다
+      const { data } = await client
+        .from('menus')
+        .select('id')
+        .eq('area', 'ADMIN')
+        .eq('key', menuKey)
+        .maybeSingle();
+      return data?.id ?? null;
+    })());
+};
+
+/** 새 묶음 — menu 는 메뉴 key(그때 찾는다) 또는 한 저장에서 같이 쓰는 찾기(menuIdOnce) */
 export const writeFileList = async (
   client: Client,
-  menuKey: ContentMenu,
+  menu: ContentMenu | MenuIdLookup,
   items: readonly FileItem[]
 ): Promise<ActionResult<{ listId: string }>> => {
-  // 메뉴 key 는 영역(관리자 · 홈페이지) 안에서만 유일하다 — 관리자 메뉴로 찾는다
-  const { data: menu } = await client
-    .from('menus')
-    .select('id')
-    .eq('area', 'ADMIN')
-    .eq('key', menuKey)
-    .maybeSingle();
-  if (!menu) return fail('NOT_FOUND');
+  const menuId = await (typeof menu === 'function' ? menu : menuIdOnce(client, menu))();
+  if (!menuId) return fail('NOT_FOUND');
   // id 를 여기서 만들고 돌려받지 않는다 — 넣는 문장 안에서는 읽기 규칙(can_read_list)이 새 묶음을 아직 못 봐서
   // «넣고 돌려받기» 가 권한 오류가 된다(로컬 Storage 로 확인, 2026-11-24)
   const list = { id: newId() };
-  const { error } = await client.from('file_lists').insert({ id: list.id, menu_id: menu.id });
+  const { error } = await client.from('file_lists').insert({ id: list.id, menu_id: menuId });
   if (error) return { ok: false, error: toActionError(error) };
   if (items.length > 0) {
     const { error: filesError } = await client.from('files').insert(
@@ -62,7 +79,7 @@ export const writeFileList = async (
  */
 export const keepFileList = async (
   client: Client,
-  menuKey: ContentMenu,
+  menu: ContentMenu | MenuIdLookup,
   items: readonly FileItem[],
   currentListId: string | null
 ): Promise<ActionResult<{ listId: string }>> => {
@@ -79,31 +96,29 @@ export const keepFileList = async (
       data.every((f, i) => f.path === items[i].path && (f.alt ?? null) === (items[i].alt ?? null));
     if (same) return { ok: true, data: { listId: currentListId } };
   }
-  return writeFileList(client, menuKey, items);
+  return writeFileList(client, menu, items);
 };
 
-/** 묶음 복사(복제해서 새로 쓰기) — 같은 Storage 파일을 가리키는 줄로 새 묶음을 만든다. 원본을 지워도 복사본은 깨지지 않는다 */
+/**
+ * 묶음 복사(복제해서 새로 쓰기) — 같은 Storage 파일을 가리키는 줄로 새 묶음을 만든다. 원본을 지워도 복사본은 깨지지 않는다.
+ * 원래 묶음의 메뉴 · 파일 줄을 한 번에 읽는다(파일을 끼워 읽기).
+ */
 export const copyFileList = async (
   client: Client,
   sourceListId: string
 ): Promise<ActionResult<{ listId: string }>> => {
-  const { data: source } = await client
+  const { data: source, error } = await client
     .from('file_lists')
-    .select('menus(key)')
+    .select('menu_id, files(path, kind, width, height, bytes, original_name, alt, variants, sort)')
     .eq('id', sourceListId)
+    .order('sort', { referencedTable: 'files' })
     .maybeSingle();
-  const menuKey = (source?.menus as { key: string } | null)?.key;
-  if (!menuKey) return fail('NOT_FOUND');
-  const { data: rows, error } = await client
-    .from('files')
-    .select('path, kind, width, height, bytes, original_name, alt, variants')
-    .eq('list_id', sourceListId)
-    .order('sort');
   if (error) return { ok: false, error: toActionError(error) };
+  if (!source) return fail('NOT_FOUND');
   return writeFileList(
     client,
-    menuKey as ContentMenu,
-    (rows ?? []).map(r => ({
+    async () => source.menu_id,
+    source.files.map(r => ({
       path: r.path,
       kind: r.kind,
       width: r.width,

@@ -15,11 +15,12 @@ import { resourceCreateSchema, resourceUpdateSchema } from '../../lib/input/reso
 import { actionPermission } from '../server/adminContext.server';
 import { permittedInput } from '../server/permittedInput.server';
 import { contentStateActions } from '../server/contentStateActions.server';
-import { writeFileList } from '../server/fileList.server';
+import { keepFileList, writeFileList } from '../server/fileList.server';
 import { updateVersioned } from '../server/versionedUpdate.server';
 
-// 설교 시트지의 Server Action(패키지 B4) — 원본(PDF · 한글 파일)과 쪽 그림은 각각 저장할 때마다 새 묶음에 적고(주보와 같다),
-// 설교 영상(resource_videos)은 바뀐 것만 빼고 넣는다(이력이 «넣음 · 뺌» 만 남게). 저장하면 자료실 · 예배 영상의 시트지 카드(태그)를 갱신한다.
+// 설교 시트지의 Server Action(패키지 B4) — 원본(PDF · 한글 파일)과 쪽 그림은 각각 새 글 · 바뀐 저장일 때 새 묶음에 적고(주보와 같다),
+// 설교 영상(resource_videos)은 DB 함수 save_resource_videos 한 번으로 맞춘다(바뀐 것만 빼고 넣기를 한 트랜잭션에 — 이력이
+// «넣음 · 뺌» 만 남고, 반쯤 맞춰진 채로 남지 않는다). 저장하면 자료실 · 예배 영상의 시트지 카드(태그)를 갱신한다.
 
 type Client = SupabaseClient<Database>;
 
@@ -33,16 +34,24 @@ const changed = () => {
   updateTag(RESOURCES_TAG);
 };
 
-/** 원본(없으면 묶음 없음) · 쪽 그림(늘 — 비어도) 묶음 */
+/**
+ * 원본(없으면 묶음 없음) · 쪽 그림(늘 — 비어도) 묶음. current 가 있으면(고치기) 그 묶음과 같을 때 그대로 쓴다 —
+ * 제목만 고친 저장마다 묶음 · 파일 줄 · 변경 이력이 쌓이지 않게(시트지는 수십 쪽이다).
+ */
 const writeLists = async (
   client: Client,
   file: FileItem[],
-  pages: FileItem[]
+  pages: FileItem[],
+  current?: { fileListId: string | null; pagesListId: string | null }
 ): Promise<ActionResult<{ fileListId: string | null; pagesListId: string }>> => {
-  const fileList = file.length > 0 ? await writeFileList(client, 'resources', file) : null;
+  const write = (items: FileItem[], currentId: string | null | undefined) =>
+    current
+      ? keepFileList(client, 'resources', items, currentId ?? null)
+      : writeFileList(client, 'resources', items);
+  const fileList = file.length > 0 ? await write(file, current?.fileListId) : null;
   if (fileList && (!fileList.ok || !fileList.data))
     return fileList.ok ? fail('INTERNAL') : fileList;
-  const pagesList = await writeFileList(client, 'resources', pages);
+  const pagesList = await write(pages, current?.pagesListId);
   if (!pagesList.ok || !pagesList.data) return pagesList.ok ? fail('INTERNAL') : pagesList;
   return {
     ok: true,
@@ -50,35 +59,20 @@ const writeLists = async (
   };
 };
 
-/** 설교 영상 연결을 ids 로 맞춘다 — 없어진 것만 빼고 새 것만 넣는다. 권한에 막히면 false */
+/** 새 시트지에 이을 영상이 없으면 DB 를 부르지 않는다 */
+const NO_VIDEOS = { ok: true } as const;
+
+/** 설교 영상 연결을 ids 로 맞춘다 — DB 함수가 없어진 것만 빼고 새 것만 넣는다(한 트랜잭션). 권한에 막히면 denied */
 const syncVideos = async (
   client: Client,
   resourceId: string,
   ids: string[]
 ): Promise<{ ok: true } | { ok: false; denied: boolean; error: unknown }> => {
-  const { data: rows, error: readError } = await client
-    .from('resource_videos')
-    .select('video_id')
-    .eq('resource_id', resourceId);
-  // 못 읽었으면 있는 영상을 다시 넣다 겹친다 — 여기서 멈춘다
-  if (readError) return { ok: false, denied: readError.code === '42501', error: readError };
-  const before = (rows ?? []).map(r => r.video_id);
-  const removed = before.filter(v => !ids.includes(v));
-  const added = ids.filter(v => !before.includes(v));
-  if (removed.length) {
-    const { error } = await client
-      .from('resource_videos')
-      .delete()
-      .eq('resource_id', resourceId)
-      .in('video_id', removed);
-    if (error) return { ok: false, denied: error.code === '42501', error };
-  }
-  if (added.length) {
-    const { error } = await client
-      .from('resource_videos')
-      .insert(added.map(video_id => ({ resource_id: resourceId, video_id })));
-    if (error) return { ok: false, denied: error.code === '42501', error };
-  }
+  const { error } = await client.rpc('save_resource_videos', {
+    p_resource: resourceId,
+    p_video_ids: ids,
+  });
+  if (error) return { ok: false, denied: error.code === '42501', error };
   return { ok: true };
 };
 
@@ -118,7 +112,7 @@ export const createResource = async (raw: unknown): Promise<ActionResult<{ id: s
     status,
   });
   if (error) return { ok: false, error: toActionError(error) };
-  const videos = await syncVideos(supabase, id, videoIds);
+  const videos = videoIds.length > 0 ? await syncVideos(supabase, id, videoIds) : NO_VIDEOS;
   changed();
   if (!videos.ok) {
     // 시트지는 이미 저장됐다 — 실패로 돌려주면 다시 누를 때 같은 시트지가 또 생긴다
@@ -141,7 +135,15 @@ export const updateResource = async (
     input.data;
   const { videoIds, status } = input.data;
   const supabase = await createSupabaseServerClient();
-  const lists = await writeLists(supabase, file, pages);
+  const { data: current } = await supabase
+    .from('resources')
+    .select('file_list_id, pages_list_id')
+    .eq('id', id)
+    .maybeSingle();
+  const lists = await writeLists(supabase, file, pages, {
+    fileListId: current?.file_list_id ?? null,
+    pagesListId: current?.pages_list_id ?? null,
+  });
   if (!lists.ok || !lists.data) return lists.ok ? fail('INTERNAL') : lists;
   const res = await updateVersioned(supabase, 'resources', id, updatedAt, {
     section,
@@ -191,6 +193,8 @@ export const duplicateResource = async (raw: unknown): Promise<ActionResult<{ id
     .from('resources')
     .select('section, series_id, episode, title, passage')
     .eq('id', input.data.id)
+    // 휴지통에 든 글은 복제하지 않는다(화면도 휴지통에서는 [복제] 를 그리지 않는다)
+    .is('deleted_at', null)
     .maybeSingle();
   if (!source) return fail('NOT_FOUND');
   const pages = await writeFileList(supabase, 'resources', []);

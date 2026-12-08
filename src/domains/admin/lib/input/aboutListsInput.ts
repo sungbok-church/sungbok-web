@@ -15,9 +15,10 @@ const toLines = (text: string) =>
     .map(l => l.trim())
     .filter(Boolean);
 
-/** 한 사람 — 화면 폼도 직함별 칸에서 같은 모양을 쓴다 */
+/** 한 사람 — 화면 폼도 직분별 칸에서 같은 모양을 쓴다 */
 export const memberSchema = z.object({
-  role: z.enum(['PASTOR', 'EVANGELIST', 'COORDINATOR']),
+  /** 직분 — 공통코드 STAFF_ROLE 의 id(있는 코드인지는 Server Action 이 DB 에서 본다) */
+  roleId: z.uuid('직분을 골라 주세요.'),
   name: z.string().trim().min(1, '이름을 넣어 주세요.').max(20, '이름은 20자까지입니다.'),
   /** 담당 — 줄마다 하나(«4교구» · «청년부») */
   duties: z
@@ -44,11 +45,19 @@ export const staffSaveSchema = z.object({
 
 type StaffMember = z.output<typeof memberSchema>;
 
-/** 저장 모양 — 사진은 한 묶음(files, 명단 순서)에 모으고 사람마다 그 경로를. 올린 사진이 있으면 레포 사진 이름은 버린다 */
-export const staffToDb = (members: readonly StaffMember[]) => ({
+/**
+ * 저장 모양 — 직분은 role_id(공통코드 id), 사진은 한 묶음(files, 명단 순서)에 모으고 사람마다 그 경로를. 올린 사진이 있으면 레포
+ * 사진 이름은 버린다
+ */
+export const staffToDb = (
+  members: readonly StaffMember[],
+  /** 직분 id → 코드 값 — 주면 옛 모양의 role 도 함께 적는다(옛 코드로 되돌려도 명단이 비지 않게, ADR 0037 — 다음 DB 변경에서 뺀다) */
+  codeOf?: ReadonlyMap<string, string>
+) => ({
   files: members.flatMap(m => m.photo) as FileItem[],
   members: members.map(m => ({
-    role: m.role,
+    role_id: m.roleId,
+    ...(codeOf?.has(m.roleId) ? { role: codeOf.get(m.roleId) } : {}),
     name: m.name,
     duties: m.duties,
     photo: m.photo[0]?.path ?? null,

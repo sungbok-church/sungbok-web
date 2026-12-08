@@ -18,12 +18,13 @@ const m = vi.hoisted(() => ({
   write: vi.fn(),
   versioned: vi.fn(),
   insert: vi.fn(),
-  videoInsert: vi.fn(),
-  videoDelete: vi.fn(),
-  existingVideos: [] as string[],
+  keep: vi.fn(),
+  rpc: vi.fn(),
   setTrashed: vi.fn(),
   purgeRow: vi.fn(),
   source: null as null | Record<string, unknown>,
+  // 원본을 읽을 때 건 is 조건(휴지통 빼기)
+  sourceIs: [] as unknown[][],
   updateTag: vi.fn(),
   revalidatePath: vi.fn(),
   lists: 0,
@@ -36,7 +37,7 @@ vi.mock('../server/adminContext.server', () => ({
   ),
   NO_PERMISSION: { ok: false, error: { code: 'NO_PERMISSION', message: '권한이 없습니다.' } },
 }));
-vi.mock('../server/fileList.server', () => ({ writeFileList: m.write }));
+vi.mock('../server/fileList.server', () => ({ writeFileList: m.write, keepFileList: m.keep }));
 vi.mock('../server/versionedUpdate.server', () => ({ updateVersioned: m.versioned }));
 vi.mock('../server/contentState.server', () => ({
   setTrashed: m.setTrashed,
@@ -44,24 +45,17 @@ vi.mock('../server/contentState.server', () => ({
 }));
 vi.mock('@/shared/api/supabase/serverClient.server', () => ({
   createSupabaseServerClient: vi.fn(async () => ({
-    from: (table: string) => {
-      if (table === 'resource_videos')
-        return {
-          insert: async (rows: unknown) => m.videoInsert(rows),
-          delete: () => ({
-            eq: () => ({ in: async (_c: string, ids: string[]) => m.videoDelete(ids) }),
-          }),
-          select: () => ({
-            eq: async () => ({
-              data: m.existingVideos.map(video_id => ({ video_id })),
-              error: null,
-            }),
-          }),
-        };
+    // 설교 영상 연결은 DB 함수 한 번(save_resource_videos — 빼기 · 넣기가 한 트랜잭션)
+    rpc: async (name: string, args: unknown) => m.rpc(name, args),
+    from: () => {
       return {
         insert: async (row: unknown) => m.insert(row),
         select: () => {
-          const c = { eq: () => c, maybeSingle: async () => ({ data: m.source, error: null }) };
+          const c = {
+            eq: () => c,
+            is: (...a: unknown[]) => (m.sourceIs.push(a), c),
+            maybeSingle: async () => ({ data: m.source, error: null }),
+          };
           return c;
         },
       };
@@ -100,9 +94,11 @@ beforeEach(() => {
   }));
   m.versioned.mockResolvedValue({ ok: true, data: { updatedAt: 't2' }, message: '저장했습니다.' });
   m.insert.mockResolvedValue({ error: null });
-  m.videoInsert.mockResolvedValue({ error: null });
-  m.videoDelete.mockResolvedValue({ error: null });
-  m.existingVideos = [];
+  m.keep.mockImplementation(async () => ({
+    ok: true,
+    data: { listId: `0190a0b0-0000-7000-8000-0000000000f${++m.lists}` },
+  }));
+  m.rpc.mockResolvedValue({ data: null, error: null });
   m.setTrashed.mockResolvedValue({ ok: true, message: '휴지통으로 보냈습니다.' });
   m.purgeRow.mockResolvedValue({ ok: true, message: '완전히 지웠습니다.' });
   m.source = {
@@ -111,6 +107,8 @@ beforeEach(() => {
     episode: 3,
     title: '성령의 열매',
     passage: '갈 5:22',
+    file_list_id: '0190a0b0-0000-7000-8000-0000000000a1',
+    pages_list_id: '0190a0b0-0000-7000-8000-0000000000a2',
   };
 });
 afterEach(() => vi.clearAllMocks());
@@ -138,7 +136,10 @@ describe('createResource', () => {
       pages_list_id: '0190a0b0-0000-7000-8000-0000000000e2',
       status: 'PUBLISHED',
     });
-    expect(m.videoInsert).toHaveBeenCalledWith([{ resource_id: row.id, video_id: 'YYW0D6JNrGQ' }]);
+    expect(m.rpc).toHaveBeenCalledWith('save_resource_videos', {
+      p_resource: row.id,
+      p_video_ids: ['YYW0D6JNrGQ'],
+    });
     expect(res).toEqual({ ok: true, data: { id: row.id }, message: '공개했습니다.' });
     expect(m.updateTag).toHaveBeenCalledWith('resources');
   });
@@ -147,11 +148,11 @@ describe('createResource', () => {
     await createResource({ ...input, file: [], videos: '' });
     expect(m.write).toHaveBeenCalledTimes(1);
     expect(m.insert.mock.calls[0][0]).toMatchObject({ file_list_id: null });
-    expect(m.videoInsert).not.toHaveBeenCalled();
+    expect(m.rpc).not.toHaveBeenCalled();
   });
 
   it('영상 잇기가 권한에 막혀도 시트지는 저장된 것으로 알린다(다시 누르면 같은 시트지가 또 생기지 않게)', async () => {
-    m.videoInsert.mockResolvedValue({ error: { code: '42501', message: 'rls' } });
+    m.rpc.mockResolvedValue({ data: null, error: { code: '42501', message: 'rls' } });
     const res = await createResource(input);
     expect(res).toMatchObject({
       ok: true,
@@ -160,7 +161,7 @@ describe('createResource', () => {
   });
 
   it('영상 잇기가 권한이 아닌 까닭으로 실패하면 권한 탓으로 알리지 않는다', async () => {
-    m.videoInsert.mockResolvedValue({ error: { code: '23503', message: 'fk' } });
+    m.rpc.mockResolvedValue({ data: null, error: { code: '23503', message: 'fk' } });
     const res = await createResource(input);
     expect(res).toMatchObject({
       ok: true,
@@ -184,7 +185,7 @@ describe('등록 권한만 있을 때', () => {
 
 describe('updateResource', () => {
   it('수정은 저장됐는데 영상 연결이 막히면 저장된 것으로 알리고 새 수정 시각을 준다(다시 누르면 충돌이 나지 않게)', async () => {
-    m.videoInsert.mockResolvedValue({ error: { code: '42501', message: 'rls' } });
+    m.rpc.mockResolvedValue({ data: null, error: { code: '42501', message: 'rls' } });
     expect(
       await updateResource({ ...input, id: ID, updatedAt: 't1', videos: 'Cm0wL9_z9uM' })
     ).toMatchObject({
@@ -194,8 +195,7 @@ describe('updateResource', () => {
     });
   });
 
-  it('새 묶음으로 바꿔 끼우고, 영상은 바뀐 것만 빼고 넣는다', async () => {
-    m.existingVideos = ['AAAAAAAAAAA', 'YYW0D6JNrGQ'];
+  it('원본 · 쪽은 바뀌었을 때만 새 묶음에(지금 묶음과 비교), 영상은 목록 그대로 DB 함수 한 번에', async () => {
     const res = await updateResource({
       ...input,
       id: ID,
@@ -212,9 +212,35 @@ describe('updateResource', () => {
         pages_list_id: expect.any(String),
       })
     );
-    expect(m.videoDelete).toHaveBeenCalledWith(['AAAAAAAAAAA']);
-    expect(m.videoInsert).toHaveBeenCalledWith([{ resource_id: ID, video_id: 'Cm0wL9_z9uM' }]);
+    expect(m.keep).toHaveBeenNthCalledWith(
+      1,
+      expect.anything(),
+      'resources',
+      [expect.objectContaining({ path: input.file[0].path })],
+      '0190a0b0-0000-7000-8000-0000000000a1'
+    );
+    expect(m.keep).toHaveBeenNthCalledWith(
+      2,
+      expect.anything(),
+      'resources',
+      [expect.objectContaining({ path: input.pages[0].path })],
+      '0190a0b0-0000-7000-8000-0000000000a2'
+    );
+    expect(m.write).not.toHaveBeenCalled();
+    expect(m.rpc).toHaveBeenCalledWith('save_resource_videos', {
+      p_resource: ID,
+      p_video_ids: ['YYW0D6JNrGQ', 'Cm0wL9_z9uM'],
+    });
     expect(res).toMatchObject({ ok: true });
+  });
+});
+
+describe('updateResource — 원본', () => {
+  it('원본을 비우면 원본 묶음 없이(null), 영상을 모두 빼도 DB 함수로 비운다', async () => {
+    await updateResource({ ...input, id: ID, updatedAt: 't1', file: [], videos: '' });
+    expect(m.keep).toHaveBeenCalledTimes(1);
+    expect(m.versioned.mock.calls[0][4]).toMatchObject({ file_list_id: null });
+    expect(m.rpc).toHaveBeenCalledWith('save_resource_videos', { p_resource: ID, p_video_ids: [] });
   });
 });
 
@@ -238,6 +264,11 @@ describe('휴지통 · 복구 · 완전 삭제', () => {
 });
 
 describe('duplicateResource', () => {
+  it('휴지통에 든 글은 복제하지 않는다(원본을 휴지통 밖에서만 찾는다)', async () => {
+    m.sourceIs = [];
+    await duplicateResource({ id: ID });
+    expect(m.sourceIs).toContainEqual(['deleted_at', null]);
+  });
   it('분류 · 묶음 · 제목 · 본문을 복사하고 회차는 다음 회 — 날짜 · 파일 · 영상은 비운 임시저장', async () => {
     const res = await duplicateResource({ id: ID });
     expect(m.write).toHaveBeenCalledWith(expect.anything(), 'resources', []);

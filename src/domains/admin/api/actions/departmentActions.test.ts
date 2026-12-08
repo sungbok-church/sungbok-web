@@ -27,7 +27,12 @@ vi.mock('../server/adminContext.server', () => ({
   ),
   NO_PERMISSION: { ok: false, error: { code: 'NO_PERMISSION', message: '권한이 없습니다.' } },
 }));
-vi.mock('../server/fileList.server', () => ({ keepFileList: m.write }));
+// 메뉴 id 찾기는 한 저장에 하나(menuIdOnce) — 모든 묶음이 같은 찾기를 받는다
+const lookup = vi.hoisted(() => async () => 'menu-departments');
+vi.mock('../server/fileList.server', () => ({
+  keepFileList: m.write,
+  menuIdOnce: vi.fn(() => lookup),
+}));
 vi.mock('@/shared/api/supabase/serverClient.server', () => ({
   createSupabaseServerClient: vi.fn(async () => ({
     from: () => ({
@@ -87,17 +92,35 @@ describe('saveDepartment', () => {
     expect(m.write).toHaveBeenNthCalledWith(
       1,
       expect.anything(),
-      'departments',
+      lookup,
       expect.anything(),
       'L-photos'
     );
     expect(m.write).toHaveBeenNthCalledWith(
       2,
       expect.anything(),
-      'departments',
+      lookup,
       expect.anything(),
       'L-staff'
     );
+  });
+
+  it('사진 묶음들은 차례를 기다리지 않고 함께 쓴다(하나가 끝나기 전에 다음을 시작)', async () => {
+    let started = 0;
+    let release: () => void = () => {};
+    const gate = new Promise<void>(r => (release = r));
+    m.write.mockImplementation(async () => {
+      started += 1;
+      await gate;
+      return { ok: true, data: { listId: `L-${started}` } };
+    });
+    const saving = saveDepartment({
+      ...input,
+      staff: [input.staff[0], { ...input.staff[0], id: null, name: '박전도사' }],
+    });
+    await vi.waitFor(() => expect(started).toBe(3));
+    release();
+    expect(await saving).toMatchObject({ ok: true });
   });
 
   it('사진 · 담당자 사진을 새 묶음에 적고 한 번에 저장한다 — 공개 태그 갱신', async () => {
@@ -105,7 +128,7 @@ describe('saveDepartment', () => {
     expect(m.write).toHaveBeenNthCalledWith(
       1,
       expect.anything(),
-      'departments',
+      lookup,
       [expect.objectContaining({ path: input.photos[0].path, variants: input.photos[0].variants })],
       null
     );

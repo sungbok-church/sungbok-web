@@ -4,7 +4,7 @@ begin;
 select * from no_plan();
 
 select results_eq(
-  $$select role, name from public.pastors order by role$$,
+  $$select role::text, name from public.pastors order by role::text$$,
   $$values ('EMERITUS', '이태희'), ('LEAD', '이요셉')$$,
   'reference.sql 이 두 줄을 만든다(코드에 있던 이름)'
 );
@@ -18,7 +18,7 @@ select throws_ok(
 );
 select throws_ok(
   $$insert into public.pastors (role, name, salutation, headline, greeting) values ('ASSOCIATE', 'x', 'x', 'x', 'x')$$,
-  '23514', null, '직분은 담임 · 원로만'
+  '22P02', null, '직분은 담임 · 원로만'
 );
 select throws_ok($$update public.pastors set greeting = ' '$$, '23514', null, '인사말은 비울 수 없다');
 

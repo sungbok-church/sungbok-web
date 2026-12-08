@@ -72,17 +72,27 @@ describe('loadAlbum', () => {
 });
 
 describe('loadOtherAlbumTitles — «올리기 전 확인» 이 쓰는 다른 앨범 제목', () => {
+  const clientOf = (result: unknown) => {
+    const limit = vi.fn(async () => result);
+    const order = vi.fn(() => ({ limit }));
+    const neq = vi.fn(() => ({ order }));
+    const is = vi.fn(() => ({ neq, order }));
+    return { client: { from: () => ({ select: () => ({ is }) }) } as never, is, neq, order, limit };
+  };
   it('휴지통에 없는 앨범의 제목, 고치는 앨범은 뺀다', async () => {
-    const neq = vi.fn(async () => ({ data: [{ title: '여름성경학교' }], error: null }));
-    const is = vi.fn(() => ({ neq }));
-    const client = { from: () => ({ select: () => ({ is }) }) } as never;
+    const { client, is, neq } = clientOf({ data: [{ title: '여름성경학교' }], error: null });
     expect(await loadOtherAlbumTitles(client, ID)).toEqual(['여름성경학교']);
     expect(is).toHaveBeenCalledWith('deleted_at', null);
     expect(neq).toHaveBeenCalledWith('id', ID);
   });
+  it('최근 앨범부터 정해 둔 수까지만 — 서버의 한 번에 주는 줄 수(1000)에 아무 줄에서나 잘리지 않게', async () => {
+    const { client, order, limit } = clientOf({ data: [], error: null });
+    await loadOtherAlbumTitles(client);
+    expect(order).toHaveBeenCalledWith('created_at', { ascending: false });
+    expect(limit).toHaveBeenCalledWith(300);
+  });
   it('읽지 못하면 null — 화면이 «같은 날 · 같은 제목» 을 맞음으로 잘못 보이지 않게', async () => {
-    const neq = vi.fn(async () => ({ data: null, error: { message: 'x' } }));
-    const client = { from: () => ({ select: () => ({ is: () => ({ neq }) }) }) } as never;
+    const { client } = clientOf({ data: null, error: { message: 'x' } });
     expect(await loadOtherAlbumTitles(client, ID)).toBeNull();
   });
 });

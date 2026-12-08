@@ -121,3 +121,25 @@ export const previousBulletin = <T extends { date: string }>(
         .filter(o => o.date < date)
         .reduce<T | null>((best, o) => (!best || o.date > best.date ? o : best), null) ?? null)
     : null;
+
+/**
+ * 다른 주보(휴지통 제외 · 고치는 주보 빼고)의 날짜 · 장수 — 최근 것부터 정해 둔 수까지만 받는다(서버가 한 번에 주는 줄 수에
+ * 아무 줄에서나 잘리지 않게). since: 다 받지 못했을 때 받은 것 중 가장 이른 날짜(그보다 이른 날은 모른다), 다 받았으면 null
+ */
+export type OtherBulletins = { list: { date: string; pages: number }[]; since: string | null };
+
+/**
+ * 고른 날짜의 «같은 날 주보 · 지난주» 재료(bulletinChecks 의 existingDates · last). 받은 범위보다 이른 날이면 «같은 날» 을
+ * 판단하지 않는다(null — 범위 밖에 있을 수 있어 «없습니다» 로 잘못 보이지 않게). 읽지 못했으면(null) 둘 다 판단하지 않는다
+ */
+export const bulletinNeighbors = (
+  others: OtherBulletins | null,
+  date: string
+): { existingDates: string[] | null; last: { date: string; pages: number } | null } => {
+  if (!others) return { existingDates: null, last: null };
+  const outside = others.since !== null && date !== '' && date < others.since;
+  return {
+    existingDates: outside ? null : others.list.map(o => o.date),
+    last: previousBulletin(others.list, date),
+  };
+};

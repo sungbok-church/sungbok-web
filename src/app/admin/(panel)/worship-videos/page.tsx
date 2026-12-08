@@ -1,8 +1,5 @@
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
-import {
-  loadChannelPlaylists,
-  loadVideoSections,
-} from '@/domains/admin/api/server/worshipVideos.server';
+import { loadVideoSections } from '@/domains/admin/api/server/worshipVideos.server';
 import { IfCan, ScreenHeader } from '@/domains/admin/components/features/AdminSession';
 import { ChannelRefreshButton } from '@/domains/admin/components/features/PlaylistPicker/ChannelRefreshButton';
 import { VideoMenuRowActions } from '@/domains/admin/components/features/VideoMenuRowActions';
@@ -70,16 +67,11 @@ const sectionTable = async () => {
   ]);
   // 분류 이름 · 지우기는 메뉴 관리 권한(분류 화면이 거기 있다)
   const menuEditable = can(ctx.permissions, 'menus', 'UPDATE');
-  // 분류마다 받아 둔 영상 수(한 줄 = 한 영상 — 두 카테고리에 든 영상도 한 번)
-  const counts = await Promise.all(
-    sections.map(async s => {
-      const { count } = await supabase
-        .from('youtube_videos')
-        .select('video_id', { count: 'exact', head: true })
-        .eq('page', s.slug);
-      return count ?? 0;
-    })
-  );
+  // 분류마다 받아 둔 영상 수(한 줄 = 한 영상 — 두 카테고리에 든 영상도 한 번). 분류마다 세지 않고 DB 함수 한 번에
+  const { data: counted } = await supabase.rpc('youtube_video_counts', {
+    p_pages: sections.map(s => s.slug),
+  });
+  const countOf = new Map((counted ?? []).map(c => [c.page, c.videos]));
 
   return (
     <Card>
@@ -99,7 +91,7 @@ const sectionTable = async () => {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {sections.map((s, i) => (
+            {sections.map(s => (
               <TableRow key={s.id}>
                 <TableCell>
                   <Link
@@ -110,7 +102,9 @@ const sectionTable = async () => {
                   </Link>
                 </TableCell>
                 <TableCell className="text-right tabular-nums">{s.categories.length}개</TableCell>
-                <TableCell className="text-right tabular-nums">{counts[i]}편</TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {countOf.get(s.slug) ?? 0}편
+                </TableCell>
                 <TableCell className="text-muted-foreground hidden sm:table-cell">
                   {formatAdminTime(s.updatedAt)}
                 </TableCell>
@@ -137,7 +131,14 @@ const sectionTable = async () => {
 /** 머리의 «재생목록 12-07 09:11 받음 [재생목록 새로 고침]» — 매일 새벽 받고, 유튜브에 방금 만든 재생목록이 없을 때 누른다 */
 const ChannelSync = async () => {
   const supabase = await createSupabaseServerClient();
-  const { syncedAt } = await loadChannelPlaylists(supabase).catch(() => ({ syncedAt: null }));
+  // 받은 시각 하나만 — 재생목록 전체를 읽지 않는다(매일 받기 · [새로 고침]이 모든 줄을 같은 시각으로 바꾼다)
+  const { data } = await supabase
+    .from('youtube_channel_playlists')
+    .select('synced_at')
+    .order('synced_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const syncedAt = data?.synced_at ?? null;
   return (
     <>
       <span className="text-muted-foreground hidden self-center text-sm sm:inline">

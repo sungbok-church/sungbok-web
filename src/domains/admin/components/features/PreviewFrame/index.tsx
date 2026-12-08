@@ -56,16 +56,18 @@ const Preview = ({ payload }: { payload: PreviewPayload }) => {
     return <HomeHero hero={hero} />;
   }
   if (payload.menu === 'staff') {
-    // 섬기는 이들의 명단(맨 위 담임목사 칸은 «원로 · 담임목사» 에서 — 그리지 않는다). 공개 화면과 같은 변환(staffMembers)
+    // 섬기는 이들의 명단(맨 위 담임목사 칸은 «원로 · 담임목사» 에서 — 그리지 않는다). 공개 화면과 같은 변환(staffMembers) —
+    // 직분 순서 · 이름은 수정 화면의 탭(공통코드 STAFF_ROLE)
     const v = payload.values.members;
     const members = staffMembers(
       v.map(m => ({
-        role: m.role,
+        role_id: m.roleId,
         name: m.name,
         duties: m.duties.split('\n').map(l => l.trim()),
         photo: m.photo?.path ?? null,
         legacy: m.photo ? null : m.legacy,
       })),
+      payload.values.roles,
       v.flatMap(m => (m.photo ? [{ ...m.photo, variants: m.photo.variants ?? null }] : [])),
       readSupabaseEnv()?.url ?? ''
     );
@@ -213,7 +215,7 @@ export const PreviewFrame = ({ menu }: { menu: PreviewMenu }) => {
       if (!el || el.getClientRects().length === 0) return;
       const pageY = (r: DOMRect, edge: 'top' | 'bottom') => r[edge] + window.scrollY;
       if (target === 'photos') window.scrollTo({ top: pageY(el.getBoundingClientRect(), 'top') });
-      // 새가족 안내의 등록 절차 · 과정, 섬기는 이들의 직함, 양육·훈련의 코스는 그 시작으로(머리가 틀 끝에 붙지 않게 조금 위 여유)
+      // 새가족 안내의 등록 절차 · 과정, 섬기는 이들의 직분, 양육·훈련의 코스는 그 시작으로(머리가 틀 끝에 붙지 않게 조금 위 여유)
       else if (
         target === 'steps' ||
         target === 'course' ||

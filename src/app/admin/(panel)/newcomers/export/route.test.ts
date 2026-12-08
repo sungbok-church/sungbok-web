@@ -17,7 +17,11 @@ vi.mock('@/shared/api/supabase/serverClient.server', () => ({
     const q: Record<string, unknown> = {};
     for (const k of ['select', 'order', 'eq', 'gte', 'lt'])
       q[k] = (...a: unknown[]) => (m.filters.push([k, ...a]), q);
-    q.limit = async () => ({ data: m.rows, error: null });
+    // 한 번에 1,000줄까지만 온다(supabase/config.toml max_rows) — 범위로 나눠 받는지 본다
+    q.range = async (from: number, to: number) => (
+      m.filters.push(['range', from, to]),
+      { data: m.rows.slice(from, Math.min(to + 1, from + 1000)), error: null }
+    );
     return {
       from: (t: string) =>
         t === 'audit_log' ? { insert: async (r: unknown) => (m.audit(r), { error: null }) } : q,
@@ -57,6 +61,26 @@ describe('GET /admin/newcomers/export', () => {
       action: 'EXPORT',
       changes: { count: 1 },
     });
+  });
+  it('1,000줄이 넘어도 나눠 받아 모두 담는다(같은 시각의 줄이 쪽 사이에서 빠지거나 겹치지 않게 id 로도 줄 세운다)', async () => {
+    m.rows = Array.from({ length: 2500 }, (_, i) => ({
+      created_at: '2026-11-25T01:30:00Z',
+      intent: 'REGISTER',
+      name: `${i}`,
+      phone: '010-1',
+      visit_date: null,
+      message: null,
+      status: 'NEW',
+      note: null,
+    }));
+    expect((await GET(req(''))).status).toBe(200);
+    expect(m.filters.filter(f => f[0] === 'range')).toEqual([
+      ['range', 0, 999],
+      ['range', 1000, 1999],
+      ['range', 2000, 2999],
+    ]);
+    expect(m.filters).toContainEqual(['order', 'id', { ascending: false }]);
+    expect(m.audit).toHaveBeenCalledWith(expect.objectContaining({ changes: { count: 2500 } }));
   });
   it('«내려받기» 권한이 없으면 404', async () => {
     m.allowed = false;

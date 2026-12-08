@@ -89,7 +89,7 @@ export const StaffList = ({ lead, members }: { lead: PastorData; members: StaffM
   </>
 );
 
-/** 명단 — 3열(직함 순서). 관리자 미리보기도 쓴다 */
+/** 명단 — 3열(직분 순서 — 공통코드 STAFF_ROLE 의 순서). 관리자 미리보기도 쓴다 */
 export const StaffGrid = ({
   members,
   className,
@@ -105,12 +105,10 @@ export const StaffGrid = ({
   >
     {members.map((p, i) => (
       <li
-        key={`${p.role}-${i}`}
-        // 직함마다 첫 사람 — 관리자 미리보기가 고르는 직함 탭의 자리로 옮긴다
+        key={`${p.roleId}-${i}`}
+        // 직분마다 첫 사람 — 관리자 미리보기가 고르는 직분 탭의 자리로 옮긴다(자리 이름은 직분 코드 id)
         data-preview-target={
-          members.findIndex(m => m.role === p.role) === i
-            ? `staff-${p.role.toLowerCase()}`
-            : undefined
+          members.findIndex(m => m.roleId === p.roleId) === i ? `staff-${p.roleId}` : undefined
         }
       >
         <Reveal delay={(i % 3) * 70}>

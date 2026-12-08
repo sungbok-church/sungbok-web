@@ -216,8 +216,8 @@ if [ -n "${transcript:-}" ] && [ -f "${transcript:-}" ]; then
 fi
 
 # --- 리뷰 횟수 상한 가드 ----------------------------------------------------
-#   마지막 커밋 뒤로 리뷰(코드 리뷰·codex·디자인 QA 합산)를 상한만큼 돌렸으면 더 요구하지 않는다.
-#   회귀 잠금: tests/hooks/auto-code-review.test.ts "리뷰 횟수 상한".
+#   마지막 커밋 뒤로 리뷰(코드 리뷰·codex·디자인 QA 합산)를 상한만큼 돌렸으면 더 요구하지 않는다. 🔴 가 나온 리뷰 결과가
+#   있으면 그 뒤로 다시 센다(review-cap.sh). 회귀 잠금: tests/hooks/auto-code-review.test.ts "리뷰 횟수 상한".
 reviews_done=0
 if [ -n "$review_max" ]; then
   reviews_done="$(reviews_since_commit "${transcript:-}")"
@@ -238,9 +238,9 @@ fi
 if [ "$is_big" -eq 1 ] && [ -n "$review_max" ]; then
   reason_text="이 작업의 변경이 자동 코드리뷰 기준을 넘었습니다 (${why} · 규모 큼: ${total_lines}줄 / ${file_count}파일). 끝내기 전에 다음 리뷰 하나로 자가검증하라:
 
-/code-review high — 변경분의 정확성 버그 + 재사용/단순화/컨벤션 리뷰
+/code-review high — 변경분의 정확성 버그 + 재사용/단순화/컨벤션 리뷰 (또는 code-reviewer 서브에이전트 — 결과 끝의 «CRITICAL: N» 을 이 훅이 읽는다)
 
-이 컴퓨터는 리뷰 횟수 상한이 ${review_max}번이다(마지막 커밋 뒤 ${reviews_done}번 돌림) — 교차검증(codex)은 생략하고, 고친 뒤 같은 리뷰를 다시 돌리지 않는다. 발견사항을 요약하고 심각한 문제는 고친 다음 마쳐라. 리뷰가 끝나면 이 훅은 같은 변경을 다시 막지 않는다."
+이 컴퓨터는 리뷰 횟수 상한이 ${review_max}번이다(마지막 커밋 뒤 · 🔴 를 고친 뒤 ${reviews_done}번 돌림) — 교차검증(codex)은 생략한다. 🟡 · 🔵 만 나왔으면 고친 뒤 같은 리뷰를 다시 돌리지 않는다. 🔴 가 나와 고쳤으면 횟수가 0으로 돌아가 다시 상한까지 리뷰한다(서브에이전트 결과의 CRITICAL 줄로 훅이 안다). 발견사항을 요약하고 심각한 문제는 고친 다음 마쳐라. 리뷰가 끝나면 이 훅은 같은 변경을 다시 막지 않는다."
 elif [ "$is_big" -eq 1 ]; then
   reason_text="이 작업의 변경이 자동 코드리뷰 기준을 넘었습니다 (${why} · 규모 큼: ${total_lines}줄 / ${file_count}파일). 끝내기 전에 다음 두 리뷰로 자가검증하라:
 

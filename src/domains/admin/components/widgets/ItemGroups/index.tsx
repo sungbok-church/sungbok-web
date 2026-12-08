@@ -51,20 +51,21 @@ const readGroups = async (supabase: Client, kind: ItemKind): Promise<Group[]> =>
 };
 
 /** 모든 묶음의 줄을 한 번에(묶음마다 순서대로) — 줄이 몇십 개라 묶음을 누를 때마다 서버에 묻지 않게 처음에 다 받는다.
- *  둘째 칸(detail)은 영문 값(분류: slug · 코드: code) */
-export const readItems = async (supabase: Client, kind: ItemKind): Promise<Map<string, Item[]>> => {
-  const { data } =
+ *  groupKeys 를 주면 그 묶음만([○○ 편집] 창 — 창에서 고칠 묶음). 둘째 칸(detail)은 영문 값(분류: slug · 코드: code) */
+export const readItems = async (
+  supabase: Client,
+  kind: ItemKind,
+  groupKeys?: string[]
+): Promise<Map<string, Item[]>> => {
+  const query =
     kind === 'codes'
-      ? await supabase
-          .from('codes')
-          .select('id, group_key, detail:code, label, is_active, updated_at')
-          .order('sort')
-          .order('created_at')
-      : await supabase
+      ? supabase.from('codes').select('id, group_key, detail:code, label, is_active, updated_at')
+      : supabase
           .from('categories')
-          .select('id, group_key, detail:slug, label, is_active, updated_at')
-          .order('sort')
-          .order('created_at');
+          .select('id, group_key, detail:slug, label, is_active, updated_at');
+  const { data } = await (groupKeys ? query.in('group_key', groupKeys) : query)
+    .order('sort')
+    .order('created_at');
   const byGroup = new Map<string, Item[]>();
   for (const r of data ?? []) {
     const list = byGroup.get(r.group_key) ?? [];

@@ -134,7 +134,15 @@ const heroList = async (searchParams: SearchParams) => {
             {formatAdminTime(h.updated_at)}
           </span>
         ),
-        actions: <HomeHeroActions id={h.id} name={h.name} isDefault={h.is_default} {...allowed} />,
+        actions: (
+          <HomeHeroActions
+            id={h.id}
+            name={h.name}
+            isDefault={h.is_default}
+            updatedAt={h.updated_at}
+            {...allowed}
+          />
+        ),
       },
       card: (
         <Card size="sm">

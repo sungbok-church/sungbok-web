@@ -75,10 +75,29 @@ const courseItem = (c: Record<string, unknown>): string => {
     : head;
 };
 
-const listItem = (o: Record<string, unknown>): string => {
-  // 섬기는 이들은 이름(담당), 양육·훈련 코스는 제목(과정 · 주), 나머지는 제목 — 설명. 담당 · 주만 바꿔도 앞뒤가 다르게 보이게
-  const name = typeof o.title === 'string' ? o.title : typeof o.name === 'string' ? o.name : null;
-  if (name === null) return JSON.stringify(o);
+/**
+ * 섬기는 이들의 옛 기록(2026-12-08 전 — 직분이 코드 값 role)의 이름. 지금은 공통코드 id(role_id)라 이름표(names)로 읽는다
+ * (staff.ts 의 기본 직분과 같은 이름 — 그 파일은 사진을 함께 불러 여기서 가져오지 않는다)
+ */
+const OLD_STAFF_ROLE_LABELS: Record<string, string> = {
+  PASTOR: '목사',
+  EVANGELIST: '전도사',
+  COORDINATOR: '간사',
+};
+
+/** 섬기는 이들 한 사람의 직분 이름 — role_id 는 이름표(없으면 id 그대로 — 다른 참조 칸과 같게), 옛 role 은 그때의 이름 */
+const staffRoleOf = (o: Record<string, unknown>, names: NameLookup): string | null => {
+  if (typeof o.role_id === 'string') return names[o.role_id] ?? o.role_id;
+  if (typeof o.role === 'string') return OLD_STAFF_ROLE_LABELS[o.role] ?? o.role;
+  return null;
+};
+
+const listItem = (o: Record<string, unknown>, names: NameLookup): string => {
+  // 섬기는 이들은 이름 직분(담당), 양육·훈련 코스는 제목(과정 · 주), 나머지는 제목 — 설명. 직분 · 담당 · 주만 바꿔도 앞뒤가 다르게
+  const title = typeof o.title === 'string' ? o.title : typeof o.name === 'string' ? o.name : null;
+  if (title === null) return JSON.stringify(o);
+  const role = staffRoleOf(o, names);
+  const name = role ? `${title} ${role}` : title;
   const inner = Array.isArray(o.duties)
     ? o.duties.filter(d => typeof d === 'string' && d).join(' · ')
     : Array.isArray(o.courses)
@@ -95,7 +114,7 @@ const show = (value: unknown, field = '', names: NameLookup = {}): string => {
   if (value === null || value === undefined) return EMPTY_LABELS[field] ?? '(없음)';
   if (typeof value === 'boolean') return value ? '예' : '아니오';
   if (Array.isArray(value)) return value.map(v => show(v, field, names)).join(', ');
-  if (typeof value === 'object') return listItem(value as Record<string, unknown>);
+  if (typeof value === 'object') return listItem(value as Record<string, unknown>, names);
   const text = String(value);
   if (REFERENCE_FIELDS.has(field)) return names[text] ?? text;
   if (TIME_OF_DAY_FIELDS.has(field)) return text.slice(0, 5);

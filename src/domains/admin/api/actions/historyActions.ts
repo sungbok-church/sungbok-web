@@ -5,13 +5,8 @@ import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.s
 import { z } from 'zod';
 
 import { type ActionResult, parseInput, toActionError } from '../../lib/actionResult';
-import { actionPermission, NO_PERMISSION } from '../server/adminContext.server';
-import {
-  menuRowNames,
-  referenceNames,
-  withActorNames,
-  worshipRowNames,
-} from '../server/auditRows.server';
+import { actionPermissionAny, NO_PERMISSION } from '../server/adminContext.server';
+import { menuRowNames, withHistoryNames, worshipRowNames } from '../server/auditRows.server';
 
 // 한 번에 다 읽어 창이 거르고 쪽을 나눈다(글 하나의 이력은 많지 않다) — 넘으면 최근 것까지만
 const LIMIT = 500;
@@ -121,8 +116,8 @@ export const loadHistory = async (
   if (!before.success) return fail('NOT_FOUND');
   const target = input.data;
   const menus = (target.rowId ? ROW_HISTORY : TABLE_HISTORY)[target.table] ?? [];
-  const allowed = await Promise.all(menus.map(menu => actionPermission(menu, 'HISTORY')));
-  if (!allowed.some(Boolean)) return NO_PERMISSION;
+  // 한 표를 두 메뉴가 나눠 쓰면 어느 한쪽 — 권한은 한 번만 읽는다(Server Action 안에서는 cache 가 겹친 읽기를 덜지 못한다)
+  if (!(await actionPermissionAny(menus, 'HISTORY'))) return NO_PERMISSION;
 
   const supabase = await createSupabaseServerClient();
   const base = supabase
@@ -141,9 +136,9 @@ export const loadHistory = async (
     .limit(LIMIT + 1);
   if (error) return { ok: false, error: toActionError(error) };
   const rows = (data ?? []).slice(0, LIMIT);
-  const [items, names, rowNames] = await Promise.all([
-    withActorNames(supabase, rows),
-    referenceNames(supabase, rows),
+  const [{ items, names }, rowNames] = await Promise.all([
+    // «누가» 와 바뀐 칸의 이름표 — 사람 이름은 한 번에 묻는다
+    withHistoryNames(supabase, rows),
     target.table === 'worship_services' && !target.rowId
       ? worshipRowNames(supabase, rows)
       : // 메뉴 관리 전체 이력 — 어느 메뉴의 수정인지(«금요 생수의 강 · 종류»)

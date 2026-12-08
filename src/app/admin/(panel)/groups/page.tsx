@@ -73,6 +73,8 @@ const groupList = async (searchParams: SearchParams) => {
     .select('id, name, description, is_system, is_active, user_groups(count)', { count: 'exact' })
     .order('is_system', { ascending: false })
     .order(query.sort, { ascending: query.dir === 'asc' })
+    // 마지막 동점 깨기 — 같은 값이 쪽 경계에 걸려도 쪽마다 같은 순서(겹치거나 빠지지 않게)
+    .order('id', { ascending: query.dir === 'asc' })
     .range(...rangeOf(query.page, query.size));
   if (query.q) req = req.or(orIlike(['name', 'description'], query.q));
   if (query.filters.active) req = req.eq('is_active', query.filters.active === '1');

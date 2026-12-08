@@ -19,20 +19,34 @@ describe('loadVideoMenu — 고칠 영상 분류', () => {
     expect(from).not.toHaveBeenCalled();
   });
 
-  it('이름(바꾼 이름이 먼저) · 영문 주소 · 상위 메뉴 · 잠김', async () => {
-    const db = single([
-      {
-        id: 'm1',
-        parent_id: 'p1',
-        path: '/worship/friday',
-        label: null,
-        default_label: '금요',
-        is_locked: false,
-        updated_at: 't',
-      },
-      { key: 'worship', path: '/worship' },
-    ]);
-    expect(await loadVideoMenu(db, '0190a0b0-0000-7000-8000-000000000001')).toEqual({
+  it('이름(바꾼 이름이 먼저) · 영문 주소 · 상위 메뉴 · 잠김 — 상위 메뉴와 함께 한 번에 읽는다', async () => {
+    const calls: unknown[][] = [];
+    let reads = 0;
+    const q: Record<string, unknown> = {};
+    for (const k of ['select', 'eq', 'is'])
+      q[k] = (...args: unknown[]) => (calls.push([k, ...args]), q);
+    q.maybeSingle = async () => {
+      reads += 1;
+      return {
+        data: {
+          key: 'worship',
+          path: '/worship',
+          menus: [
+            {
+              id: 'm1',
+              path: '/worship/friday',
+              label: null,
+              default_label: '금요',
+              is_locked: false,
+              updated_at: 't',
+            },
+          ],
+        },
+        error: null,
+      };
+    };
+    const id = '0190a0b0-0000-7000-8000-000000000001';
+    expect(await loadVideoMenu({ from: () => q } as never, id)).toEqual({
       id: 'm1',
       updatedAt: 't',
       parent: 'worship',
@@ -41,6 +55,33 @@ describe('loadVideoMenu — 고칠 영상 분류', () => {
       label: '금요',
       locked: false,
     });
+    expect(reads).toBe(1);
+    // 상위 메뉴 쪽에서 그 분류 하나만 딸려 읽는다(메뉴 표가 자기를 가리켜 분류 → 상위로는 묶어 읽지 못한다)
+    expect(calls).toContainEqual(['eq', 'menus.id', id]);
+    expect(calls).toContainEqual(['eq', 'menus.kind', 'VIDEO']);
+  });
+
+  it('없거나 영상 분류가 아니면 null, 주소가 없으면 null', async () => {
+    const db = (data: unknown) => {
+      const q: Record<string, unknown> = {};
+      for (const k of ['select', 'eq', 'is']) q[k] = () => q;
+      q.maybeSingle = async () => ({ data, error: null });
+      return { from: () => q } as never;
+    };
+    const id = '0190a0b0-0000-7000-8000-000000000001';
+    expect(await loadVideoMenu(db(null), id)).toBeNull();
+    expect(
+      await loadVideoMenu(
+        db({ key: 'worship', path: '/worship', menus: [{ id: 'm1', path: null }] }),
+        id
+      )
+    ).toBeNull();
+    expect(
+      await loadVideoMenu(
+        db({ key: 'worship', path: null, menus: [{ id: 'm1', path: '/a/b' }] }),
+        id
+      )
+    ).toBeNull();
   });
 });
 

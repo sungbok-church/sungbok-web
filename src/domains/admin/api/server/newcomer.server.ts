@@ -36,7 +36,9 @@ export const newcomerQuery = (
   let req = client
     .from('newcomers')
     .select(COLUMNS, options.count ? { count: 'exact' } : undefined)
-    .order('created_at', { ascending: query.dir === 'asc' });
+    .order('created_at', { ascending: query.dir === 'asc' })
+    // 같은 시각의 접수도 늘 같은 차례로(쪽 넘김 · 엑셀 나눠 받기에서 빠지거나 겹치지 않게)
+    .order('id', { ascending: query.dir === 'asc' });
   const { status, intent } = query.filters;
   if (status) req = req.eq('status', status as (typeof NEWCOMER_STATUSES)[number]['value']);
   if (intent) req = req.eq('intent', intent as (typeof NEWCOMER_INTENTS)[number]['value']);

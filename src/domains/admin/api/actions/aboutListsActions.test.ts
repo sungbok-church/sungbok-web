@@ -4,10 +4,14 @@ import { saveStaff, saveTraining } from './aboutListsActions';
 
 const LIST = '0190a0b0-0000-7000-8000-000000000001';
 const ROW = '0190a0b0-0000-7000-8000-0000000000a1';
+/** 직분(공통코드 STAFF_ROLE) id */
+const PASTOR = '0190a0b0-0000-7000-8000-0000000000c1';
 
 const m = vi.hoisted(() => ({
   allowed: new Set<string>(),
   row: null as Record<string, unknown> | null,
+  codes: [] as { id: string; code?: string }[],
+  codeQuery: vi.fn(),
   keep: vi.fn(),
   versioned: vi.fn(),
   updateTag: vi.fn(),
@@ -24,7 +28,16 @@ vi.mock('../server/fileList.server', () => ({ keepFileList: m.keep }));
 vi.mock('../server/versionedUpdate.server', () => ({ updateVersioned: m.versioned }));
 vi.mock('@/shared/api/supabase/serverClient.server', () => ({
   createSupabaseServerClient: vi.fn(async () => ({
-    from: () => ({ select: () => ({ maybeSingle: async () => ({ data: m.row, error: null }) }) }),
+    from: (table: string) => ({
+      select: () => ({
+        maybeSingle: async () => ({ data: m.row, error: null }),
+        // 공통코드 — .eq('group_key', …) 로 좁혀 읽는다
+        eq: async (column: string, value: string) => {
+          m.codeQuery(table, column, value);
+          return { data: m.codes, error: null };
+        },
+      }),
+    }),
   })),
 }));
 
@@ -41,6 +54,7 @@ const img = {
 beforeEach(() => {
   m.allowed = new Set(['staff', 'training']);
   m.row = { id: ROW, photos_list_id: 'L-old' };
+  m.codes = [{ id: PASTOR, code: 'PASTOR' }];
   m.keep.mockResolvedValue({ ok: true, data: { listId: 'L-new' } });
   m.versioned.mockResolvedValue({ ok: true, data: { updatedAt: 't2' }, message: '저장했습니다.' });
 });
@@ -49,7 +63,7 @@ afterEach(() => vi.clearAllMocks());
 describe('saveStaff', () => {
   const input = {
     members: [
-      { key: 'a', role: 'PASTOR', name: '이원효', duties: '수석목사', photo: [img], legacy: null },
+      { key: 'a', roleId: PASTOR, name: '이원효', duties: '수석목사', photo: [img], legacy: null },
     ],
     updatedAt: 't1',
   };
@@ -65,10 +79,36 @@ describe('saveStaff', () => {
     expect(m.versioned).toHaveBeenCalledWith(expect.anything(), 'staff_page', ROW, 't1', {
       photos_list_id: 'L-new',
       members: [
-        { role: 'PASTOR', name: '이원효', duties: ['수석목사'], photo: img.path, legacy: null },
+        {
+          role_id: PASTOR,
+          role: 'PASTOR',
+          name: '이원효',
+          duties: ['수석목사'],
+          photo: img.path,
+          legacy: null,
+        },
       ],
     });
     expect(m.updateTag).toHaveBeenCalledWith('staff');
+  });
+
+  it('사람이 만든 직분(옛 코드에 없는 코드 값)도 role 에 코드 값을 — 옛 코드로 되돌려도 아는 직분은 그대로 보인다(ADR 0037)', async () => {
+    m.codes = [{ id: PASTOR, code: 'ELDER' }];
+    await saveStaff(input);
+    expect(m.versioned.mock.calls[0][4].members[0]).toMatchObject({
+      role_id: PASTOR,
+      role: 'ELDER',
+    });
+  });
+
+  it('직분은 공통코드 STAFF_ROLE 에 있는 것만 — 없으면(지워졌거나 다른 묶음) 저장하지 않는다', async () => {
+    m.codes = [];
+    const res = await saveStaff(input);
+    expect(m.codeQuery).toHaveBeenCalledWith('codes', 'group_key', 'STAFF_ROLE');
+    expect(res).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+    expect(res.ok ? '' : res.error.message).toContain('직분');
+    expect(m.versioned).not.toHaveBeenCalled();
+    expect(m.updateTag).not.toHaveBeenCalled();
   });
 
   it('사진이 하나도 없으면 묶음 없이, 권한이 없으면 막는다', async () => {

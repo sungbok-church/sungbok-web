@@ -28,16 +28,13 @@ const changed = () => {
 };
 
 /** 입력 → DB 칸(대표 사진 묶음 · «기본» 은 부르는 쪽이 정한다) */
-/** 그 히어로만의 칸 */
-const ownColumns = (v: Input) => ({
+const toColumns = (v: Input) => ({
   name: v.name,
   show_from: v.showFrom,
   show_until: v.showUntil,
   kind: v.kind,
   youtube_video_id: v.videoId,
 });
-/** LP(홈 턴테이블)는 홈 화면(home_page)이 맡는다(2026-12-07) — youth_* 칸은 적지 않는다 */
-const toColumns = ownColumns;
 
 /** 한 모습 고치기 — 화면을 연 뒤 바뀌었으면 «충돌». «기본» 에는 기간을 저장하지 않는다 */
 export const saveHomeHero = async (
@@ -61,10 +58,8 @@ export const saveHomeHero = async (
   // 사진을 그대로 두면 지금 묶음을 그대로(이력에 «사진» 이 바뀐 것으로 남지 않게)
   const list = await keepFileList(supabase, 'home-hero', input.data.photo, row.photo_list_id);
   if (!list.ok || !list.data) return list.ok ? fail('INTERNAL') : list;
-  // «기본» 이 아닌 히어로의 수정 화면도 LP 칸을 «기본» 값으로 채워 보낸다(숨김) — 그대로 적으면 고친 적 없는 LP 가
-  // 이 히어로의 이력에 «바뀜» 으로 남는다(2026-12-01 리뷰). «기본» 으로 정할 때 LP 는 앞 «기본» 에서 이어받는다
   const res = await updateVersioned(supabase, 'home_hero', row.id, input.data.updatedAt, {
-    ...ownColumns(input.data),
+    ...toColumns(input.data),
     ...(row.is_default ? { show_from: null, show_until: null } : {}),
     photo_list_id: list.data.listId,
   });
@@ -89,7 +84,7 @@ export const createHomeHero = async (raw: unknown): Promise<ActionResult<{ id: s
   return { ok: true, data: { id }, message: '만들었습니다.' };
 };
 
-/** «기본으로 정하기» — 이 모습을 «기본» 으로(앞 «기본» 은 내려간다, 기간은 지운다, LP 는 이어받는다) */
+/** «기본으로 정하기» — 이 모습을 «기본» 으로(앞 «기본» 은 내려간다, 기간은 지운다) */
 export const setHomeHeroDefault = async (rawId: unknown): Promise<ActionResult> => {
   if (!(await actionPermission('home-hero', 'UPDATE'))) return NO_PERMISSION;
   const id = idSchema.safeParse(rawId);
@@ -103,11 +98,22 @@ export const setHomeHeroDefault = async (rawId: unknown): Promise<ActionResult> 
   return { ok: true, message: '기본 모습을 바꿨습니다.' };
 };
 
-/** 지우기 — «기본» 은 지울 수 없다(DB 도 막는다 — 0줄이면 «없음» 으로 보이므로 먼저 본다) */
-export const deleteHomeHero = async (rawId: unknown): Promise<ActionResult> => {
+/** 지우기의 «충돌» — 기본 문구(«다시 저장해 주세요»)는 저장 뒤에 맞는 말이라 따로 */
+const DELETE_CONFLICT = '다른 사람이 먼저 고쳤거나 지웠습니다. 새로고침한 뒤 다시 확인해 주세요.';
+
+/**
+ * 지우기 — «기본» 은 지울 수 없다(DB 도 막는다 — 0줄이면 «없음» 으로 보이므로 먼저 본다).
+ * 화면을 연 때의 수정 시각(updatedAt)으로만 지운다 — 그사이 누가 고친 모습을 모르고 지우지 않게(0줄이면 «충돌»).
+ */
+export const deleteHomeHero = async (
+  rawId: unknown,
+  rawUpdatedAt: unknown
+): Promise<ActionResult> => {
   if (!(await actionPermission('home-hero', 'DELETE'))) return NO_PERMISSION;
   const id = idSchema.safeParse(rawId);
   if (!id.success) return fail('NOT_FOUND');
+  const updatedAt = z.string().min(1).safeParse(rawUpdatedAt);
+  if (!updatedAt.success) return fail('CONFLICT', { detail: DELETE_CONFLICT });
   const supabase = await createSupabaseServerClient();
   const { data: row } = await supabase
     .from('home_hero')
@@ -119,9 +125,15 @@ export const deleteHomeHero = async (rawId: unknown): Promise<ActionResult> => {
     return fail('NOT_ALLOWED', {
       detail: '기본 모습은 지울 수 없습니다. 다른 모습을 «기본으로 정하기» 한 뒤 지워 주세요.',
     });
-  const { data, error } = await supabase.from('home_hero').delete().eq('id', id.data).select('id');
+  const { data, error } = await supabase
+    .from('home_hero')
+    .delete()
+    .eq('id', id.data)
+    .eq('updated_at', updatedAt.data)
+    .select('id');
   if (error) return { ok: false, error: toActionError(error) };
-  if (!data || data.length === 0) return fail('NOT_FOUND');
+  // 방금 본 줄이 0줄 — 그사이 누가 고쳤다(또는 지웠다)
+  if (!data || data.length === 0) return fail('CONFLICT', { detail: DELETE_CONFLICT });
   changed();
   return { ok: true, message: '지웠습니다.' };
 };

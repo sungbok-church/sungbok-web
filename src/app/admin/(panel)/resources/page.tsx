@@ -80,6 +80,8 @@ const resourceList = async (searchParams: SearchParams) => {
     )
     .order(query.sort, { ascending: query.dir === 'asc', nullsFirst: false })
     .order('created_at', { ascending: false })
+    // 마지막 동점 깨기 — 같은 값이 쪽 경계에 걸려도 쪽마다 같은 순서(겹치거나 빠지지 않게)
+    .order('id', { ascending: false })
     .range(...rangeOf(query.page, query.size));
   req = query.trash ? req.not('deleted_at', 'is', null) : req.is('deleted_at', null);
   const { section, status } = query.filters;

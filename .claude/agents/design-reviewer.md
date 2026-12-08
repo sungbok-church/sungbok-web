@@ -19,7 +19,8 @@ skills:
    프리뷰(`*-preview/`·`_variants/`)는 차단 대상이 아니다.
 3. 체크 — 토큰 규율(먼저 `pnpm design:lint`) → 카피 톤 → 모션 바(reduced-motion 포함)
    → 한글 타이포 → a11y(대비·focus·alt) → subtraction.
-4. 출력 — design-qa 스킬에 정의된 심각도별(🔴/🟡/🔵) 형식 + 한 줄 종합 판정.
+4. 출력 — design-qa 스킬에 정의된 심각도별(🔴/🟡/🔵) 형식 + 한 줄 종합 판정 + 맨 끝 `CRITICAL: <🔴 개수>`
+   한 줄(🔴 가 없으면 0 — 리뷰 횟수 훅이 읽는다).
 
 ## 제약
 - **읽기 전용이다. 코드를 수정하지 마라**(Edit/Write 권한 없음). 발견과 제안만 돌려준다.

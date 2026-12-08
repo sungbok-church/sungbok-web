@@ -124,7 +124,8 @@ if [ "$design_lines" -lt "$THRESH_LINES" ] && [ "$design_file_count" -lt "$THRES
 fi
 
 # --- 리뷰 횟수 상한 가드 ----------------------------------------------------
-#   마지막 커밋 뒤로 리뷰(코드 리뷰·codex·디자인 QA 합산)를 상한만큼 돌렸으면 더 요구하지 않는다.
+#   마지막 커밋 뒤로 리뷰(코드 리뷰·codex·디자인 QA 합산)를 상한만큼 돌렸으면 더 요구하지 않는다. 🔴 가 나온 리뷰 결과가
+#   있으면 그 뒤로 다시 센다(review-cap.sh).
 #   review-cap.sh 를 못 읽으면 상한 없음으로 진행(fail-open).
 #   회귀 잠금: tests/hooks/auto-design-review.test.ts "리뷰 횟수 상한".
 if . "$(dirname "${BASH_SOURCE[0]}")/review-cap.sh" 2>/dev/null; then
@@ -142,7 +143,7 @@ reason=$(json_str "이 작업의 UI 변경이 디자인 QA 기준을 넘었습�
 
 /design-qa — 변경된 UI를 루트 DESIGN.md 바(토큰 규율·카피 톤·모션 바·한글 타이포·a11y·subtraction)에 비춰 검토
 
-심각도별 발견을 요약하고 🔴(바 위반)은 고친 다음 마쳐라. 모션/대비처럼 소스로 확정 못 하는 항목은 '확인 필요(라이브 /design-review)'로 남겨라. 리뷰가 끝나면 이 훅은 같은 변경을 다시 막지 않는다.")
+심각도별 발견을 요약하고 🔴(바 위반)은 고친 다음 마쳐라(🔴 를 고치면 리뷰 횟수가 0으로 돌아가 다시 검증한다 — design-reviewer 서브에이전트 결과 끝의 «CRITICAL: N» 으로 훅이 안다). 모션/대비처럼 소스로 확정 못 하는 항목은 '확인 필요(라이브 /design-review)'로 남겨라. 리뷰가 끝나면 이 훅은 같은 변경을 다시 막지 않는다.")
 
 printf '{"decision":"block","reason":%s}' "$reason"
 exit 0

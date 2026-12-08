@@ -10,6 +10,12 @@
 #     2) .claude/review-max.local — 숫자 한 줄. git 에 올리지 않는다(컴퓨터마다 다르게 둔다)
 #   둘 다 없거나 숫자가 아니면 상한 없음(예전 동작 그대로).
 #
+#   🔴 가 나오면 0으로(2026-12-08 사용자 결정): 리뷰 결과에 «CRITICAL: <🔴 개수>» 가 1 이상이면 그 리뷰를 고친 것으로 보고
+#   그 결과 뒤로 다시 센다 — 크리티컬을 고친 코드를 검증 없이 끝내지 않게. 리뷰어(diff-review · design-qa 스킬 →
+#   code-reviewer · design-reviewer 서브에이전트)가 결과 끝에 그 한 줄을 적는다. 읽는 곳은 리뷰 도구 호출의 결과뿐이다
+#   (tool_result 의 tool_use_id, 뒤에서 돈 서브에이전트 알림의 <tool-use-id>) — 파일을 읽은 결과 등에 같은 글자가 있어도 속지 않는다.
+#   본문에서 돌린 스킬(/code-review · /design-qa)은 결과가 내 글이라 읽지 못한다 — 서브에이전트로 돌려야 되돌림이 된다.
+#
 #   리뷰로 세는 것: 스킬 code-review·diff-review·codex·design-qa, 서브에이전트 code-reviewer·design-reviewer,
 #                  셸에서 돌린 `codex exec`·`codex review`(명령의 맨 앞이나 `;`·`&&`·`|`·줄바꿈 바로 뒤에 올 때만 —
 #                  글자만 들어 있는 다른 명령은 세지 않는다). 실패한 실행도 한 번으로 센다(구분할 수 없다).
@@ -24,33 +30,59 @@ review_cap() {
   case "$v" in ''|*[!0-9]*) printf '' ;; *) printf '%s' "$v" ;; esac
 }
 
-# 이 세션이 마지막 커밋 뒤로 시작한 리뷰 횟수. 트랜스크립트를 못 읽으면 0(상한에 걸리지 않는다 — 덜 거른다).
+# 이 세션이 마지막 커밋 뒤로(그리고 🔴 가 나온 마지막 리뷰 결과 뒤로) 시작한 리뷰 횟수. 트랜스크립트를 못 읽으면 0(상한에 걸리지
+# 않는다 — 덜 거른다).
 #   «마지막 커밋 뒤» 는 시각으로 가린다: 트랜스크립트 줄의 timestamp 가 HEAD 커밋 시각보다 뒤인 리뷰만 센다.
 #   (명령 글자에서 `git commit` 을 찾는 방식은 그 글자가 든 다른 명령에 속는다.) 시각이 없는 줄은 센다.
+#   «🔴 뒤» 는 줄 순서로 가린다: 리뷰 도구 호출의 결과 중 CRITICAL 이 1 이상인 마지막 줄 뒤의 리뷰만 센다.
 reviews_since_commit() {
   local transcript="$1" head_epoch n
   [ -n "$transcript" ] && [ -f "$transcript" ] || { printf '0'; return; }
   head_epoch="$(git log -1 --format=%ct 2>/dev/null)"
   case "$head_epoch" in ''|*[!0-9]*) head_epoch=0 ;; esac
   n="$(jq -rn --argjson head "$head_epoch" '
-      [ inputs
-        | select(type == "object")
-        # 모델이 낸 줄만 — 같은 내용을 한 번 더 적어 두는 줄(api-request-blob, 시각 없음)까지 세면 두 배가 된다
-        | select(.type? == "assistant")
-        | (.timestamp? // null) as $ts
-        | ($ts | if type == "string"
-                 then (try (sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) catch null)
-                 else null end) as $at
-        | select($at == null or $at > $head)
-        | .message.content[]?
-        | select(.type? == "tool_use")
-        | (.input.command? // "") as $cmd
+      # 리뷰 도구 호출이면 1, 아니면 빈 값
+      def review_use:
+        (.input.command? // "") as $cmd
         | if   (.name? == "Skill"
                 and ((.input.skill? // "") | IN("code-review", "diff-review", "codex", "design-qa"))) then 1
           elif (.name? == "Agent"
                 and ((.input.subagent_type? // "") | IN("code-reviewer", "design-reviewer"))) then 1
           elif (.name? == "Bash" and ($cmd | test("(^|[;&|\n])\\s*codex\\s+(exec|review)(\\s|$)"))) then 1
-          else empty end ]
+          else empty end;
+      def critical: test("CRITICAL:\\s*[1-9]");
+      [ inputs | select(type == "object") ] as $rows
+      # 리뷰 도구 호출의 id
+      | ([ $rows[] | select(.type? == "assistant") | .message.content[]? | select(.type? == "tool_use")
+           | select(review_use == 1) | .id? | strings ]) as $ids
+      # 🔴 가 나온 마지막 리뷰 결과의 줄 번호(없으면 -1)
+      | ([ $rows | to_entries[] | select(.value.type? == "user")
+           | .key as $i | .value.message.content? as $c
+           | if ($c | type) == "string" then
+               select([ $ids[] as $id | $c | contains("<tool-use-id>" + $id + "</tool-use-id>") ] | any)
+               | select($c | critical) | $i
+             else
+               $c[]? as $part
+               | if ($part.type? == "tool_result") then
+                   select(($part.tool_use_id? // "") | IN($ids[]))
+                   | select(($part.content? // "") | tostring | critical) | $i
+                 elif ($part.type? == "text") then
+                   ($part.text? // "") as $t
+                   | select([ $ids[] as $id | $t | contains("<tool-use-id>" + $id + "</tool-use-id>") ] | any)
+                   | select($t | critical) | $i
+                 else empty end
+             end ] | max // -1) as $reset
+      | [ $rows | to_entries[] | select(.key > $reset) | .value
+          # 모델이 낸 줄만 — 같은 내용을 한 번 더 적어 두는 줄(api-request-blob, 시각 없음)까지 세면 두 배가 된다
+          | select(.type? == "assistant")
+          | (.timestamp? // null) as $ts
+          | ($ts | if type == "string"
+                   then (try (sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) catch null)
+                   else null end) as $at
+          | select($at == null or $at > $head)
+          | .message.content[]?
+          | select(.type? == "tool_use")
+          | review_use ]
       | length' "$transcript" 2>/dev/null)"
   case "$n" in ''|*[!0-9]*) printf '0' ;; *) printf '%s' "$n" ;; esac
 }

@@ -12,11 +12,11 @@ import { newId } from '../../lib/fileUpload';
 import { bulletinCreateSchema, bulletinUpdateSchema } from '../../lib/input/bulletinInput';
 import { permittedInput } from '../server/permittedInput.server';
 import { contentStateActions } from '../server/contentStateActions.server';
-import { copyFileList, writeFileList } from '../server/fileList.server';
+import { copyFileList, keepFileList, writeFileList } from '../server/fileList.server';
 import { updateVersioned } from '../server/versionedUpdate.server';
 
 // 주보의 Server Action(설계 6.6 · 6.8 · 6.10). 쓰기는 로그인한 사람의 세션 — RLS 와 guard_content(휴지통은 «삭제» 권한)가 다시 막는다.
-// 쪽은 저장할 때마다 새 묶음에 적고(writeFileList) 주보가 그 묶음을 가리키게 바꾼다 — 저장 전에는 공개 화면이 그대로다.
+// 쪽은 새 글 · 쪽이 바뀐 저장일 때 새 묶음에 적고(writeFileList · keepFileList) 주보가 그 묶음을 가리키게 바꾼다 — 저장 전에는 공개 화면이 그대로다.
 // 저장하면 관리자 화면과 공개 주보(태그)를 갱신한다 — 공개 화면의 다음 요청은 새 값을 기다려 받는다(updateTag).
 
 const PATH = '/admin/bulletin';
@@ -63,7 +63,13 @@ export const updateBulletin = async (
   if (!input.ok) return input;
   const { id, updatedAt, date, pages, status } = input.data;
   const supabase = await createSupabaseServerClient();
-  const list = await writeFileList(supabase, 'bulletin', pages);
+  // 쪽이 그대로면 지금 묶음을 그대로 — 날짜 · 상태만 고친 저장마다 묶음 · 파일 줄 · 변경 이력이 쌓이지 않게
+  const { data: current } = await supabase
+    .from('bulletins')
+    .select('pages_list_id')
+    .eq('id', id)
+    .maybeSingle();
+  const list = await keepFileList(supabase, 'bulletin', pages, current?.pages_list_id ?? null);
   if (!list.ok || !list.data) return list.ok ? fail('INTERNAL') : list;
   const res = await updateVersioned(supabase, 'bulletins', id, updatedAt, {
     date,
@@ -104,6 +110,8 @@ export const duplicateBulletin = async (raw: unknown): Promise<ActionResult<{ id
     .from('bulletins')
     .select('date, pages_list_id')
     .eq('id', input.data.id)
+    // 휴지통에 든 글은 복제하지 않는다(화면도 휴지통에서는 [복제] 를 그리지 않는다)
+    .is('deleted_at', null)
     .maybeSingle();
   if (!source) return fail('NOT_FOUND');
   const thisWeek = upcomingSunday(seoulToday(Date.now()));

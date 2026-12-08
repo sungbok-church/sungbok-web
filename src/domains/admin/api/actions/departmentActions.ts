@@ -12,7 +12,7 @@ import { departmentSaveSchema } from '../../lib/input/departmentInput';
 import { toWorshipRpc } from '../../lib/input/worshipInput';
 import { NO_PERMISSION } from '../server/adminContext.server';
 import { permittedInput } from '../server/permittedInput.server';
-import { keepFileList } from '../server/fileList.server';
+import { keepFileList, menuIdOnce } from '../server/fileList.server';
 
 // 다음세대 부서 저장(패키지 C1, 설계 6.13) — 글이 아니라 설정이라 저장하면 바로 공개된다(휴지통 · 임시저장 없음).
 // 사진 · 담당자 사진은 바뀌었을 때만 새 묶음에 적고(keepFileList), 부서 칸 · 담당자는 DB 함수 하나로 한 번에 바꾼다
@@ -39,32 +39,27 @@ export const saveDepartment = async (
   const staffLists = new Map(
     (current?.department_staff ?? []).map(s => [s.id, s.photo_list_id] as const)
   );
-  const photos = await keepFileList(
-    supabase,
-    'departments',
-    d.photos,
-    current?.photos_list_id ?? null
-  );
+  // 묶음마다 메뉴를 다시 읽지 않게 한 번만 찾고(menuIdOnce), 서로 상관없는 묶음들은 함께 쓴다
+  const menu = menuIdOnce(supabase, 'departments');
+  const [photos, ...staffPhotos] = await Promise.all([
+    keepFileList(supabase, menu, d.photos, current?.photos_list_id ?? null),
+    ...d.staff.map(s =>
+      s.photo.length > 0
+        ? keepFileList(supabase, menu, s.photo, (s.id && staffLists.get(s.id)) || null)
+        : null
+    ),
+  ]);
   if (!photos.ok || !photos.data) return photos.ok ? fail('INTERNAL') : photos;
   const staff = [];
-  for (const s of d.staff) {
-    let photoListId: string | null = null;
-    if (s.photo.length > 0) {
-      const list = await keepFileList(
-        supabase,
-        'departments',
-        s.photo,
-        (s.id && staffLists.get(s.id)) || null
-      );
-      if (!list.ok || !list.data) return list.ok ? fail('INTERNAL') : list;
-      photoListId = list.data.listId;
-    }
+  for (const [i, s] of d.staff.entries()) {
+    const list = staffPhotos[i];
+    if (list && (!list.ok || !list.data)) return list.ok ? fail('INTERNAL') : list;
     staff.push({
       id: s.id,
       name: s.name,
       role_id: s.roleId,
       greeting: s.greeting,
-      photo_list_id: photoListId,
+      photo_list_id: list?.data?.listId ?? null,
     });
   }
 

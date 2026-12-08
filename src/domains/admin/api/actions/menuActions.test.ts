@@ -58,7 +58,7 @@ describe('updateMenu', () => {
   it('DB 가 거절하면(켜기 · 끄기는 «전체 관리» 만) 그 까닭을 그대로 돌려주고 다시 그리지 않는다', async () => {
     const rejected = {
       ok: false,
-      error: { code: 'NOT_ALLOWED', detail: '메뉴 켜기 · 끄기는 «전체 관리» 만 합니다' },
+      error: { code: 'NOT_ALLOWED', message: '메뉴 켜기 · 끄기는 «전체 관리» 만 합니다' },
     };
     m.versioned.mockResolvedValueOnce(rejected as never);
     expect(await updateMenu({ id: ID, updatedAt: 't', label: '', isActive: false })).toEqual(
@@ -99,6 +99,23 @@ describe('updateMenu — 홈페이지 메뉴 이름 한도', () => {
     m.tops = [...tops, { label: null, default_label: '찾아오시는 길', is_active: true }];
     await updateMenu({ id: ID, updatedAt: 't', label: '우리교회소개하기', isActive: true });
     expect(m.versioned).toHaveBeenCalled();
+  });
+
+  it('동시에 고쳐 DB(guard_menus)가 합계로 막으면 미리 본 것과 같은 모양(이름 칸 아래 문장)으로', async () => {
+    const TOTAL = '켜진 대메뉴 이름을 모두 합쳐 28자까지입니다(지금 30자).';
+    m.row = { area: 'SITE', parent_id: null, default_label: '교회소개' };
+    m.tops = tops;
+    m.versioned.mockResolvedValueOnce({
+      ok: false,
+      error: { code: 'NOT_ALLOWED', message: TOTAL },
+    } as never);
+    expect(await updateMenu({ id: ID, updatedAt: 't', label: '교회소개', isActive: true })).toEqual(
+      {
+        ok: false,
+        error: { code: 'INVALID_INPUT', message: TOTAL, fields: { label: [TOTAL] } },
+      }
+    );
+    expect(cache.revalidatePath).not.toHaveBeenCalled();
   });
 
   it('관리자 메뉴는 전처럼 50자까지(합계를 보지 않는다)', async () => {

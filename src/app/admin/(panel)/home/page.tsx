@@ -1,13 +1,12 @@
-import { loadAdminNav, requirePermission } from '@/domains/admin/api/server/adminContext.server';
+import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { loadAdminHomeHeroes } from '@/domains/admin/api/server/homeHero.server';
 import { loadAdminHomePage } from '@/domains/admin/api/server/homePage.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
-import { HistorySheet } from '@/domains/admin/components/features/HistorySheet';
+import { ScreenHeader, ScreenHistory } from '@/domains/admin/components/features/AdminSession';
 import { MissingItem } from '@/domains/admin/components/features/MissingItem';
-import { PageHeader } from '@/domains/admin/components/features/PageHeader';
 import { FormScreenSkeleton } from '@/domains/admin/components/features/ScreenSkeleton';
 import { type HeroSummary, HomePageForm } from '@/domains/admin/components/widgets/HomePageForm';
-import { can, screenLabel } from '@/domains/admin/lib/adminNav';
+import { can } from '@/domains/admin/lib/adminNav';
 import { MEDIA_BUCKET } from '@/domains/admin/lib/fileUpload';
 import { pickHomeHero } from '@/domains/home/api/homeHero';
 import { readSupabaseEnv } from '@/shared/api/supabase/env';
@@ -28,14 +27,12 @@ export default function AdminHomeScreenPage() {
 
 const homeScreen = async () => {
   const supabase = await createSupabaseServerClient();
-  const [ctx, nav, page, heroRows] = await Promise.all([
+  const [ctx, page, heroRows] = await Promise.all([
     requirePermission('home', 'READ'),
-    loadAdminNav(),
     loadAdminHomePage(supabase),
     loadAdminHomeHeroes(supabase),
   ]);
   if (!page) return <MissingItem back={{ href: '/admin', label: '대시보드로' }} />;
-  const title = screenLabel(nav, 'home', '홈');
   const allowed = (menu: string) => can(ctx.permissions, menu, 'READ');
 
   // 첫 화면의 모습들 — «지금 보임» 은 공개 홈과 같은 규칙(pickHomeHero)
@@ -68,8 +65,10 @@ const homeScreen = async () => {
 
   return (
     <>
-      <PageHeader
-        title={title}
+      {/* 제목 · 이력 창 이름은 메뉴 관리에서 바꾼 이름 — 틀이 받은 메뉴로(서버가 메뉴를 다시 읽지 않는다) */}
+      <ScreenHeader
+        menuKey="home"
+        fallback="홈"
         actions={
           <>
             <Button
@@ -81,7 +80,7 @@ const homeScreen = async () => {
               사이트에서 보기
             </Button>
             {can(ctx.permissions, 'home', 'HISTORY') && (
-              <HistorySheet table="home_page" rowId={page.id} subject={title} />
+              <ScreenHistory menuKey="home" fallback="홈" table="home_page" rowId={page.id} />
             )}
           </>
         }
