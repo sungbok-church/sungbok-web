@@ -15,7 +15,7 @@ import {
   type PastorRow,
   rowToPastor,
 } from './pastors';
-import { PASTORS_TAG } from './pastorsTag';
+import { PASTORS_TAG } from './aboutTags';
 
 export type Pastors = Record<PastorRole, PastorData>;
 

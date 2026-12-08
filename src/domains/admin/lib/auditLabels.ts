@@ -21,6 +21,8 @@ export const TABLE_LABELS: Record<string, string> = {
   newcomer_guide: '새가족 안내',
   church_location: '찾아오시는 길',
   pastors: '원로 · 담임목사',
+  staff_page: '섬기는 이들',
+  training_page: '양육·훈련',
   departments: '다음세대 부서',
   department_staff: '부서 담당자',
   newcomers: '새가족',
@@ -32,6 +34,8 @@ export const TABLE_FIELD_LABELS: Record<string, Record<string, string>> = {
   categories: { slug: '영문 이름' },
   // 예배의 반복 안내(«월~금»)
   worship_services: { note: '안내' },
+  staff_page: { members: '명단', photos_list_id: '사진' },
+  training_page: { stages: '코스' },
   pastors: {
     name: '이름',
     photo_list_id: '사진',

@@ -1,21 +1,31 @@
-// 교회소개 › 양육·훈련 코스. 출처: 기존 사이트 게시판 0109 의 안내 이미지(2025-04 업로드) 원문.
-// 기간은 카드에 weeks 로 크게 보이므로 이름·설명에서는 뺐다(원문 '새가족 5주훈련' → '새가족 훈련', 설명 속 'N주(간)의' 삭제).
-// 단계 이름·과정 이름·기간·설명은 원문에 있는 것만 쓴다 — 시간·장소·신청 방법 등은 자료가 없으니 추측으로 채우지 말 것.
+// 양육·훈련의 값(2026-12-07 — 관리자 «교회소개 › 양육·훈련», DB training_page 한 줄): 코스(기초 · 성장 · 섬김) › 과정(이름 · 주 ·
+// 설명). 출처는 처음 홈페이지 게시판 0109 의 안내 그림(2025-04). 신청 · 일정은 자료가 없어 두지 않는다. 순수 함수 · 데이터.
 
-export type Course = {
-  name: string;
-  /** 훈련 기간(주). 원문에 적힌 숫자 */
-  weeks: number;
-  description: string;
+export type Course = { name: string; weeks: number; description: string };
+export type Stage = { title: string; courses: Course[] };
+
+const obj = (o: unknown): o is Record<string, unknown> => !!o && typeof o === 'object';
+
+/** jsonb 코스 목록 → 화면 값. 모양이 틀린 과정 · 과정이 없는 코스는 빼고, 남는 것이 없으면 기본값 */
+export const trainingStages = (raw: unknown): Stage[] => {
+  const stages = (Array.isArray(raw) ? raw.filter(obj) : [])
+    .filter(s => typeof s.title === 'string' && s.title)
+    .map(s => ({
+      title: s.title as string,
+      courses: (Array.isArray(s.courses) ? s.courses.filter(obj) : [])
+        .filter(c => typeof c.name === 'string' && c.name && Number.isInteger(c.weeks))
+        .map(c => ({
+          name: c.name as string,
+          weeks: c.weeks as number,
+          description: typeof c.description === 'string' ? c.description : '',
+        })),
+    }))
+    .filter(s => s.courses.length > 0);
+  return stages.length > 0 ? stages : TRAINING_DEFAULTS;
 };
 
-export type Stage = {
-  /** 원문 코스 이름 */
-  title: string;
-  courses: Course[];
-};
-
-export const TRAINING_STAGES: Stage[] = [
+/** DB 의 처음 값(reference.sql)과 같다 — DB 를 한 번도 읽지 못했을 때(장애 대비 · 빌드) */
+export const TRAINING_DEFAULTS: Stage[] = [
   {
     title: '기초코스',
     courses: [

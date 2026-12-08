@@ -12,11 +12,7 @@ import {
 import { EditWithPreview } from '@/domains/admin/components/features/EditWithPreview';
 import { FileListField } from '@/domains/admin/components/features/FileListField';
 import { PreviewDialog } from '@/domains/admin/components/features/PreviewDialog';
-import {
-  SortableArea,
-  SortableItem,
-  SortHandle,
-} from '@/domains/admin/components/features/SortableArea';
+import { RowList } from '@/domains/admin/components/features/RowList';
 import { useContentFormLifecycle } from '@/domains/admin/hooks/useContentFormLifecycle';
 import { tabForErrors, tabForServerError } from '@/domains/admin/lib/errorTab';
 import type { FileItem } from '@/domains/admin/lib/input/fileInput';
@@ -27,7 +23,6 @@ import {
 import { notifyResult } from '@/domains/admin/lib/notify';
 import type { PreviewPayload, PreviewTarget } from '@/domains/admin/lib/preview';
 import { weekLabel } from '@/domains/home/api/newcomerGuide';
-import { Button } from '@/shared/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/shared/components/ui/card';
 import {
   Field,
@@ -35,13 +30,10 @@ import {
   FieldError,
   FieldGroup,
   FieldLabel,
-  FieldLegend,
-  FieldSet,
 } from '@/shared/components/ui/field';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs';
 import { useForm, useStore } from '@tanstack/react-form';
-import { ArrowDownIcon, ArrowUpIcon, PlusIcon, XIcon } from 'lucide-react';
-import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
 type GuideRow = { key: string; title: string; desc: string };
 
@@ -68,173 +60,6 @@ const formSchema = newcomerGuideSaveSchema.omit({ updatedAt: true });
 const newRowKey = () => `new-${crypto.randomUUID()}`;
 const stepTitleId = (key: string) => `guide-step-${key}-title`;
 const weekTitleId = (key: string) => `guide-week-${key}-title`;
-
-/**
- * 줄 목록(등록 절차 · 새가족 과정) — 줄마다 번호 · 끌어 옮기기 · 위 · 아래 · 빼기, 아래에 [더하기]. 옮기거나 뺀 뒤에는 포커스를
- * 이웃 단추로 옮기고(누른 단추가 꺼지거나 사라져 화면 맨 위로 빠지지 않게) 결과를 낭독기에 알린다(다음세대 담당자와 같다).
- */
-const RowList = <T extends GuideRow>({
-  rows,
-  noun,
-  labelOf = i => String(i + 1),
-  firstFieldId,
-  idPrefix,
-  addLabel,
-  disabled,
-  onMove,
-  onRemove,
-  onAdd,
-  error,
-  children,
-}: {
-  rows: T[];
-  /** «단계» · «주» — 단추 이름(«2번째 단계 위로») */
-  noun: string;
-  /** 줄 머리의 번호(«1» · «1주») — 공개 화면과 같은 이름 */
-  labelOf?: (index: number) => string;
-  /** 줄의 첫 칸 id — 더한 뒤 그리로 포커스 */
-  firstFieldId: (key: string) => string;
-  idPrefix: string;
-  addLabel: string;
-  disabled: boolean;
-  onMove: (from: number, to: number) => void;
-  onRemove: (index: number) => void;
-  onAdd: () => void;
-  error: ReactNode;
-  /** 한 줄의 칸 */
-  children: (row: T, index: number) => ReactNode;
-}) => {
-  const buttons = useRef(new Map<string, HTMLButtonElement>());
-  const focusNext = useRef<string | null>(null);
-  const [note, setNote] = useState({ text: '', seq: 0 });
-  const refOf = (key: string) => (el: HTMLButtonElement | null) => {
-    if (el) buttons.current.set(key, el);
-    else buttons.current.delete(key);
-  };
-  useLayoutEffect(() => {
-    const key = focusNext.current;
-    if (!key) return;
-    focusNext.current = null;
-    // 더한 뒤 — 새 줄의 첫 칸으로(12줄째면 [더하기] 가 사라져 포커스가 화면 맨 위로 빠지지 않게)
-    const target =
-      key === 'added'
-        ? document.getElementById(firstFieldId(rows[rows.length - 1].key))
-        : key === 'add'
-          ? document.getElementById(`${idPrefix}-add`)
-          : buttons.current.get(key);
-    target?.focus();
-  }, [rows, idPrefix, firstFieldId]);
-  const say = (text: string) => setNote(n => ({ text, seq: n.seq + 1 }));
-  const last = rows.length - 1;
-
-  return (
-    <FieldGroup>
-      <SortableArea
-        ids={rows.map(r => r.key)}
-        nameOf={key => {
-          const at = rows.findIndex(r => r.key === key);
-          return rows[at]?.title || `${at + 1}번째 ${noun}`;
-        }}
-        onMove={(i, j) => {
-          focusNext.current = `${rows[i].key}:grip`;
-          onMove(i, j);
-        }}
-        disabled={disabled}
-      >
-        {rows.map((row, i) => (
-          <SortableItem key={row.key} id={row.key} as="div">
-            <FieldSet className="bg-card rounded-lg border p-4">
-              {/* 칸 이름이 줄마다 같다 — 낭독기가 몇 번째 줄의 칸인지 알게 */}
-              <FieldLegend variant="label" className="sr-only">
-                {i + 1}번째 {noun}
-              </FieldLegend>
-              <div className="flex items-center justify-between gap-2">
-                <span aria-hidden className="text-sm font-medium tabular-nums">
-                  {labelOf(i)}
-                </span>
-                <div className="flex gap-1">
-                  <SortHandle
-                    label={`${i + 1}번째 ${noun} 순서 옮기기`}
-                    buttonRef={refOf(`${row.key}:grip`)}
-                  />
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    variant="ghost"
-                    aria-label={`${i + 1}번째 ${noun} 위로`}
-                    disabled={i === 0 || disabled}
-                    ref={refOf(`${row.key}:up`)}
-                    onClick={() => {
-                      focusNext.current = `${row.key}:${i - 1 === 0 ? 'down' : 'up'}`;
-                      say(`${i + 1}번째 ${noun}를 ${i}번째로`);
-                      onMove(i, i - 1);
-                    }}
-                  >
-                    <ArrowUpIcon />
-                  </Button>
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    variant="ghost"
-                    aria-label={`${i + 1}번째 ${noun} 아래로`}
-                    disabled={i === last || disabled}
-                    ref={refOf(`${row.key}:down`)}
-                    onClick={() => {
-                      focusNext.current = `${row.key}:${i + 1 === last ? 'up' : 'down'}`;
-                      say(`${i + 1}번째 ${noun}를 ${i + 2}번째로`);
-                      onMove(i, i + 1);
-                    }}
-                  >
-                    <ArrowDownIcon />
-                  </Button>
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    variant="destructive"
-                    aria-label={`${i + 1}번째 ${noun} 빼기`}
-                    // 한 줄은 남긴다(공개 창이 비지 않게 — 저장도 한 줄 이상)
-                    disabled={rows.length === 1 || disabled}
-                    ref={refOf(`${row.key}:remove`)}
-                    onClick={() => {
-                      const rest = rows.filter((_, k) => k !== i);
-                      const next = rest[Math.min(i, rest.length - 1)];
-                      focusNext.current = next && rest.length > 1 ? `${next.key}:remove` : 'add';
-                      say(`${i + 1}번째 ${noun}를 뺐습니다`);
-                      onRemove(i);
-                    }}
-                  >
-                    <XIcon />
-                  </Button>
-                </div>
-              </div>
-              {children(row, i)}
-            </FieldSet>
-          </SortableItem>
-        ))}
-      </SortableArea>
-      {error}
-      <p aria-live="polite" className="sr-only">
-        <span key={note.seq}>{note.text}</span>
-      </p>
-      {rows.length < MAX_GUIDE_ROWS && (
-        <Button
-          id={`${idPrefix}-add`}
-          type="button"
-          variant="outline"
-          className="self-start"
-          disabled={disabled}
-          onClick={() => {
-            focusNext.current = 'added';
-            onAdd();
-          }}
-        >
-          <PlusIcon data-icon="inline-start" />
-          {addLabel}
-        </Button>
-      )}
-    </FieldGroup>
-  );
-};
 
 /**
  * 새가족 안내 고치기(2026-12-07 — ADR 0034 · 설계 2026-12-07 3.4, C안). 왼쪽은 고치는 값 그대로의 홈 «처음 오신 분께» 와
@@ -402,6 +227,8 @@ export const NewcomerGuideForm = ({
                   {list => (
                     <RowList
                       rows={list.state.value}
+                      nameOf={r => r.title}
+                      max={MAX_GUIDE_ROWS}
                       noun="단계"
                       idPrefix="guide-steps"
                       firstFieldId={stepTitleId}
@@ -447,6 +274,8 @@ export const NewcomerGuideForm = ({
                   {list => (
                     <RowList
                       rows={list.state.value}
+                      nameOf={r => r.title}
+                      max={MAX_GUIDE_ROWS}
                       noun="주"
                       labelOf={weekLabel}
                       idPrefix="guide-weeks"

@@ -1,6 +1,6 @@
 'use server';
 
-import { PASTORS_TAG } from '@/domains/about/api/pastorsTag';
+import { PASTORS_TAG } from '@/domains/about/api/aboutTags';
 import { fail } from '@/shared/api/result';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
 import { revalidatePath, updateTag } from 'next/cache';

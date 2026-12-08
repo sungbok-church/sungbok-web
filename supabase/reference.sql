@@ -110,6 +110,8 @@ with spec (key, parent_key, default_label, path, sort, is_locked, actions) as (
     -- 원로 · 담임목사(2026-12-07) — 권한은 하나, 왼쪽 메뉴에는 «원로목사 · 담임목사» 두 줄(adminNavLinks)
     ('pastors',       'site-about',           '원로 · 담임목사', '/admin/pastors',     10, false,
        '{READ,UPDATE,HISTORY}'::public.permission_action[]),
+    ('staff',         'site-about',           '섬기는 이들',   '/admin/staff',         20, false, '{READ,UPDATE,HISTORY}'),
+    ('training',      'site-about',           '양육·훈련',     '/admin/training',      30, false, '{READ,UPDATE,HISTORY}'),
     ('worship',       'site-worship',         '예배 시간표',   '/admin/worship',       10, false,
        '{READ,UPDATE,HISTORY}'::public.permission_action[]),
     ('departments',   'site-next-generation', '다음세대 부서', '/admin/departments',   10, false,
@@ -312,6 +314,59 @@ select v.role, v.name, '할렐루야!', v.headline, v.greeting
  where not exists (select 1 from public.pastors);
 
 -- ----------------------------------------------------------------------------
+-- 섬기는 이들 · 양육·훈련 한 줄씩(2026-12-07) — 없을 때만 만든다. 처음 값은 코드(StaffList/staff.ts · TrainingPath/courses.ts)에
+-- 있던 그대로 — 사진은 묶음 없이 legacy(레포 사진 이름). 처음 생길 때 한 번 «교역자» 에 이 메뉴들의 권한을 준다.
+-- ----------------------------------------------------------------------------
+
+insert into public.group_permissions (group_id, menu_id, action)
+select g.id, m.id, a.action
+  from public.groups g
+  join public.menus m on m.area = 'ADMIN' and m.key = 'staff'
+  cross join lateral unnest(m.actions) as a (action)
+ where g.key = 'pastors'
+   and not exists (select 1 from public.staff_page)
+on conflict do nothing;
+
+insert into public.staff_page (members)
+select $json$[
+         {"role": "PASTOR", "name": "이원효", "duties": ["수석목사", "4교구"], "photo": null, "legacy": "lee-wonhyo"},
+         {"role": "PASTOR", "name": "조정한", "duties": ["5교구", "실버대학", "미디어"], "photo": null, "legacy": "cho-junghan"},
+         {"role": "PASTOR", "name": "김정한", "duties": ["교육부 총괄", "청년부"], "photo": null, "legacy": "kim-junghan"},
+         {"role": "PASTOR", "name": "김민기", "duties": ["2교구"], "photo": null, "legacy": "kim-minki"},
+         {"role": "PASTOR", "name": "박병욱", "duties": ["3교구", "고등부"], "photo": null, "legacy": "park-byungwook"},
+         {"role": "PASTOR", "name": "최원재", "duties": ["1교구", "중등부"], "photo": null, "legacy": "choi-wonjae"},
+         {"role": "PASTOR", "name": "임경일", "duties": ["찬양 디렉터"], "photo": null, "legacy": "lim-kyungil"},
+         {"role": "EVANGELIST", "name": "최미정", "duties": ["1-6교구"], "photo": null, "legacy": "choi-mijung"},
+         {"role": "EVANGELIST", "name": "최주찬", "duties": ["초등부", "영어예배부"], "photo": null, "legacy": "choi-juchan"},
+         {"role": "COORDINATOR", "name": "심흥숙", "duties": ["1교구"], "photo": null, "legacy": "shim-heungsook"},
+         {"role": "COORDINATOR", "name": "양영복", "duties": ["2교구"], "photo": null, "legacy": "yang-youngbok"},
+         {"role": "COORDINATOR", "name": "정화경", "duties": ["3교구"], "photo": null, "legacy": "jung-hwakyung"},
+         {"role": "COORDINATOR", "name": "이옥근", "duties": ["4교구", "유치부 부장"], "photo": null, "legacy": "lee-okgeun"},
+         {"role": "COORDINATOR", "name": "신미자", "duties": ["5교구"], "photo": null, "legacy": "shin-mija"},
+         {"role": "COORDINATOR", "name": "이진희", "duties": ["영아부", "행정"], "photo": null, "legacy": "lee-jinhee"},
+         {"role": "COORDINATOR", "name": "이명화", "duties": ["유치부"], "photo": null, "legacy": "lee-myunghwa"},
+         {"role": "COORDINATOR", "name": "천지현", "duties": ["유년부", "예배지원"], "photo": null, "legacy": "chun-jihyun"}
+       ]$json$::jsonb
+ where not exists (select 1 from public.staff_page);
+
+insert into public.group_permissions (group_id, menu_id, action)
+select g.id, m.id, a.action
+  from public.groups g
+  join public.menus m on m.area = 'ADMIN' and m.key = 'training'
+  cross join lateral unnest(m.actions) as a (action)
+ where g.key = 'pastors'
+   and not exists (select 1 from public.training_page)
+on conflict do nothing;
+
+insert into public.training_page (stages)
+select $json$[
+         {"title": "기초코스", "courses": [{"name": "새가족 훈련", "weeks": 5, "description": "새로 방문하신 교우와 한가족이 되기 위한 훈련 과정입니다. 훈련을 통해 교회를 소개받고 교구에 배정되며, 복음의 기초를 쌓게 됩니다."}]},
+         {"title": "성장코스", "courses": [{"name": "일대일 양육", "weeks": 16, "description": "일대일 리더와 함께하는 훈련과정입니다. 훈련을 통해서 복음의 핵심을 배우고 신앙인의 삶을 함께 살아보며 체득하는 시간입니다. 또한 일대일 양육을 통해 평생을 동역하게 될 신앙의 동역자를 만나는 귀한 경험을 하게 될 것입니다."}]},
+         {"title": "섬김코스", "courses": [{"name": "교사대학", "weeks": 8, "description": "교육부서의 선생님들과 리더들을 세우기 위한 훈련과정입니다. 훈련을 통해 학습자를 이해하고 교수자로서 개발되며, 소그룹 진행과 소통 방법 등을 연습합니다. 훈련을 마치게 되면 맡겨진 영혼들을 사랑으로 품고 믿음의 도약을 돕는 교사로 설 수 있게 됩니다."}, {"name": "임직자 학교", "weeks": 8, "description": "임직자들을 길러내기 위한 훈련과정입니다. 훈련으로 교회를 섬기고 이끌 귀한 리더십을 세웁니다. 교회의 임직자가 되기 위해서 예배와 기도로 다른 이들의 본이 되며, 말씀을 통해 하나님을 배우고, 형제자매에게 사랑을 실천합니다."}]}
+       ]$json$::jsonb
+ where not exists (select 1 from public.training_page);
+
+-- ----------------------------------------------------------------------------
 -- 찾아오시는 길 한 줄(2026-12-07) — 없을 때만 만든다(처음 값은 표의 기본값 = 코드에 있던 그대로).
 -- 처음 생길 때 한 번 «교역자» 그룹에 이 메뉴의 권한을 준다(설계 3.7 — 홈페이지 메뉴 전부). 이름만 같은 그룹은 건드리지 않는다.
 -- ----------------------------------------------------------------------------
@@ -416,7 +471,7 @@ select c.id, m.id, a.action
  where m.area = 'ADMIN'
    and (
      m.key in ('home', 'home-hero', 'worship', 'departments', 'announcements', 'bulletin', 'garden', 'album',
-               'resources', 'newcomers', 'newcomer-guide', 'location', 'pastors')
+               'resources', 'newcomers', 'newcomer-guide', 'location', 'pastors', 'staff', 'training')
      or (m.key = 'categories' and a.action in ('READ', 'CREATE', 'UPDATE'))
    );
 

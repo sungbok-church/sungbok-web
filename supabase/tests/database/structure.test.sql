@@ -86,7 +86,7 @@ select ok(
 );
 
 -- 초기 행(reference.sql)
-select is((select count(*)::int from public.menus where area = 'ADMIN' and path is not null), 20, '관리자 화면 메뉴 20개(전체 «변경 이력» 은 2026-11-26 없앰 · 예배 시간표 2026-11-30 · 로고 · 파비콘 2026-12-01 · 홈 화면 · 새가족 안내 · 찾아오시는 길 · 원로 · 담임목사 2026-12-07 더함)');
+select is((select count(*)::int from public.menus where area = 'ADMIN' and path is not null), 22, '관리자 화면 메뉴 22개(전체 «변경 이력» 은 2026-11-26 없앰 · 예배 시간표 2026-11-30 · 로고 · 파비콘 2026-12-01 · 홈 화면 · 새가족 안내 · 찾아오시는 길 · 원로 · 담임목사 · 섬기는 이들 · 양육·훈련 2026-12-07 더함)');
 select ok((select is_system and is_active from public.groups where key = 'admin'), '«전체 관리» 그룹이 있다');
 select is(
   (select count(*)::int from public.group_permissions gp join public.groups g on g.id = gp.group_id where g.key = 'admin'),

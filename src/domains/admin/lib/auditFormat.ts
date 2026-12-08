@@ -54,10 +54,25 @@ const EMPTY_ON_INSERT = new Set(['deleted_at', 'deleted_by']);
 /** 비어 있을 때의 뜻이 정해진 칸 — 부서 범위가 비면 «모든 부서»(설계 6.4) */
 const EMPTY_LABELS: Record<string, string> = { department: '모든 부서' };
 
-/** 줄 목록 칸(새가족 안내의 절차 · 과정 — jsonb)의 한 줄 — «제목 — 설명». 제목이 없는 모양은 JSON 그대로 */
+/** 줄 목록 칸(새가족 안내의 절차 · 과정 · 섬기는 이들 · 양육·훈련 — jsonb)의 한 줄 — «제목(이름) — 설명». 없으면 JSON 그대로 */
 const listItem = (o: Record<string, unknown>): string => {
-  if (typeof o.title !== 'string') return JSON.stringify(o);
-  return typeof o.desc === 'string' && o.desc ? `${o.title} — ${o.desc}` : o.title;
+  // 섬기는 이들은 이름(담당), 양육·훈련 코스는 제목(과정 · 주), 나머지는 제목 — 설명. 담당 · 주만 바꿔도 앞뒤가 다르게 보이게
+  const name = typeof o.title === 'string' ? o.title : typeof o.name === 'string' ? o.name : null;
+  if (name === null) return JSON.stringify(o);
+  const inner = Array.isArray(o.duties)
+    ? o.duties.filter(d => typeof d === 'string' && d).join(' · ')
+    : Array.isArray(o.courses)
+      ? o.courses
+          .map(c =>
+            c && typeof c === 'object'
+              ? `${(c as { name?: unknown }).name} ${(c as { weeks?: unknown }).weeks}주`
+              : ''
+          )
+          .filter(Boolean)
+          .join(', ')
+      : '';
+  if (inner) return `${name}(${inner})`;
+  return typeof o.desc === 'string' && o.desc ? `${name} — ${o.desc}` : name;
 };
 
 const show = (value: unknown, field = '', names: NameLookup = {}): string => {

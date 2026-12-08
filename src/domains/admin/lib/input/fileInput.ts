@@ -16,6 +16,7 @@ export const CONTENT_MENUS = [
   'brand',
   'newcomer-guide',
   'pastors',
+  'staff',
 ] as const;
 export type ContentMenu = (typeof CONTENT_MENUS)[number];
 

@@ -551,6 +551,35 @@ create table public.pastors (
   updated_by       uuid
 );
 
+-- 섬기는 이들 — 한 줄뿐(singleton, reference.sql 이 만든다. 2026-12-07 ADR 0034 · 설계 2026-12-07 3.5). 명단은 줄 목록(jsonb
+-- members — [{ role: PASTOR · EVANGELIST · COORDINATOR, name, duties: [담당…], photo: 묶음 안 파일 경로 | null, legacy: 레포 사진 이름
+-- | null }], 순서 그대로). 사진은 한 묶음(photos_list_id)에 모으고 사람마다 그 안의 경로를 적는다. 올린 사진이 없으면 legacy(처음
+-- 홈페이지에서 옮긴 레포 사진), 그것도 없으면 빈 자리. 항목 모양 · 글자 수는 화면 입력(aboutListsInput)이 지키고 여기는 크기만.
+create table public.staff_page (
+  id               uuid primary key default private.uuid_v7(),
+  singleton        boolean not null default true unique check (singleton),
+  photos_list_id   uuid unique references public.file_lists (id),
+  members          jsonb not null check (jsonb_typeof(members) = 'array' and jsonb_array_length(members) <= 60
+                                         and octet_length(members::text) <= 80000),
+  created_at       timestamptz not null default now(),
+  created_by       uuid,
+  updated_at       timestamptz not null default now(),
+  updated_by       uuid
+);
+
+-- 양육·훈련 — 한 줄뿐(singleton, 2026-12-07). 코스(기초 · 성장 · 섬김) › 과정 — stages [{ title, courses: [{ name, weeks, description }] }].
+-- 코스 수는 화면이 정한다(셋). 항목 모양 · 글자 수는 화면 입력(aboutListsInput)이 지키고 여기는 크기만.
+create table public.training_page (
+  id               uuid primary key default private.uuid_v7(),
+  singleton        boolean not null default true unique check (singleton),
+  stages           jsonb not null check (jsonb_typeof(stages) = 'array' and jsonb_array_length(stages) between 1 and 6
+                                        and octet_length(stages::text) <= 60000),
+  created_at       timestamptz not null default now(),
+  created_by       uuid,
+  updated_at       timestamptz not null default now(),
+  updated_by       uuid
+);
+
 -- 다음세대 부서 — 8줄 고정(가져오기 스크립트가 만든다. 화면에서 추가 · 삭제하지 않는다).
 -- 부서 이름은 코드에 남는다(설계 6.13). 예배 요일 · 시간 · 장소는 예배 시간표(worship_services)의 그 부서 줄.
 create table public.departments (
@@ -745,6 +774,9 @@ create view private.file_list_owners as
   union all
   select sign_list_id, 'pastors', id, true, null, null::uuid
     from public.pastors where sign_list_id is not null
+  union all
+  select photos_list_id, 'staff_page', id, true, null, null::uuid
+    from public.staff_page where photos_list_id is not null
   union all
   select photos_list_id, 'departments', id, true, slug, null::uuid
     from public.departments
@@ -1541,6 +1573,8 @@ begin
     when 'newcomer_guide'    then 'newcomer-guide'
     when 'church_location'   then 'location'
     when 'pastors'           then 'pastors'
+    when 'staff_page'        then 'staff'
+    when 'training_page'     then 'training'
     when 'departments'       then 'departments'
     when 'department_staff'  then 'departments'
     when 'worship_services'  then 'worship'
@@ -2259,6 +2293,8 @@ create trigger stamp before insert or update on public.home_page         for eac
 create trigger stamp before insert or update on public.newcomer_guide    for each row execute function private.stamp();
 create trigger stamp before insert or update on public.church_location   for each row execute function private.stamp();
 create trigger stamp before insert or update on public.pastors           for each row execute function private.stamp();
+create trigger stamp before insert or update on public.staff_page        for each row execute function private.stamp();
+create trigger stamp before insert or update on public.training_page     for each row execute function private.stamp();
 create trigger stamp before insert or update on public.departments       for each row execute function private.stamp();
 create trigger stamp before insert or update on public.department_staff  for each row execute function private.stamp();
 create trigger stamp before insert or update on public.worship_services  for each row execute function private.stamp();
@@ -2292,6 +2328,8 @@ create trigger guard_lists before insert or update on public.newcomer_guide
   for each row execute function private.guard_list_menu('newcomer-guide', 'bg_list_id');
 create trigger guard_lists before insert or update on public.pastors
   for each row execute function private.guard_list_menu('pastors', 'photo_list_id', 'sign_list_id');
+create trigger guard_lists before insert or update on public.staff_page
+  for each row execute function private.guard_list_menu('staff', 'photos_list_id');
 create trigger guard_lists before insert or update on public.departments
   for each row execute function private.guard_list_menu('departments', 'photos_list_id');
 create trigger guard_lists before insert or update on public.department_staff
@@ -2350,6 +2388,10 @@ create trigger audit after insert or update or delete on public.church_location
   for each row execute function private.audit_row();
 create trigger audit after insert or update or delete on public.pastors
   for each row execute function private.audit_row();
+create trigger audit after insert or update or delete on public.staff_page
+  for each row execute function private.audit_row();
+create trigger audit after insert or update or delete on public.training_page
+  for each row execute function private.audit_row();
 create trigger audit after insert or update or delete on public.departments
   for each row execute function private.audit_row();
 create trigger audit after insert or update or delete on public.department_staff
@@ -2387,6 +2429,8 @@ alter table public.home_page           enable row level security;
 alter table public.newcomer_guide      enable row level security;
 alter table public.church_location     enable row level security;
 alter table public.pastors             enable row level security;
+alter table public.staff_page          enable row level security;
+alter table public.training_page       enable row level security;
 alter table public.departments         enable row level security;
 alter table public.department_staff    enable row level security;
 alter table public.worship_services    enable row level security;
@@ -2632,6 +2676,14 @@ create policy pastors_select on public.pastors for select to anon, authenticated
 create policy pastors_update on public.pastors for update to authenticated
   using ((select private.has_permission('pastors', 'UPDATE')))
   with check ((select private.has_permission('pastors', 'UPDATE')));
+create policy staff_page_select on public.staff_page for select to anon, authenticated using (true);
+create policy staff_page_update on public.staff_page for update to authenticated
+  using ((select private.has_permission('staff', 'UPDATE')))
+  with check ((select private.has_permission('staff', 'UPDATE')));
+create policy training_page_select on public.training_page for select to anon, authenticated using (true);
+create policy training_page_update on public.training_page for update to authenticated
+  using ((select private.has_permission('training', 'UPDATE')))
+  with check ((select private.has_permission('training', 'UPDATE')));
 create policy site_brand_select on public.site_brand for select to anon, authenticated using (true);
 create policy site_brand_update on public.site_brand for update to authenticated
   using ((select private.has_permission('brand', 'UPDATE')))
@@ -2751,7 +2803,7 @@ grant select on public.menus, public.category_groups, public.categories, public.
                 public.file_lists, public.files,
                 public.bulletins, public.news_videos, public.albums, public.resources, public.resource_videos,
                 public.home_hero, public.site_brand, public.home_page, public.newcomer_guide, public.church_location,
-                public.pastors, public.departments, public.department_staff,
+                public.pastors, public.staff_page, public.training_page, public.departments, public.department_staff,
                 public.worship_services, public.youtube_videos
   to anon;
 -- 유튜브 영상은 로그인한 사람도 같은 공개 사본을 읽는다(관리자 미리보기 · 로그인한 채 보는 공개 화면)
@@ -2788,6 +2840,8 @@ grant select, update (address, address_detail, phone, phone_hours, email, parkin
   on public.church_location to authenticated;
 -- 직분(role)은 바꾸지 못한다(주소 · 화면의 기준)
 grant select, update (name, photo_list_id, sign_list_id, salutation, headline, greeting) on public.pastors to authenticated;
+grant select, update (photos_list_id, members) on public.staff_page to authenticated;
+grant select, update (stages) on public.training_page to authenticated;
 -- 부서 slug 는 바꾸지 못한다(주소 · 부서 범위의 기준).
 grant select, update (ages, tagline, intro, extra, photos_list_id) on public.departments to authenticated;
 grant select, insert, update, delete on public.department_staff to authenticated;

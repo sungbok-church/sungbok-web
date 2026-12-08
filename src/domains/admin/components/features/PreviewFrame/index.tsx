@@ -31,6 +31,10 @@ import { toChurchLocation } from '@/shared/api/churchLocation';
 import { Directions } from '@/domains/location/components/widgets/Directions';
 import { toPastor } from '@/domains/about/api/pastors';
 import { PastorIntro } from '@/domains/about/components/widgets/PastorIntro';
+import { staffMembers } from '@/domains/about/api/staff';
+import { trainingStages } from '@/domains/about/api/training';
+import { StaffGrid } from '@/domains/about/components/widgets/StaffList';
+import { TrainingPath } from '@/domains/about/components/widgets/TrainingPath';
 import { useEffect, useState } from 'react';
 import { toAlbumRef, toIssueRef } from '@/domains/news/api/newsModel';
 
@@ -49,6 +53,32 @@ const Preview = ({ payload }: { payload: PreviewPayload }) => {
     };
     // 첫 화면만(LP 턴테이블은 홈 화면 home_page 로 옮겼다 — 2026-12-07)
     return <HomeHero hero={hero} />;
+  }
+  if (payload.menu === 'staff') {
+    // 섬기는 이들의 명단(맨 위 담임목사 칸은 «원로 · 담임목사» 에서 — 그리지 않는다). 공개 화면과 같은 변환(staffMembers)
+    const v = payload.values.members;
+    const members = staffMembers(
+      v.map(m => ({
+        role: m.role,
+        name: m.name,
+        duties: m.duties.split('\n').map(l => l.trim()),
+        photo: m.photo?.path ?? null,
+        legacy: m.photo ? null : m.legacy,
+      })),
+      v.flatMap(m => (m.photo ? [{ ...m.photo, variants: m.photo.variants ?? null }] : [])),
+      readSupabaseEnv()?.url ?? ''
+    );
+    return <StaffGrid members={members} />;
+  }
+  if (payload.menu === 'training') {
+    // 양육·훈련 — 주가 비었거나 숫자가 아닌 과정은 빠진다(저장 때 막힌다). 남는 것이 없으면 공개 화면처럼 기본값
+    const stages = trainingStages(
+      payload.values.stages.map(s => ({
+        title: s.title,
+        courses: s.courses.map(c => ({ ...c, weeks: c.weeks.trim() ? Number(c.weeks) : NaN })),
+      }))
+    );
+    return <TrainingPath stages={stages} />;
   }
   if (payload.menu === 'pastors') {
     const v = payload.values;
@@ -181,8 +211,13 @@ export const PreviewFrame = ({ menu }: { menu: PreviewMenu }) => {
       if (!el || el.getClientRects().length === 0) return;
       const pageY = (r: DOMRect, edge: 'top' | 'bottom') => r[edge] + window.scrollY;
       if (target === 'photos') window.scrollTo({ top: pageY(el.getBoundingClientRect(), 'top') });
-      // 새가족 안내의 등록 절차 · 과정은 그 시작으로(목록 머리가 틀 끝에 붙지 않게 조금 위 여유)
-      else if (target === 'steps' || target === 'course')
+      // 새가족 안내의 등록 절차 · 과정, 섬기는 이들의 직함, 양육·훈련의 코스는 그 시작으로(머리가 틀 끝에 붙지 않게 조금 위 여유)
+      else if (
+        target === 'steps' ||
+        target === 'course' ||
+        target.startsWith('staff-') ||
+        target.startsWith('stage-')
+      )
         window.scrollTo({ top: Math.max(0, pageY(el.getBoundingClientRect(), 'top') - 24) });
       else {
         const photos = target === 'info' ? at('photos') : null;

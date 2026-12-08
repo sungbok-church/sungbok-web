@@ -512,6 +512,26 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"staff_page": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"id": string,"members": NonNullable<Json>,"photos_list_id": string | null,"singleton": boolean,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"members": NonNullable<Json>,"photos_list_id"?: string | null,"singleton"?: boolean,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"members"?: NonNullable<Json>,"photos_list_id"?: string | null,"singleton"?: boolean,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "staff_page_photos_list_id_fkey"
+      columns: ["photos_list_id"]
+isOneToOne: true
+      referencedRelation: "file_lists"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"submission_attempts": {
                   Row: {
                     "at": string,"id": number,"key_hash": string
@@ -522,6 +542,20 @@ isOneToOne: true
                   }
                   Update: {
                     "at"?: string,"id"?: never,"key_hash"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"training_page": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"id": string,"singleton": boolean,"stages": NonNullable<Json>,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"singleton"?: boolean,"stages": NonNullable<Json>,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"singleton"?: boolean,"stages"?: NonNullable<Json>,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     

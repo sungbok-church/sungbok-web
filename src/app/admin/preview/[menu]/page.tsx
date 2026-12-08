@@ -24,6 +24,8 @@ const MENUS = {
   'newcomer-guide': { section: false },
   location: { section: true },
   pastors: { section: true },
+  staff: { section: true },
+  training: { section: true },
 } as const;
 
 export default async function AdminPreviewPage({ params }: { params: Promise<{ menu: string }> }) {

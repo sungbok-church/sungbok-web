@@ -1,0 +1,59 @@
+'use server';
+
+import { STAFF_TAG, TRAINING_TAG } from '@/domains/about/api/aboutTags';
+import { fail } from '@/shared/api/result';
+import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
+import { revalidatePath, updateTag } from 'next/cache';
+
+import { type ActionResult } from '../../lib/actionResult';
+import { staffSaveSchema, staffToDb, trainingSaveSchema } from '../../lib/input/aboutListsInput';
+import { keepFileList } from '../server/fileList.server';
+import { permittedInput } from '../server/permittedInput.server';
+import { updateVersioned } from '../server/versionedUpdate.server';
+
+// 섬기는 이들 · 양육·훈련 저장(2026-12-07 — DB staff_page · training_page 한 줄씩). 설정이라 저장하면 바로 공개된다.
+// 섬기는 이들의 사진은 한 묶음 — 지금 묶음과 같으면 그대로(keepFileList), 사진이 하나도 없으면 묶음 없이. 화면을 연 뒤 바뀌었으면 «충돌».
+
+export const saveStaff = async (raw: unknown): Promise<ActionResult<{ updatedAt: string }>> => {
+  const input = await permittedInput('staff', 'UPDATE', staffSaveSchema, raw);
+  if (!input.ok) return input;
+  const supabase = await createSupabaseServerClient();
+  const { data: row } = await supabase
+    .from('staff_page')
+    .select('id, photos_list_id')
+    .maybeSingle();
+  if (!row) return fail('NOT_FOUND');
+
+  const { files, members } = staffToDb(input.data.members);
+  let photosListId: string | null = null;
+  if (files.length > 0) {
+    const list = await keepFileList(supabase, 'staff', files, row.photos_list_id);
+    if (!list.ok || !list.data) return list.ok ? fail('INTERNAL') : list;
+    photosListId = list.data.listId;
+  }
+  const res = await updateVersioned(supabase, 'staff_page', row.id, input.data.updatedAt, {
+    photos_list_id: photosListId,
+    members,
+  });
+  if (res.ok) {
+    revalidatePath('/admin/staff');
+    updateTag(STAFF_TAG);
+  }
+  return res;
+};
+
+export const saveTraining = async (raw: unknown): Promise<ActionResult<{ updatedAt: string }>> => {
+  const input = await permittedInput('training', 'UPDATE', trainingSaveSchema, raw);
+  if (!input.ok) return input;
+  const supabase = await createSupabaseServerClient();
+  const { data: row } = await supabase.from('training_page').select('id').maybeSingle();
+  if (!row) return fail('NOT_FOUND');
+  const res = await updateVersioned(supabase, 'training_page', row.id, input.data.updatedAt, {
+    stages: input.data.stages,
+  });
+  if (res.ok) {
+    revalidatePath('/admin/training');
+    updateTag(TRAINING_TAG);
+  }
+  return res;
+};

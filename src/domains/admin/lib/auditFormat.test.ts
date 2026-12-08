@@ -177,6 +177,37 @@ describe('formatChanges', () => {
     ]);
   });
 
+  it('섬기는 이들 명단 · 양육·훈련 코스는 이름(담당) · 제목(과정 · 주)으로 — 담당 · 주만 바꿔도 앞뒤가 다르게', () => {
+    expect(
+      formatChanges({
+        table_name: 'staff_page',
+        action: 'UPDATE',
+        changes: {
+          members: [
+            [{ name: '이원효', duties: ['4교구'] }],
+            [{ name: '이원효', duties: ['5교구'] }, { name: '최미정', duties: [] }],
+          ],
+        },
+      })
+    ).toEqual([
+      { field: '명단', before: '이원효(4교구)', after: '이원효(5교구), 최미정' },
+    ]);
+    expect(
+      formatChanges({
+        table_name: 'training_page',
+        action: 'UPDATE',
+        changes: {
+          stages: [
+            [{ title: '기초코스', courses: [{ name: '새가족 훈련', weeks: 5 }] }],
+            [{ title: '기초코스', courses: [{ name: '새가족 훈련', weeks: 6 }] }],
+          ],
+        },
+      })
+    ).toEqual([
+      { field: '코스', before: '기초코스(새가족 훈련 5주)', after: '기초코스(새가족 훈련 6주)' },
+    ]);
+  });
+
   it('찾아오시는 길 — 전화 칸 이름은 «전화»(새가족의 «연락처» 와 다르다)', () => {
     expect(
       formatChanges({
