@@ -59,7 +59,7 @@ select ok(not has_function_privilege('anon', 'public.purge_expired()', 'execute'
 select ok(not has_function_privilege('authenticated', 'public.purge_expired()', 'execute'), '로그인 사용자도 못 부른다');
 select ok(has_function_privilege('service_role', 'public.purge_expired()', 'execute'), '서버 전용 키는 부른다');
 select ok(not has_function_privilege('authenticated', 'public.orphan_storage_objects(integer)', 'execute'), '주인 없는 Storage 파일 목록은 서버 전용');
-select ok(not has_function_privilege('authenticated', 'public.newcomer_notify_emails()', 'execute'), '알림 받을 사람 목록은 서버 전용');
+select ok(not has_function_privilege('authenticated', 'public.notify_emails(public.notification_kind)', 'execute'), '알림 받을 사람 목록은 서버 전용');
 select ok(not has_function_privilege('authenticated', 'private.user_has_permission(uuid, text, public.permission_action)', 'execute'), '다른 사람의 권한은 조회하지 못한다');
 
 -- 방문자는 개인정보 · 권한 표를 읽을 권한 자체가 없다.

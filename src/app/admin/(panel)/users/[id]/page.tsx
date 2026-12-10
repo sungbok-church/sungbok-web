@@ -4,6 +4,7 @@ import { can } from '@/domains/admin/lib/adminNav';
 import { rowActorNameMap } from '@/domains/admin/api/server/auditRows.server';
 import { DEPARTMENTS } from '@/domains/admin/lib/departments';
 import { canEditUser } from '@/domains/admin/lib/userAccess';
+import { notificationSummary } from '@/domains/admin/lib/notifications';
 import { type DetailItem, DetailList } from '@/domains/admin/components/features/Detail/DetailList';
 import { ListNav } from '@/domains/admin/components/features/Detail/ListNav';
 import { RecordMeta } from '@/domains/admin/components/features/Detail/RecordMeta';
@@ -48,7 +49,7 @@ const userDetail = async (params: Params) => {
       supabase
         .from('profiles')
         .select(
-          'id, name, email, department, is_active, must_change_password, created_at, created_by, updated_at, updated_by, user_groups(groups(id, name, is_system, is_active))'
+          'id, name, email, department, is_active, must_change_password, notify_email, notify_kinds, created_at, created_by, updated_at, updated_by, user_groups(groups(id, name, is_system, is_active))'
         )
         .eq('id', id)
         .maybeSingle(),
@@ -96,6 +97,14 @@ const userDetail = async (params: Params) => {
       value: profile.department
         ? (DEPARTMENTS.find(d => d.value === profile.department)?.label ?? profile.department)
         : '모든 부서',
+    },
+    // 켠 알림 — 받을 주소는 따로 적었을 때만
+    {
+      label: '알림 메일',
+      value:
+        profile.notify_kinds.length > 0 && profile.notify_email
+          ? `${notificationSummary(profile.notify_kinds)} → ${profile.notify_email}`
+          : notificationSummary(profile.notify_kinds),
     },
     // 비밀번호는 바꿔야 할 때만(«정상» 은 적지 않는다)
     ...(profile.must_change_password

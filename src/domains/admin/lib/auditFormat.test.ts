@@ -120,6 +120,19 @@ describe('formatChanges', () => {
     ).toEqual([{ field: '담당 부서', before: '모든 부서', after: '영아부' }]);
   });
 
+  it('알림 메일 — 종류는 이름으로, 끈 것은 «받지 않음», 받을 주소가 비면 «로그인 이메일»', () => {
+    expect(
+      formatChanges({
+        table_name: 'profiles',
+        action: 'UPDATE',
+        changes: { notify_kinds: [[], ['NEWCOMER']], notify_email: [null, 'me@naver.com'] },
+      })
+    ).toEqual([
+      { field: '알림 메일', before: '받지 않음', after: '새가족 접수' },
+      { field: '알림 받을 이메일', before: '(로그인 이메일)', after: 'me@naver.com' },
+    ]);
+  });
+
   it('부서 담당자의 직분(role_id)도 이름표가 있으면 직분 이름으로', () => {
     const P = '0190a0b0-0000-7000-8000-0000000000c1';
     const E = '0190a0b0-0000-7000-8000-0000000000c2';

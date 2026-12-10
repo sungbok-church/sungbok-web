@@ -408,6 +408,8 @@ describe('updateUser — 사용자 정보와 그룹 소속을 한 번에(save_us
     isActive: true,
     groupIds: [G],
     seenGroupIds: [],
+    notifyEmail: 'me@naver.com',
+    notifyKinds: ['NEWCOMER'],
   };
 
   it('화면을 열었을 때의 판과 그룹 목록을 함께 보내고, 새 판을 돌려준다', async () => {
@@ -425,6 +427,8 @@ describe('updateUser — 사용자 정보와 그룹 소속을 한 번에(save_us
       p_is_active: true,
       p_group_ids: [G],
       p_seen_group_ids: [],
+      p_notify_email: 'me@naver.com',
+      p_notify_kinds: ['NEWCOMER'],
     });
   });
 

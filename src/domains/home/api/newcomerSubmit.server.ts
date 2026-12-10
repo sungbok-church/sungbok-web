@@ -10,7 +10,8 @@ import { CONSENT_VERSION, newcomerInputSchema, rateLimitKey, rateLimitWait } fro
 
 // 새가족 접수(설계 6.11) — 방문자에게는 DB 권한을 전혀 주지 않는다(공개 키로 넣기를 열면 이 검사를 건너뛸 수 있다).
 // 여기서 검증 · 횟수 제한을 지난 것만 서버 전용 키로 넣는다. 공개 쪽에서 만능 키를 쓰는 파일은 이것 하나다(lint 예외).
-// 접수되면 «새가족» 조회 권한이 있는 사람에게 «새 접수» 와 관리자 링크만 보낸다(개인정보는 싣지 않는다). 메일이 실패해도 접수는 성공.
+// 접수되면 «새가족 접수» 알림을 켠 사람(«새가족» 조회 권한이 있어야 — ADR 0038)에게 «새 접수» 와 관리자 링크만 보낸다
+// (개인정보는 싣지 않는다). 메일이 실패해도 접수는 성공.
 // 앞선 10분 안에 다른 접수가 있었으면 또 보내지 않는다 — 여러 곳에서 몰려 와도(IP 별 한도를 넘어서) 담당자 메일함이 넘치지 않게.
 
 type Context = {
@@ -111,7 +112,7 @@ export const submitNewcomer = async (raw: unknown, ctx: Context): Promise<Result
         .lt('id', created.id)
         .gte('created_at', new Date(now - MAIL_QUIET_MS).toISOString());
       if (count) return;
-      const { data: emails } = await db.rpc('newcomer_notify_emails');
+      const { data: emails } = await db.rpc('notify_emails', { p_kind: 'NEWCOMER' });
       await sendMail({
         to: (emails ?? []) as string[],
         subject: '[성복교회] 새가족 접수',

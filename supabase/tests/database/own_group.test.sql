@@ -142,7 +142,7 @@ select isnt(
     (select updated_at from public.profiles where id = '00000000-0000-7000-8000-00000000c012'),
     '내 그룹 사람', null, true,
     '{00000000-0000-7000-8000-00000000d001,00000000-0000-7000-8000-00000000d004}',
-    '{00000000-0000-7000-8000-00000000d001}'
+    '{00000000-0000-7000-8000-00000000d001}', null, '{}'
   ),
   null,
   'save_user: 내 그룹(G)에만 속한 사람의 이름을 고치고 내 그룹(J)을 더한다'
@@ -153,7 +153,7 @@ select throws_ok(
       (select updated_at from public.profiles where id = '00000000-0000-7000-8000-00000000c013'),
       '이름만 고침', null, true,
       '{00000000-0000-7000-8000-00000000d003}',
-      '{00000000-0000-7000-8000-00000000d003}'
+      '{00000000-0000-7000-8000-00000000d003}', null, '{}'
     )$$,
   '42501', '내가 속하지 않은 그룹의 사용자는 «전체 관리» 만 바꿉니다',
   'save_user: 남의 그룹(H)에 속한 사람은 그룹을 그대로 두어도 고치지 못한다'
@@ -164,7 +164,7 @@ select throws_ok(
       (select updated_at from public.profiles where id = '00000000-0000-7000-8000-00000000c011'),
       '반쯤 저장되면 안 됨', null, true,
       '{00000000-0000-7000-8000-00000000d004,00000000-0000-7000-8000-00000000d003}',
-      '{00000000-0000-7000-8000-00000000d004}'
+      '{00000000-0000-7000-8000-00000000d004}', null, '{}'
     )$$,
   '42501', '내가 속한 그룹에만 넣고 뺄 수 있습니다',
   'save_user: 남의 그룹(H)에 넣는 저장은 막힌다'
@@ -325,7 +325,7 @@ select isnt(
     (select updated_at from public.profiles where id = '00000000-0000-7000-8000-00000000c013'),
     '전체 관리가 고침', null, true,
     '{00000000-0000-7000-8000-00000000d003,00000000-0000-7000-8000-00000000d001}',
-    '{00000000-0000-7000-8000-00000000d003}'
+    '{00000000-0000-7000-8000-00000000d003}', null, '{}'
   ),
   null,
   '«전체 관리» 의 save_user 는 어느 그룹의 사람이든 고친다'
@@ -352,7 +352,7 @@ select isnt(
     (select updated_at from public.profiles where id = '00000000-0000-7000-8000-00000000c012'),
     '전체 관리 구성원', null, true,
     '{00000000-0000-7000-8000-00000000d001}',
-    (select array_agg(group_id) from public.user_groups where user_id = '00000000-0000-7000-8000-00000000c012')
+    (select array_agg(group_id) from public.user_groups where user_id = '00000000-0000-7000-8000-00000000c012'), null, '{}'
   ),
   null,
   '«전체 관리» 의 save_user 는 목록에 «전체 관리» 가 빠져도 그 소속을 지우지 않는다'
@@ -370,7 +370,7 @@ select throws_ok(
       '올리면 안 됨', null, true,
       (select array_agg(group_id) || (select id from public.groups where key = 'admin')
          from public.user_groups where user_id = '00000000-0000-7000-8000-00000000c011'),
-      (select array_agg(group_id) from public.user_groups where user_id = '00000000-0000-7000-8000-00000000c011')
+      (select array_agg(group_id) from public.user_groups where user_id = '00000000-0000-7000-8000-00000000c011'), null, '{}'
     )$$,
   '42501', '«전체 관리» 소속은 화면에서 바꿀 수 없습니다',
   '«전체 관리» 의 save_user 도 «전체 관리» 그룹에 넣지 못한다'

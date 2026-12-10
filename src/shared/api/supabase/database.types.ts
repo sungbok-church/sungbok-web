@@ -422,14 +422,14 @@ isOneToOne: true
                   ]
                 },"profiles": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"department": Database["public"]['Enums']["department_slug"] | null,"email": string,"id": string,"is_active": boolean,"must_change_password": boolean,"name": string,"updated_at": string,"updated_by": string | null
+                    "created_at": string,"created_by": string | null,"department": Database["public"]['Enums']["department_slug"] | null,"email": string,"id": string,"is_active": boolean,"must_change_password": boolean,"name": string,"notify_email": string | null,"notify_kinds": (Database["public"]['Enums']["notification_kind"])[],"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"department"?: Database["public"]['Enums']["department_slug"] | null,"email": string,"id": string,"is_active"?: boolean,"must_change_password"?: boolean,"name": string,"updated_at"?: string,"updated_by"?: string | null
+                    "created_at"?: string,"created_by"?: string | null,"department"?: Database["public"]['Enums']["department_slug"] | null,"email": string,"id": string,"is_active"?: boolean,"must_change_password"?: boolean,"name": string,"notify_email"?: string | null,"notify_kinds"?: (Database["public"]['Enums']["notification_kind"])[],"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"department"?: Database["public"]['Enums']["department_slug"] | null,"email"?: string,"id"?: string,"is_active"?: boolean,"must_change_password"?: boolean,"name"?: string,"updated_at"?: string,"updated_by"?: string | null
+                    "created_at"?: string,"created_by"?: string | null,"department"?: Database["public"]['Enums']["department_slug"] | null,"email"?: string,"id"?: string,"is_active"?: boolean,"must_change_password"?: boolean,"name"?: string,"notify_email"?: string | null,"notify_kinds"?: (Database["public"]['Enums']["notification_kind"])[],"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     
@@ -713,8 +713,8 @@ isOneToOne: false
               "action": Database["public"]['Enums']["permission_action"],"menu_key": string
             }[]
                            },
-"newcomer_notify_emails":
-{ Args: Record<PropertyKey, never>; Returns: string[]
+"notify_emails":
+{ Args: { "p_kind": Database["public"]['Enums']["notification_kind"] }; Returns: string[]
                            },
 "orphan_storage_objects":
 { Args: { "p_limit"?: number }; Returns: string[]
@@ -746,7 +746,7 @@ isOneToOne: false
 { Args: { "p_resource": string,"p_video_ids": (string)[] }; Returns: undefined
                            },
 "save_user":
-{ Args: { "p_department": Database["public"]['Enums']["department_slug"],"p_group_ids": (string)[],"p_id": string,"p_is_active": boolean,"p_name": string,"p_seen_group_ids": (string)[],"p_updated_at": string }; Returns: string
+{ Args: { "p_department": Database["public"]['Enums']["department_slug"],"p_group_ids": (string)[],"p_id": string,"p_is_active": boolean,"p_name": string,"p_notify_email": string,"p_notify_kinds": (Database["public"]['Enums']["notification_kind"])[],"p_seen_group_ids": (string)[],"p_updated_at": string }; Returns: string
                            },
 "save_video_categories":
 { Args: { "p_categories": Json,"p_menu": string,"p_seen": Json }; Returns: boolean
@@ -770,7 +770,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "audit_action": "INSERT"|"UPDATE"|"DELETE"|"EXPORT","content_status": "DRAFT"|"PUBLISHED","date_source": "EVENT"|"UPLOAD","department_slug": "INFANT"|"KINDERGARTEN"|"LOWER_ELEMENTARY"|"ELEMENTARY"|"MIDDLE"|"HIGH"|"YOUNG_ADULT"|"ENGLISH","favicon_source": "LOGO"|"OWN","file_kind": "IMAGE"|"PDF"|"HWP","hero_media_kind": "PHOTO"|"YOUTUBE","menu_area": "ADMIN"|"SITE","newcomer_intent": "REGISTER"|"INQUIRY","newcomer_status": "NEW"|"CONTACTED"|"DONE","news_feed": "ANNOUNCEMENTS"|"GARDEN","pastor_role": "LEAD"|"EMERITUS","permission_action": "READ"|"CREATE"|"UPDATE"|"DELETE"|"PURGE"|"EXPORT"|"HISTORY","resource_section": "SUNDAY"|"SERIES"|"SEASONAL","site_page_kind": "BUILTIN"|"VIDEO","worship_day": "SUNDAY"|"DAWN"|"WEDNESDAY"|"FRIDAY"
+            "audit_action": "INSERT"|"UPDATE"|"DELETE"|"EXPORT","content_status": "DRAFT"|"PUBLISHED","date_source": "EVENT"|"UPLOAD","department_slug": "INFANT"|"KINDERGARTEN"|"LOWER_ELEMENTARY"|"ELEMENTARY"|"MIDDLE"|"HIGH"|"YOUNG_ADULT"|"ENGLISH","favicon_source": "LOGO"|"OWN","file_kind": "IMAGE"|"PDF"|"HWP","hero_media_kind": "PHOTO"|"YOUTUBE","menu_area": "ADMIN"|"SITE","newcomer_intent": "REGISTER"|"INQUIRY","newcomer_status": "NEW"|"CONTACTED"|"DONE","news_feed": "ANNOUNCEMENTS"|"GARDEN","notification_kind": "NEWCOMER","pastor_role": "LEAD"|"EMERITUS","permission_action": "READ"|"CREATE"|"UPDATE"|"DELETE"|"PURGE"|"EXPORT"|"HISTORY","resource_section": "SUNDAY"|"SERIES"|"SEASONAL","site_page_kind": "BUILTIN"|"VIDEO","worship_day": "SUNDAY"|"DAWN"|"WEDNESDAY"|"FRIDAY"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -886,7 +886,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "audit_action": ["INSERT", "UPDATE", "DELETE", "EXPORT"],"content_status": ["DRAFT", "PUBLISHED"],"date_source": ["EVENT", "UPLOAD"],"department_slug": ["INFANT", "KINDERGARTEN", "LOWER_ELEMENTARY", "ELEMENTARY", "MIDDLE", "HIGH", "YOUNG_ADULT", "ENGLISH"],"favicon_source": ["LOGO", "OWN"],"file_kind": ["IMAGE", "PDF", "HWP"],"hero_media_kind": ["PHOTO", "YOUTUBE"],"menu_area": ["ADMIN", "SITE"],"newcomer_intent": ["REGISTER", "INQUIRY"],"newcomer_status": ["NEW", "CONTACTED", "DONE"],"news_feed": ["ANNOUNCEMENTS", "GARDEN"],"pastor_role": ["LEAD", "EMERITUS"],"permission_action": ["READ", "CREATE", "UPDATE", "DELETE", "PURGE", "EXPORT", "HISTORY"],"resource_section": ["SUNDAY", "SERIES", "SEASONAL"],"site_page_kind": ["BUILTIN", "VIDEO"],"worship_day": ["SUNDAY", "DAWN", "WEDNESDAY", "FRIDAY"]
+            "audit_action": ["INSERT", "UPDATE", "DELETE", "EXPORT"],"content_status": ["DRAFT", "PUBLISHED"],"date_source": ["EVENT", "UPLOAD"],"department_slug": ["INFANT", "KINDERGARTEN", "LOWER_ELEMENTARY", "ELEMENTARY", "MIDDLE", "HIGH", "YOUNG_ADULT", "ENGLISH"],"favicon_source": ["LOGO", "OWN"],"file_kind": ["IMAGE", "PDF", "HWP"],"hero_media_kind": ["PHOTO", "YOUTUBE"],"menu_area": ["ADMIN", "SITE"],"newcomer_intent": ["REGISTER", "INQUIRY"],"newcomer_status": ["NEW", "CONTACTED", "DONE"],"news_feed": ["ANNOUNCEMENTS", "GARDEN"],"notification_kind": ["NEWCOMER"],"pastor_role": ["LEAD", "EMERITUS"],"permission_action": ["READ", "CREATE", "UPDATE", "DELETE", "PURGE", "EXPORT", "HISTORY"],"resource_section": ["SUNDAY", "SERIES", "SEASONAL"],"site_page_kind": ["BUILTIN", "VIDEO"],"worship_day": ["SUNDAY", "DAWN", "WEDNESDAY", "FRIDAY"]
           }
         }
 } as const

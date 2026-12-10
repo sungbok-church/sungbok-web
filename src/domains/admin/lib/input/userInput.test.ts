@@ -51,6 +51,8 @@ describe('userUpdateSchema', () => {
       groupIds: [],
       department: null,
       isActive: false,
+      notifyEmail: '',
+      notifyKinds: [],
     };
     expect(userUpdateSchema.parse({ ...input, seenGroupIds: [G] })).toMatchObject({
       id: G,
@@ -59,5 +61,55 @@ describe('userUpdateSchema', () => {
     });
     // 열었을 때의 그룹 목록이 없으면 받지 않는다 — 남의 변경을 덮을 수 있다
     expect(userUpdateSchema.safeParse(input).success).toBe(false);
+  });
+});
+
+describe('userUpdateSchema — 알림 메일', () => {
+  const base = {
+    id: G,
+    updatedAt: '2026-11-19T10:00:00+00:00',
+    name: '홍길동',
+    groupIds: [],
+    department: null,
+    isActive: true,
+    seenGroupIds: [],
+  };
+
+  it('받을 주소는 비우면 null(로그인 이메일로 간다), 적으면 다듬어 소문자로', () => {
+    expect(
+      userUpdateSchema.parse({ ...base, notifyEmail: ' ', notifyKinds: [] }).notifyEmail
+    ).toBeNull();
+    expect(
+      userUpdateSchema.parse({ ...base, notifyEmail: ' Me@Naver.COM ', notifyKinds: [] })
+        .notifyEmail
+    ).toBe('me@naver.com');
+  });
+
+  it('받을 주소가 이메일이 아니면 그 칸의 문구', () => {
+    const r = userUpdateSchema.safeParse({ ...base, notifyEmail: 'me@', notifyKinds: [] });
+    expect(r.error?.issues.map(i => `${String(i.path[0])}:${i.message}`)).toEqual([
+      'notifyEmail:이메일 주소를 확인해 주세요.',
+    ]);
+  });
+
+  it('받을 주소는 100자까지(DB 와 같다)', () => {
+    const at = (n: number) => `${'a'.repeat(n)}@b.kr`;
+    expect(
+      userUpdateSchema.safeParse({ ...base, notifyEmail: at(95), notifyKinds: [] }).success
+    ).toBe(true);
+    const long = at(96);
+    expect(
+      userUpdateSchema.safeParse({ ...base, notifyEmail: long, notifyKinds: [] }).success
+    ).toBe(false);
+  });
+
+  it('알림 종류는 정해진 것만, 같은 것은 한 번', () => {
+    expect(
+      userUpdateSchema.parse({ ...base, notifyEmail: '', notifyKinds: ['NEWCOMER', 'NEWCOMER'] })
+        .notifyKinds
+    ).toEqual(['NEWCOMER']);
+    expect(
+      userUpdateSchema.safeParse({ ...base, notifyEmail: '', notifyKinds: ['SPAM'] }).success
+    ).toBe(false);
   });
 });
