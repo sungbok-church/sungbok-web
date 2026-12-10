@@ -101,6 +101,7 @@ for (const t of [
 // 인자가 있는 함수는 맞는 인자로 부른다 — 틀리면 «없는 함수»(404)라 막혔는지 알 수 없다
 for (const [fn, body] of [
   ['notify_emails', { p_kind: 'NEWCOMER' }],
+  ['notify_recipients', { p_kind: 'NEWCOMER' }],
   ['my_permissions', {}],
   ['purge_expired', {}],
   ['orphan_storage_objects', {}],
@@ -283,6 +284,18 @@ for (const t of ['newcomers', 'audit_log', 'group_permissions']) {
     body: { notify_kinds: ['NEWCOMER'], notify_email: 'x@example.com' },
   });
   check('권한 없음: 스스로 알림 메일 켜기 막힘', r.status >= 400, `HTTP ${r.status}`);
+}
+{
+  const r = await req(`/rest/v1/rpc/notify_recipients`, {
+    ...L,
+    method: 'POST',
+    body: { p_kind: 'NEWCOMER' },
+  });
+  check(
+    '권한 없음: 알림 받는 사람 창(이름 · 이메일) 막힘',
+    r.status >= 400 && r.status !== 404,
+    `HTTP ${r.status}`
+  );
 }
 {
   const r = await req(`/rest/v1/rpc/my_permissions`, { ...L, method: 'POST', body: {} });

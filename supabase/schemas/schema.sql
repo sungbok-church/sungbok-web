@@ -60,7 +60,7 @@ create type public.site_page_kind    as enum ('BUILTIN', 'VIDEO');
 -- (2026-12-08 점검 — 전에는 글자 칸 + check).
 create type public.pastor_role       as enum ('LEAD', 'EMERITUS');
 create type public.favicon_source    as enum ('LOGO', 'OWN');
--- 알림 메일의 종류(ADR 0038) — 받을지는 사람마다 켠다(profiles.notify_kinds). 종류마다 필요한 권한은 notify_emails 가 정한다.
+-- 알림 메일의 종류(ADR 0038) — 받을지는 사람마다 켠다(profiles.notify_kinds). 종류마다 필요한 메뉴 권한은 private.notification_menu 가 정한다.
 create type public.notification_kind as enum ('NEWCOMER');
 
 -- ----------------------------------------------------------------------------
@@ -2707,9 +2707,17 @@ as $$
    limit p_limit
 $$;
 
+-- 알림 종류마다 받으려면 조회 권한이 있어야 하는 메뉴(ADR 0038) — 받을 사람 고르기(notify_emails)와 새가족 화면의 «알림 메일» 창
+-- (notify_recipients)이 함께 쓰는 한 곳. 새 종류는 notification_kind 와 여기에 한 줄씩(빠뜨리면 null 이라 아무도 받지 않는다).
+create function private.notification_menu(p_kind public.notification_kind) returns text
+language sql immutable
+set search_path = ''
+as $$
+  select case p_kind when 'NEWCOMER' then 'newcomers' end
+$$;
+
 -- 알림 메일을 받을 주소(ADR 0038) — 그 알림을 켠 활성 사용자 가운데 종류마다 필요한 메뉴 조회 권한이 있는 사람의 받을 주소
 -- (비웠으면 로그인 이메일). 권한을 빼거나 계정을 끄면 적어 둔 주소로도 가지 않는다. 서버 전용 키로만.
--- 새 종류를 더하면 notification_kind 와 아래 case 에 한 줄씩(빠뜨리면 메뉴가 null 이라 아무에게도 가지 않는다).
 create function public.notify_emails(p_kind public.notification_kind) returns setof text
 language sql stable security definer
 set search_path = ''
@@ -2719,10 +2727,33 @@ as $$
    where p.is_active
      and p_kind = any (p.notify_kinds)
      and coalesce(p.notify_email, p.email) <> ''
-     and private.user_has_permission(
-           p.id,
-           case p_kind when 'NEWCOMER' then 'newcomers' end,
-           'READ')
+     and private.user_has_permission(p.id, private.notification_menu(p_kind), 'READ')
+$$;
+
+-- 새가족 화면의 «알림 메일» 창 — 그 알림을 켠 활성 사용자와 실제로 받는지(receives — notify_emails 와 같은 판정),
+-- 로그인한 사람이 그 사람의 수정 화면을 열 수 있는지(editable — 사용자 상세의 [수정] 과 같은 판정: 사용자 수정 권한 + 자기 자신
+-- 또는 관리할 수 있는 사람). 켰어도 권한이 없어 받지 않는 사람을 보여 주려고 다른 사람의 권한을 판정한다(security definer).
+-- 사용자 조회 권한이 있어야 본다(사용자 목록과 같은 범위 — 이름 · 이메일은 그 목록에서도 보인다).
+create function public.notify_recipients(p_kind public.notification_kind)
+returns table (id uuid, name text, email text, notify_email text, receives boolean, editable boolean)
+language plpgsql stable security definer
+set search_path = ''
+as $$
+begin
+  if not private.has_permission('users', 'READ') then
+    raise exception '사용자 조회 권한이 없습니다' using errcode = '42501';
+  end if;
+  return query
+    select p.id, p.name, p.email, p.notify_email,
+           coalesce(p.notify_email, p.email) <> ''
+             and private.user_has_permission(p.id, private.notification_menu(p_kind), 'READ'),
+           private.has_permission('users', 'UPDATE')
+             and (p.id = (select auth.uid()) or public.can_manage_user(p.id))
+      from public.profiles p
+     where p.is_active and p_kind = any (p.notify_kinds)
+     -- 받는 사람 먼저, 켰지만 권한이 없어 받지 않는 사람은 아래로
+     order by 5 desc, p.name, p.email;
+end
 $$;
 
 -- ----------------------------------------------------------------------------
@@ -3294,6 +3325,7 @@ grant execute on function public.youtube_video_counts(text[]) to authenticated;
 grant execute on function public.purge_expired() to service_role;
 grant execute on function public.orphan_storage_objects(integer) to service_role;
 grant execute on function public.notify_emails(public.notification_kind) to service_role;
+grant execute on function public.notify_recipients(public.notification_kind) to authenticated;
 grant execute on function public.claim_youtube_sync(text, interval) to service_role;
 grant execute on function public.replace_youtube_videos(text, jsonb, jsonb) to service_role;
 grant execute on function public.replace_channel_playlists(jsonb) to service_role;

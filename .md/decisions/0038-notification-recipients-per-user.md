@@ -16,7 +16,8 @@
   - `notify_kinds` — 켠 알림 종류(enum `notification_kind` 배열). **처음엔 모두 꺼져 있다** — 받을 사람이 많지 않다(사용자).
 - **받을 자격은 권한에 묶는다**: `public.notify_emails(종류)`(서버 전용)가 «그 알림을 켠 활성 사용자 가운데 종류마다 정한 메뉴의 조회 권한이 있는 사람» 의 받을 주소를 고른다. 권한을 빼거나 계정을 끄면 적어 둔 주소로도 가지 않는다.
 - 화면은 **사용자 수정**의 «알림 메일» 카드(종류마다 켜기 · 받을 이메일) — 저장은 `save_user` 가 이름 · 그룹과 한 트랜잭션으로. 상세에는 «알림 메일» 한 줄. 사용자 수정 권한이 있는 사람이 바꾼다(자기 계정도 같다).
-- 새 종류를 더할 때: DB enum `notification_kind` · `notify_emails` 의 case · `src/domains/admin/lib/notifications.ts` 에 한 줄씩. 화면은 그 목록을 그대로 그린다.
+- **그 알림이 생기는 화면에서 찾아가게 한다**(2026-12-10 사용자): 새가족 › 접수 머리에 [알림 메일] — 누르면 켠 사람과 실제로 받는지(받을 주소 · «권한이 없어 받지 않음», 받는 사람 먼저)를 보여 주고, 이름을 누르면 그 사람의 사용자 수정 «알림 메일» 카드(`#notify`)로 간다(그 사람을 관리할 수 없으면 — «전체 관리» 소속 · 남의 그룹 · 부서 밖 — 상세로. 상세의 [수정] 과 같은 판정을 DB 가 줄마다 `editable` 로). 사람 목록이라 사용자 조회 권한이 있을 때만 보인다. 목록은 `public.notify_recipients(종류)`(사용자 조회 권한 — 받는지는 `notify_emails` 와 같은 판정). 부품은 `NotifyRecipients` — 다른 알림이 생기면 그 화면 머리에 같은 부품을 둔다.
+- 새 종류를 더할 때: DB enum `notification_kind` · `private.notification_menu`(종류 → 필요한 메뉴, 받을 사람 고르기와 위 창이 함께 쓴다) · `src/domains/admin/lib/notifications.ts` 에 한 줄씩. 화면은 그 목록을 그대로 그린다.
 - 지금 종류: `NEWCOMER`(새가족 접수 — `newcomers` 조회 권한).
 
 ## 탈락

@@ -716,6 +716,11 @@ isOneToOne: false
 "notify_emails":
 { Args: { "p_kind": Database["public"]['Enums']["notification_kind"] }; Returns: string[]
                            },
+"notify_recipients":
+{ Args: { "p_kind": Database["public"]['Enums']["notification_kind"] }; Returns: {
+              "editable": boolean,"email": string,"id": string,"name": string,"notify_email": string,"receives": boolean
+            }[]
+                           },
 "orphan_storage_objects":
 { Args: { "p_limit"?: number }; Returns: string[]
                            },
