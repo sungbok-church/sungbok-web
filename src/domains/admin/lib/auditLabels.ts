@@ -51,6 +51,7 @@ export const TABLE_FIELD_LABELS: Record<string, Record<string, string>> = {
     address_detail: '건물',
     phone: '전화',
     phone_hours: '응대 시간',
+    fax: '팩스',
     email: '이메일',
     parking: '주차',
     transit: '대중교통',

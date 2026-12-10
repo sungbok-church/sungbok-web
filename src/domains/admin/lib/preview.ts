@@ -123,6 +123,7 @@ export type ChurchLocationPreviewValues = {
   addressDetail: string;
   phone: string;
   phoneHours: string;
+  fax: string;
   email: string;
   parking: string;
   transit: string;

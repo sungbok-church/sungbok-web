@@ -11,6 +11,7 @@ export type ChurchLocationValues = {
   addressDetail: string;
   phone: string;
   phoneHours: string;
+  fax: string;
   email: string;
   parking: string;
   transit: string;
@@ -31,7 +32,7 @@ export const loadAdminChurchLocation = async (
   const { data } = await client
     .from('church_location')
     .select(
-      'id, address, address_detail, phone, phone_hours, email, parking, transit, created_at, created_by, updated_at, updated_by'
+      'id, address, address_detail, phone, phone_hours, fax, email, parking, transit, created_at, created_by, updated_at, updated_by'
     )
     .maybeSingle();
   if (!data) return null;
@@ -42,6 +43,7 @@ export const loadAdminChurchLocation = async (
       addressDetail: data.address_detail ?? '',
       phone: data.phone,
       phoneHours: data.phone_hours ?? '',
+      fax: data.fax ?? '',
       email: data.email ?? '',
       parking: data.parking ?? '',
       transit: data.transit ?? '',

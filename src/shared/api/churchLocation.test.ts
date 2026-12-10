@@ -12,6 +12,7 @@ const ROW = {
   address_detail: '성복교회 예루살렘성전',
   phone: '02-2245-5840',
   phone_hours: '평일 09:00 – 18:00\n주일 종일 응대',
+  fax: ' 02-2246-7780 ',
   email: 'sungbok1979@naver.com',
   parking: '교회 주차장\n\n예배 시간 무료 이용 ',
   transit: null,
@@ -25,6 +26,7 @@ describe('rowToChurchLocation', () => {
       addressDetail: '성복교회 예루살렘성전',
       phone: '02-2245-5840',
       phoneHours: ['평일 09:00 – 18:00', '주일 종일 응대'],
+      fax: '02-2246-7780',
       email: 'sungbok1979@naver.com',
       parking: ['교회 주차장', '예배 시간 무료 이용'],
       transit: [],
@@ -39,12 +41,15 @@ describe('rowToChurchLocation', () => {
     expect(loc.kakaoMap).toBe(`https://map.kakao.com/?q=${loc.mapQuery}`);
   });
 
-  it('이메일이 없으면 null', () => {
+  it('이메일 · 팩스가 없으면 null', () => {
     expect(rowToChurchLocation({ ...ROW, email: null }).email).toBeNull();
+    expect(rowToChurchLocation({ ...ROW, fax: null }).fax).toBeNull();
   });
 
   it('기본값 — DB 를 읽지 못했을 때(코드에 있던 값과 같다)', () => {
     expect(CHURCH_LOCATION_DEFAULTS.phone).toBe('02-2245-5840');
+    // 팩스는 예전 홈페이지 «찾아오시는 길» 의 값(2026-12-10)
+    expect(CHURCH_LOCATION_DEFAULTS.fax).toBe('02-2246-7780');
     expect(CHURCH_LOCATION_DEFAULTS.transit).toEqual([
       '지하철 5호선 장한평역 도보 7분',
       '버스 장안초교 정류장 하차',
@@ -60,11 +65,18 @@ describe('toChurchLocation · lines', () => {
         addressDetail: '',
         phone: '010',
         phoneHours: '',
+        fax: ' ',
         email: '',
         parking: '가\n나',
         transit: '',
       })
-    ).toMatchObject({ addressDetail: null, email: null, parking: ['가', '나'], phoneHours: [] });
+    ).toMatchObject({
+      addressDetail: null,
+      email: null,
+      fax: null,
+      parking: ['가', '나'],
+      phoneHours: [],
+    });
   });
 
   it('lines — null 이면 빈 목록', () => {

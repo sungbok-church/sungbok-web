@@ -102,14 +102,14 @@ isOneToOne: false
                   ]
                 },"church_location": {
                   Row: {
-                    "address": string,"address_detail": string | null,"created_at": string,"created_by": string | null,"email": string | null,"id": string,"parking": string | null,"phone": string,"phone_hours": string | null,"singleton": boolean,"transit": string | null,"updated_at": string,"updated_by": string | null
+                    "address": string,"address_detail": string | null,"created_at": string,"created_by": string | null,"email": string | null,"fax": string | null,"id": string,"parking": string | null,"phone": string,"phone_hours": string | null,"singleton": boolean,"transit": string | null,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "address"?: string,"address_detail"?: string | null,"created_at"?: string,"created_by"?: string | null,"email"?: string | null,"id"?: string,"parking"?: string | null,"phone"?: string,"phone_hours"?: string | null,"singleton"?: boolean,"transit"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                    "address"?: string,"address_detail"?: string | null,"created_at"?: string,"created_by"?: string | null,"email"?: string | null,"fax"?: string | null,"id"?: string,"parking"?: string | null,"phone"?: string,"phone_hours"?: string | null,"singleton"?: boolean,"transit"?: string | null,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "address"?: string,"address_detail"?: string | null,"created_at"?: string,"created_by"?: string | null,"email"?: string | null,"id"?: string,"parking"?: string | null,"phone"?: string,"phone_hours"?: string | null,"singleton"?: boolean,"transit"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                    "address"?: string,"address_detail"?: string | null,"created_at"?: string,"created_by"?: string | null,"email"?: string | null,"fax"?: string | null,"id"?: string,"parking"?: string | null,"phone"?: string,"phone_hours"?: string | null,"singleton"?: boolean,"transit"?: string | null,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     
