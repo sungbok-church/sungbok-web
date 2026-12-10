@@ -45,7 +45,7 @@ import {
   FieldTitle,
 } from '@/shared/components/ui/field';
 import { useForm, useStore } from '@tanstack/react-form';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DepartmentField } from '@/domains/admin/components/features/DepartmentField';
 
 export type UserFormValues = {
@@ -164,6 +164,15 @@ export const UserForm = ({
     void form.handleSubmit();
   };
   useSaveShortcut(submit);
+  // 새가족 화면의 [알림 메일] 에서 왔으면(#notify) 알림 카드로 — 폼이 늦게 그려져 브라우저의 주소 # 이동이 닿지 않는다.
+  // 키보드로도 거기서 이어 가게 첫 칸에 포커스, 다시 그려질 때(충돌 뒤 새로 읽기) 또 튀지 않게 주소의 # 은 지운다
+  useEffect(() => {
+    if (window.location.hash !== '#notify') return;
+    const card = document.getElementById('notify');
+    card?.scrollIntoView({ block: 'start' });
+    card?.querySelector<HTMLElement>('[role="checkbox"], input')?.focus({ preventScroll: true });
+    history.replaceState(history.state, '', window.location.pathname + window.location.search);
+  }, []);
 
   return (
     <form
@@ -296,8 +305,8 @@ export const UserForm = ({
           </CardContent>
         </Card>
 
-        {/* 알림 메일(ADR 0038) — 종류마다 켜고(처음엔 꺼짐), 받을 주소는 모든 알림이 함께 쓴다 */}
-        <Card>
+        {/* 알림 메일(ADR 0038) — 종류마다 켜고(처음엔 꺼짐), 받을 주소는 모든 알림이 함께 쓴다. 새가족 화면의 [알림 메일] 이 #notify 로 온다 */}
+        <Card id="notify">
           <CardHeader>
             <CardTitle>알림 메일</CardTitle>
           </CardHeader>

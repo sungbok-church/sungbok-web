@@ -125,7 +125,7 @@ select ok(
   '새가족 알림: 처음엔 아무도 받지 않는다(켠 사람만)'
 );
 reset role;
--- a 전체 관리(받을 주소 따로) · n 새가족 조회 · c 권한 없음 · x 꺼진 계정 — 모두 켬
+-- a 전체 관리(받을 주소 따로) · n 새가족 조회 · c 콘텐츠(새가족 권한 없음) · x 그룹 없음 — 모두 켬
 update public.profiles set notify_kinds = '{NEWCOMER}'
  where email in ('a@test.local', 'n@test.local', 'c@test.local', 'x@test.local');
 update public.profiles set notify_email = 'a-home@test.local' where email = 'a@test.local';
@@ -142,9 +142,40 @@ select ok(
 );
 select ok(
   not exists (select 1 from public.notify_emails('NEWCOMER') e where e in ('c@test.local', 'x@test.local')),
-  '새가족 알림: 켰어도 권한 없는 사람 · 꺼진 계정은 받지 않는다'
+  '새가족 알림: 켰어도 새가족 권한이 없는 사람은 받지 않는다'
 );
 reset role;
+-- 새가족 화면의 «알림 메일» 창 — 켠 사람과 실제로 받는지(사용자 조회 권한이 있어야 본다). e 는 켰지만 꺼진 계정
+update public.profiles set notify_kinds = '{NEWCOMER}', is_active = false where email = 'e@test.local';
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-7000-8000-000000000003","role":"authenticated"}', true);
+select is(
+  (select array_agg(email || ':' || coalesce(notify_email, '-') || ':' || receives::text order by email)
+     from public.notify_recipients('NEWCOMER') where email like '%@test.local'),
+  array['a@test.local:a-home@test.local:true', 'c@test.local:-:false', 'n@test.local:-:true', 'x@test.local:-:false'],
+  '알림 받는 사람 목록: 켠 활성 사용자와 받는지(권한 없으면 false) · 꺼진 계정은 빠진다'
+);
+-- u(사용자 수정 · 부서 INFANT · «전체 관리» 아님)가 수정 화면으로 갈 수 있는 사람만 editable — 상세의 [수정] 과 같은 판정
+select is(
+  (select array_agg(email || ':' || editable::text order by email)
+     from public.notify_recipients('NEWCOMER') where email like '%@test.local'),
+  array['a@test.local:false', 'c@test.local:false', 'n@test.local:false', 'x@test.local:true'],
+  '알림 받는 사람 목록: 관리할 수 있는 사람만 editable(«전체 관리» · 남의 그룹 · 부서 밖은 false)'
+);
+select is(
+  (select array_agg(email) from public.notify_recipients('NEWCOMER') where email like '%@test.local'),
+  array['a@test.local', 'n@test.local', 'c@test.local', 'x@test.local'],
+  '알림 받는 사람 목록: 받는 사람 먼저, 받지 않는 사람은 아래로'
+);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-7000-8000-00000000000c","role":"authenticated"}', true);
+select throws_ok(
+  $$select * from public.notify_recipients('NEWCOMER')$$,
+  '42501', null, '알림 받는 사람 목록은 사용자 조회 권한이 있어야 본다'
+);
+reset role;
+-- e 는 뒤의 시험이 쓴다 — 되돌린다(사람 없는 변경으로)
+select set_config('request.jwt.claims', '', true);
+update public.profiles set notify_kinds = '{}', is_active = true where email = 'e@test.local';
 
 -- ----------------------------------------------------------------------------
 -- 방문자
