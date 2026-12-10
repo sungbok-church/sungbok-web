@@ -155,6 +155,19 @@ export const ChurchLocationForm = ({
                   />
                 )}
               </form.Field>
+              <form.Field name="fax">
+                {field => (
+                  <TextField
+                    field={field}
+                    id="loc-fax"
+                    label="팩스"
+                    max={20}
+                    type="tel"
+                    inputMode="tel"
+                    description="찾아오시는 길의 전화 아래에만 보입니다."
+                  />
+                )}
+              </form.Field>
               <form.Field name="email">
                 {field => (
                   <TextField

@@ -10,6 +10,7 @@ const ROW = {
   address_detail: null,
   phone: '02-000-0000',
   phone_hours: null,
+  fax: null,
   email: null,
   parking: null,
   transit: null,

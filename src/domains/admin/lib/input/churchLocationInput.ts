@@ -1,6 +1,9 @@
 // 찾아오시는 길 저장의 입력(화면 · Server Action 이 같은 스키마, 2026-12-07 — DB church_location 한 줄). 칸 제한은 DB check 와 같다.
 import { z } from 'zod';
 
+/** 전화 · 팩스 번호(DB check 와 같다) */
+const PHONE = /^[0-9+()\- ]{3,20}$/;
+
 /** 비운 칸은 null(DB 는 «있으면 한 글자 이상») — label 은 조사까지(«건물은») */
 const optional = (max: number, label: string) =>
   z
@@ -17,9 +20,14 @@ export const churchLocationSaveSchema = z.object({
     .trim()
     .min(1, '전화번호를 넣어 주세요.')
     // 비었으면 «넣어 주세요» 하나만
-    .refine(v => !v || /^[0-9+()\- ]{3,20}$/.test(v), '전화번호는 숫자와 - 로 적어 주세요.'),
+    .refine(v => !v || PHONE.test(v), '전화번호는 숫자와 - 로 적어 주세요.'),
   /** 응대 시간 · 주차 · 대중교통 — 줄바꿈 그대로(화면이 줄마다 나눠 그린다) */
   phoneHours: optional(100, '응대 시간은'),
+  fax: z
+    .string()
+    .trim()
+    .refine(v => !v || PHONE.test(v), '팩스 번호는 숫자와 - 로 적어 주세요.')
+    .transform(v => v || null),
   email: z
     .string()
     .trim()

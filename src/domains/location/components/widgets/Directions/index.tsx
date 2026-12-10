@@ -139,6 +139,9 @@ export const Directions = ({ location }: { location: ChurchLocation }) => (
         {location.phoneHours.length > 0 && (
           <Lines lines={location.phoneHours} className="text-b1-sub text-body-sm break-words" />
         )}
+        {location.fax && (
+          <p className="text-b1-sub text-body-sm tabular-nums">팩스 {location.fax}</p>
+        )}
       </InfoCard>
     </ul>
   </div>

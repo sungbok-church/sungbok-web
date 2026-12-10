@@ -16,7 +16,12 @@ select throws_ok(
 select throws_ok($$update public.church_location set address = ' '$$, '23514', null, '주소는 비울 수 없다');
 select throws_ok($$update public.church_location set phone = '전화 없음'$$, '23514', null, '전화는 숫자 · 기호만');
 select throws_ok($$update public.church_location set email = 'mail'$$, '23514', null, '이메일 모양');
-select lives_ok($$update public.church_location set email = null, parking = null$$, '이메일 · 주차는 비울 수 있다');
+select is((select fax from public.church_location), '02-2246-7780', '팩스 처음 값(예전 홈페이지 «찾아오시는 길»)');
+select throws_ok($$update public.church_location set fax = '팩스 없음'$$, '23514', null, '팩스는 숫자 · 기호만');
+select lives_ok(
+  $$update public.church_location set email = null, parking = null, fax = null$$,
+  '이메일 · 주차 · 팩스는 비울 수 있다'
+);
 
 select ok(
   exists (

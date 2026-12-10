@@ -564,6 +564,8 @@ create table public.church_location (
   phone            text not null default '02-2245-5840' check (phone ~ '^[0-9+()\- ]{3,20}$'),
   phone_hours      text default E'평일 09:00 – 18:00\n주일 종일 응대'
                    check (char_length(btrim(phone_hours)) between 1 and 100),
+  -- 팩스 — «찾아오시는 길» 전화 카드에만 보인다(처음 값은 예전 홈페이지 «찾아오시는 길» 의 번호, 2026-12-10).
+  fax              text default '02-2246-7780' check (fax ~ '^[0-9+()\- ]{3,20}$'),
   email            text default 'sungbok1979@naver.com'
                    check (email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' and char_length(email) <= 100),
   parking          text default E'교회 주차장\n예배 시간 무료 이용' check (char_length(btrim(parking)) between 1 and 200),

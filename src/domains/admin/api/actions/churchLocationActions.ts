@@ -28,6 +28,7 @@ export const saveChurchLocation = async (
     address_detail: v.addressDetail,
     phone: v.phone,
     phone_hours: v.phoneHours,
+    fax: v.fax,
     email: v.email,
     parking: v.parking,
     transit: v.transit,

@@ -31,7 +31,7 @@ const readChurchLocation = async (): Promise<ChurchLocation> => {
   if (!env || !client) return CHURCH_LOCATION_DEFAULTS;
   const res = await client
     .from('church_location')
-    .select('address, address_detail, phone, phone_hours, email, parking, transit')
+    .select('address, address_detail, phone, phone_hours, fax, email, parking, transit')
     .maybeSingle();
   return churchLocationFrom(res);
 };
