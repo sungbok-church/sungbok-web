@@ -74,6 +74,8 @@ export const FIELD_LABELS: Record<string, string> = {
   department: '담당 부서',
   is_active: '사용 여부',
   must_change_password: '비밀번호 변경 필요',
+  notify_email: '알림 받을 이메일',
+  notify_kinds: '알림 메일',
   label: '이름',
   child_kinds: '더할 수 있는 분류',
   default_label: '기본 이름',

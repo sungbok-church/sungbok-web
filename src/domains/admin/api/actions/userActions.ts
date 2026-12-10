@@ -123,7 +123,7 @@ export const createUser = async (
 };
 
 /**
- * 사용자 고치기 — 이름 · 부서 · 사용 여부 · 그룹을 한 번에, 한 트랜잭션으로(save_user). 로그인한 사람의 권한으로 돈다
+ * 사용자 고치기 — 이름 · 부서 · 사용 여부 · 알림 메일(받을 주소 · 켠 알림) · 그룹을 한 번에, 한 트랜잭션으로(save_user). 로그인한 사람의 권한으로 돈다
  * (권한 올리기 방지는 DB 가 한다) — 하나라도 막히면 아무것도 저장하지 않는다. 화면을 열었을 때의 updated_at 과 그룹 목록이
  * 지금과 다르면(다른 사람이 먼저 고침) 저장하지 않는다(CONFLICT).
  */
@@ -133,6 +133,7 @@ export const updateUser = async (raw: unknown): Promise<ActionResult<{ updatedAt
   const input = parseInput(userUpdateSchema, raw);
   if (!input.ok) return input;
   const { id, updatedAt, name, department, isActive, groupIds, seenGroupIds } = input.data;
+  const { notifyEmail, notifyKinds } = input.data;
   // 화면을 열었을 때의 그룹(seenGroupIds)에서 바뀐 것만 본다 — 그 사이 바뀌었으면 save_user 가 «충돌» 로 막는다
   const [systemIds, mine, supabase] = await Promise.all([
     loadSystemGroupIds(),
@@ -152,6 +153,9 @@ export const updateUser = async (raw: unknown): Promise<ActionResult<{ updatedAt
     p_is_active: isActive,
     p_group_ids: groupIds,
     p_seen_group_ids: seenGroupIds,
+    // 생성 타입은 null 을 모르지만 SQL 은 받는다(비우면 로그인 이메일)
+    p_notify_email: notifyEmail as string,
+    p_notify_kinds: notifyKinds,
   });
   if (error) return { ok: false, error: toActionError(error) };
   if (!data) return fail('CONFLICT');

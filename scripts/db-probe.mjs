@@ -98,14 +98,15 @@ for (const t of [
     `HTTP ${r.status}, ${rows(r)}줄`
   );
 }
-for (const fn of [
-  'newcomer_notify_emails',
-  'my_permissions',
-  'purge_expired',
-  'orphan_storage_objects',
+// 인자가 있는 함수는 맞는 인자로 부른다 — 틀리면 «없는 함수»(404)라 막혔는지 알 수 없다
+for (const [fn, body] of [
+  ['notify_emails', { p_kind: 'NEWCOMER' }],
+  ['my_permissions', {}],
+  ['purge_expired', {}],
+  ['orphan_storage_objects', {}],
 ]) {
-  const r = await req(`/rest/v1/rpc/${fn}`, { method: 'POST', body: {} });
-  check(`방문자: rpc ${fn} 막힘`, r.status >= 400, `HTTP ${r.status}`);
+  const r = await req(`/rest/v1/rpc/${fn}`, { method: 'POST', body });
+  check(`방문자: rpc ${fn} 막힘`, r.status >= 400 && r.status !== 404, `HTTP ${r.status}`);
 }
 {
   const r = await req(`/rest/v1/rpc/has_permission`, {
@@ -264,8 +265,24 @@ for (const t of ['newcomers', 'audit_log', 'group_permissions']) {
   check('권한 없음: 자기 정보 고치기 막힘', r.status >= 400, `HTTP ${r.status}`);
 }
 {
-  const r = await req(`/rest/v1/rpc/newcomer_notify_emails`, { ...L, method: 'POST', body: {} });
-  check('권한 없음: 알림 받을 사람 이메일 목록 막힘', r.status >= 400, `HTTP ${r.status}`);
+  const r = await req(`/rest/v1/rpc/notify_emails`, {
+    ...L,
+    method: 'POST',
+    body: { p_kind: 'NEWCOMER' },
+  });
+  check(
+    '권한 없음: 알림 받을 사람 이메일 목록 막힘',
+    r.status >= 400 && r.status !== 404,
+    `HTTP ${r.status}`
+  );
+}
+{
+  const r = await req(`/rest/v1/profiles?id=eq.${low.id}`, {
+    ...L,
+    method: 'PATCH',
+    body: { notify_kinds: ['NEWCOMER'], notify_email: 'x@example.com' },
+  });
+  check('권한 없음: 스스로 알림 메일 켜기 막힘', r.status >= 400, `HTTP ${r.status}`);
 }
 {
   const r = await req(`/rest/v1/rpc/my_permissions`, { ...L, method: 'POST', body: {} });

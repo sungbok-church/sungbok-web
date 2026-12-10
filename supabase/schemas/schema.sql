@@ -60,6 +60,8 @@ create type public.site_page_kind    as enum ('BUILTIN', 'VIDEO');
 -- (2026-12-08 점검 — 전에는 글자 칸 + check).
 create type public.pastor_role       as enum ('LEAD', 'EMERITUS');
 create type public.favicon_source    as enum ('LOGO', 'OWN');
+-- 알림 메일의 종류(ADR 0038) — 받을지는 사람마다 켠다(profiles.notify_kinds). 종류마다 필요한 권한은 notify_emails 가 정한다.
+create type public.notification_kind as enum ('NEWCOMER');
 
 -- ----------------------------------------------------------------------------
 -- id 생성 — uuid v7(RFC 9562). Postgres 18 의 내장 uuidv7() 이 Supabase 에 열리면 본문만
@@ -101,6 +103,9 @@ create table public.profiles (
   department           public.department_slug,
   is_active            boolean not null default true,
   must_change_password boolean not null default true,
+  -- 알림 메일(ADR 0038): 받을 주소(비우면 로그인 이메일) · 켠 알림(처음엔 모두 꺼짐 — 받을 사람이 적다, 2026-12-10 사용자)
+  notify_email         text check (notify_email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' and char_length(notify_email) <= 100),
+  notify_kinds         public.notification_kind[] not null default '{}',
   created_at           timestamptz not null default now(),
   created_by           uuid,
   updated_at           timestamptz not null default now(),
@@ -1147,7 +1152,7 @@ $$;
 -- 로그인한 사람의 권한으로 돈다(security invoker — 행 권한 · 지키는 규칙 · 감사 로그가 그대로). 화면을 연 뒤 다른 사람이
 -- 바꿨으면(updated_at · 그룹 소속 · 권한 표가 그때와 다르면) 아무것도 바꾸지 않고 null — 화면은 «다른 사람이 먼저 고쳤습니다».
 
--- 사용자 고치기: 이름 · 부서 · 사용 여부 + 그룹 소속. p_seen_group_ids 는 화면을 열었을 때의 그룹 목록.
+-- 사용자 고치기: 이름 · 부서 · 사용 여부 · 알림 메일 + 그룹 소속. p_seen_group_ids 는 화면을 열었을 때의 그룹 목록.
 -- 사용자 정보를 그룹보다 먼저 고친다 — guard_profiles 의 «관리할 수 있는 사람인가» 는 바꾸기 전 그룹으로 본다.
 create function public.save_user(
   p_id uuid,
@@ -1156,7 +1161,9 @@ create function public.save_user(
   p_department public.department_slug,
   p_is_active boolean,
   p_group_ids uuid[],
-  p_seen_group_ids uuid[]
+  p_seen_group_ids uuid[],
+  p_notify_email text,
+  p_notify_kinds public.notification_kind[]
 ) returns timestamptz
 language plpgsql
 set search_path = ''
@@ -1173,7 +1180,9 @@ begin
     return null;
   end if;
   update public.profiles
-     set name = p_name, department = p_department, is_active = p_is_active
+     set name = p_name, department = p_department, is_active = p_is_active,
+         notify_email = p_notify_email,
+         notify_kinds = array(select distinct k from unnest(coalesce(p_notify_kinds, '{}')) k order by k)
    where id = p_id and updated_at = p_updated_at
   returning updated_at into saved;
   if saved is null then
@@ -2698,16 +2707,22 @@ as $$
    limit p_limit
 $$;
 
--- 새가족 알림을 받을 사람(설계 6.11) — «새가족» 조회 권한이 있는 활성 사용자의 이메일. 서버 전용 키로만.
-create function public.newcomer_notify_emails() returns setof text
+-- 알림 메일을 받을 주소(ADR 0038) — 그 알림을 켠 활성 사용자 가운데 종류마다 필요한 메뉴 조회 권한이 있는 사람의 받을 주소
+-- (비웠으면 로그인 이메일). 권한을 빼거나 계정을 끄면 적어 둔 주소로도 가지 않는다. 서버 전용 키로만.
+-- 새 종류를 더하면 notification_kind 와 아래 case 에 한 줄씩(빠뜨리면 메뉴가 null 이라 아무에게도 가지 않는다).
+create function public.notify_emails(p_kind public.notification_kind) returns setof text
 language sql stable security definer
 set search_path = ''
 as $$
-  select p.email
+  select distinct coalesce(p.notify_email, p.email)
     from public.profiles p
    where p.is_active
-     and p.email <> ''
-     and private.user_has_permission(p.id, 'newcomers', 'READ')
+     and p_kind = any (p.notify_kinds)
+     and coalesce(p.notify_email, p.email) <> ''
+     and private.user_has_permission(
+           p.id,
+           case p_kind when 'NEWCOMER' then 'newcomers' end,
+           'READ')
 $$;
 
 -- ----------------------------------------------------------------------------
@@ -3263,7 +3278,7 @@ grant execute on function public.deletable(text, uuid[]) to authenticated;
 grant execute on function public.my_department_limit() to authenticated;
 grant execute on function public.actor_names(uuid[]) to authenticated;
 grant execute on function public.row_actor_names(text, text) to authenticated;
-grant execute on function public.save_user(uuid, timestamptz, text, public.department_slug, boolean, uuid[], uuid[]) to authenticated;
+grant execute on function public.save_user(uuid, timestamptz, text, public.department_slug, boolean, uuid[], uuid[], text, public.notification_kind[]) to authenticated;
 grant execute on function public.save_group(uuid, timestamptz, text, text, boolean, text[], text[]) to authenticated;
 grant execute on function public.create_group(text, text, text[]) to authenticated;
 grant execute on function public.save_department(public.department_slug, timestamptz, text, text, text, text, uuid, jsonb, jsonb, jsonb) to authenticated;
@@ -3278,7 +3293,7 @@ grant execute on function public.storage_usage() to authenticated;
 grant execute on function public.youtube_video_counts(text[]) to authenticated;
 grant execute on function public.purge_expired() to service_role;
 grant execute on function public.orphan_storage_objects(integer) to service_role;
-grant execute on function public.newcomer_notify_emails() to service_role;
+grant execute on function public.notify_emails(public.notification_kind) to service_role;
 grant execute on function public.claim_youtube_sync(text, interval) to service_role;
 grant execute on function public.replace_youtube_videos(text, jsonb, jsonb) to service_role;
 grant execute on function public.replace_channel_playlists(jsonb) to service_role;

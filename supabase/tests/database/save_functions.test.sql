@@ -47,7 +47,7 @@ select is(
   public.save_user(
     '00000000-0000-7000-8000-00000000a004',
     '2000-01-01T00:00:00Z', '옛 판으로 고침', null, true,
-    '{}', '{}'
+    '{}', '{}', null, '{}'
   ),
   null,
   'save_user: 화면을 연 뒤 다른 사람이 고쳤으면(updated_at 다름) 저장하지 않는다'
@@ -57,7 +57,7 @@ select is(
     '00000000-0000-7000-8000-00000000a004',
     (select updated_at from public.profiles where id = '00000000-0000-7000-8000-00000000a004'),
     '그룹이 바뀐 줄 모름', null, true,
-    '{}', '{00000000-0000-7000-8000-00000000b003}'
+    '{}', '{00000000-0000-7000-8000-00000000b003}', null, '{}'
   ),
   null,
   'save_user: 화면을 연 뒤 그룹 소속이 바뀌었으면 저장하지 않는다(남의 변경을 덮지 않게)'
@@ -67,7 +67,7 @@ select isnt(
     '00000000-0000-7000-8000-00000000a004',
     (select updated_at from public.profiles where id = '00000000-0000-7000-8000-00000000a004'),
     '새 이름', 'INFANT', true,
-    '{00000000-0000-7000-8000-00000000b003}', '{}'
+    '{00000000-0000-7000-8000-00000000b003}', '{}', null, '{}'
   ),
   null,
   'save_user: 사용자 정보와 그룹을 함께 저장하고 새 updated_at 을 돌려준다'
@@ -88,7 +88,7 @@ select throws_ok(
       (select updated_at from public.profiles where id = '00000000-0000-7000-8000-00000000a004'),
       '반쯤 저장되면 안 됨', 'INFANT', true,
       '{00000000-0000-7000-8000-00000000b003,00000000-0000-7000-8000-00000000b004}',
-      '{00000000-0000-7000-8000-00000000b003}'
+      '{00000000-0000-7000-8000-00000000b003}', null, '{}'
     )$$,
   '42501', null,
   'save_user: 내가 속하지 않은 그룹은 넣을 수 없다'
@@ -103,7 +103,7 @@ select isnt(
     '00000000-0000-7000-8000-00000000a004',
     (select updated_at from public.profiles where id = '00000000-0000-7000-8000-00000000a004'),
     '새 이름', 'INFANT', true,
-    '{}', '{00000000-0000-7000-8000-00000000b003}'
+    '{}', '{00000000-0000-7000-8000-00000000b003}', null, '{}'
   ),
   null,
   'save_user: 그룹을 빼는 것도 함께 저장한다'
@@ -111,6 +111,31 @@ select isnt(
 select ok(
   not exists (select 1 from public.user_groups where user_id = '00000000-0000-7000-8000-00000000a004'),
   'save_user: 뺀 그룹이 지워졌다'
+);
+select isnt(
+  public.save_user(
+    '00000000-0000-7000-8000-00000000a004',
+    (select updated_at from public.profiles where id = '00000000-0000-7000-8000-00000000a004'),
+    '새 이름', 'INFANT', true,
+    '{}', '{}', 'home@test.local', '{NEWCOMER,NEWCOMER}'
+  ),
+  null,
+  'save_user: 알림 메일(받을 주소 · 켠 알림)도 함께 저장한다'
+);
+select is(
+  (select notify_email || '/' || notify_kinds::text from public.profiles where id = '00000000-0000-7000-8000-00000000a004'),
+  'home@test.local/{NEWCOMER}',
+  'save_user: 받을 주소 · 켠 알림이 저장됐다(같은 종류는 한 번)'
+);
+select throws_ok(
+  $$select public.save_user(
+      '00000000-0000-7000-8000-00000000a004',
+      (select updated_at from public.profiles where id = '00000000-0000-7000-8000-00000000a004'),
+      '새 이름', 'INFANT', true,
+      '{}', '{}', 'not-mail', '{}'
+    )$$,
+  '23514', null,
+  'save_user: 받을 주소가 이메일 모양이 아니면 막는다'
 );
 reset role;
 
@@ -230,7 +255,7 @@ select ok(
 -- 방문자(anon)는 부를 수 없다
 set local role anon;
 select throws_ok(
-  $$select public.save_user('00000000-0000-7000-8000-00000000a004', now(), 'x', null, true, '{}', '{}')$$,
+  $$select public.save_user('00000000-0000-7000-8000-00000000a004', now(), 'x', null, true, '{}', '{}', null, '{}')$$,
   '42501', null, '방문자는 save_user 를 부를 수 없다'
 );
 select throws_ok(

@@ -11,6 +11,7 @@ import {
 } from './auditLabels';
 import { ACTION_LABELS } from './permissionMatrix';
 import { DEPARTMENTS } from './departments';
+import { NOTIFICATION_KINDS } from './notifications';
 import { WORSHIP_DAY_LABEL } from '@/domains/home/api/worshipSchedule';
 
 export type ChangeLine = { field: string; before: string; after: string };
@@ -47,6 +48,8 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   kind: { BUILTIN: '기본 페이지', VIDEO: '영상' },
   child_kinds: { BUILTIN: '기본 페이지', VIDEO: '영상' },
   area: { ADMIN: '관리자', SITE: '홈페이지' },
+  // 사용자의 알림 메일(ADR 0038)
+  notify_kinds: Object.fromEntries(NOTIFICATION_KINDS.map(n => [n.kind, n.label])),
 };
 
 /** 이름이 _at 으로 끝나도 날짜 없는 시각인 칸(예배 시각 «11:00:00») — «시:분» 으로 */
@@ -60,6 +63,9 @@ const EMPTY_LABELS: Record<string, string> = {
   department: '모든 부서',
   // 메뉴 이름을 비우면 기본 이름(default_label)을 쓴다
   label: '(기본 이름)',
+  // 알림 메일 — 받을 주소가 비면 로그인 이메일로, 켠 알림이 없으면 받지 않는다
+  notify_email: '(로그인 이메일)',
+  notify_kinds: '받지 않음',
 };
 
 /** 줄 목록 칸(새가족 안내의 절차 · 과정 · 섬기는 이들 · 양육·훈련 — jsonb)의 한 줄 — «제목(이름) — 설명». 없으면 JSON 그대로 */
@@ -113,7 +119,10 @@ const listItem = (o: Record<string, unknown>, names: NameLookup): string => {
 const show = (value: unknown, field = '', names: NameLookup = {}): string => {
   if (value === null || value === undefined) return EMPTY_LABELS[field] ?? '(없음)';
   if (typeof value === 'boolean') return value ? '예' : '아니오';
-  if (Array.isArray(value)) return value.map(v => show(v, field, names)).join(', ');
+  if (Array.isArray(value))
+    return value.length === 0 && EMPTY_LABELS[field]
+      ? EMPTY_LABELS[field]
+      : value.map(v => show(v, field, names)).join(', ');
   if (typeof value === 'object') return listItem(value as Record<string, unknown>, names);
   const text = String(value);
   if (REFERENCE_FIELDS.has(field)) return names[text] ?? text;

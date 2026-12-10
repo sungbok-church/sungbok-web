@@ -121,13 +121,28 @@ select lives_ok(
   '서버 전용 키로 주일광고를 고칠 수 있다'
 );
 select ok(
-  (select array_agg(e order by e) from public.newcomer_notify_emails() e)
-    @> array['a@test.local', 'n@test.local'],
-  '새가족 알림: «새가족» 조회 권한이 있는 사람(전체 관리 포함)'
+  not exists (select 1 from public.notify_emails('NEWCOMER') e where e like '%@test.local'),
+  '새가족 알림: 처음엔 아무도 받지 않는다(켠 사람만)'
+);
+reset role;
+-- a 전체 관리(받을 주소 따로) · n 새가족 조회 · c 권한 없음 · x 꺼진 계정 — 모두 켬
+update public.profiles set notify_kinds = '{NEWCOMER}'
+ where email in ('a@test.local', 'n@test.local', 'c@test.local', 'x@test.local');
+update public.profiles set notify_email = 'a-home@test.local' where email = 'a@test.local';
+set local role service_role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+select ok(
+  (select array_agg(e order by e) from public.notify_emails('NEWCOMER') e)
+    @> array['a-home@test.local', 'n@test.local'],
+  '새가족 알림: 켠 사람 가운데 «새가족» 조회 권한이 있는 사람(전체 관리 포함), 받을 주소가 있으면 그 주소로'
 );
 select ok(
-  not exists (select 1 from public.newcomer_notify_emails() e where e in ('c@test.local', 'x@test.local')),
-  '새가족 알림: 권한 없는 사람은 받지 않는다'
+  not exists (select 1 from public.notify_emails('NEWCOMER') e where e = 'a@test.local'),
+  '새가족 알림: 받을 주소를 적었으면 로그인 이메일로는 가지 않는다'
+);
+select ok(
+  not exists (select 1 from public.notify_emails('NEWCOMER') e where e in ('c@test.local', 'x@test.local')),
+  '새가족 알림: 켰어도 권한 없는 사람 · 꺼진 계정은 받지 않는다'
 );
 reset role;
 
@@ -174,6 +189,11 @@ select lives_ok(
 select throws_ok(
   $$update public.profiles set name = '바꿈' where id = '00000000-0000-7000-8000-00000000000f'$$,
   '42501', null, '사용자 수정 권한 없이 자기 이름은 못 바꾼다'
+);
+select throws_ok(
+  $$update public.profiles set notify_email = 'mine@test.local', notify_kinds = '{NEWCOMER}'
+     where id = '00000000-0000-7000-8000-00000000000f'$$,
+  '42501', null, '사용자 수정 권한 없이 자기 알림 메일(받을 주소 · 켜기)은 못 바꾼다'
 );
 select throws_ok(
   $$update public.profiles set must_change_password = true where id = '00000000-0000-7000-8000-00000000000f'$$,

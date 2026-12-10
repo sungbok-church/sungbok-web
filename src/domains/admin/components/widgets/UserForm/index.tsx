@@ -15,6 +15,7 @@ import {
 } from '@/domains/admin/hooks/useFormGuards';
 import { updateUser } from '@/domains/admin/api/actions/userActions';
 import type { GroupOption } from '@/domains/admin/lib/groupScope';
+import { NOTIFICATION_KINDS, type NotificationKind } from '@/domains/admin/lib/notifications';
 import { userUpdateSchema } from '@/domains/admin/lib/input/userInput';
 import {
   applyServerErrors,
@@ -41,6 +42,7 @@ import {
   FieldError,
   FieldGroup,
   FieldLabel,
+  FieldTitle,
 } from '@/shared/components/ui/field';
 import { useForm, useStore } from '@tanstack/react-form';
 import { useRef, useState } from 'react';
@@ -52,6 +54,10 @@ export type UserFormValues = {
   groupIds: string[];
   department: string;
   isActive: boolean;
+  /** 알림 받을 주소 — 빈 값이면 로그인 이메일 */
+  notifyEmail: string;
+  /** 켠 알림(처음엔 모두 꺼짐) */
+  notifyKinds: NotificationKind[];
 };
 
 interface Props {
@@ -84,7 +90,7 @@ const LIST = '/admin/users';
 const NAME_MAX = 50;
 
 /**
- * 사용자 수정 폼(설계 6.10 «화면 흐름 표준 › 등록 · 수정») — 넓은 화면은 두 카드(기본 정보 · 그룹)를 나란히,
+ * 사용자 수정 폼(설계 6.10 «화면 흐름 표준 › 등록 · 수정») — 넓은 화면은 카드(기본 정보 · 그룹 · 알림 메일)를 두 칸씩 나란히,
  * 칸 아래 도움말은 실수를 막는 것만(부서 고정 · «전체 관리» 잠금 · 내 그룹만),
  * 아래 고정 막대에 [취소] · [저장]. 사용 여부 · 비밀번호 초기화는 상세 화면에서 한다.
  * 등록은 단계로 나눈 화면이 따로 있다(UserCreateForm).
@@ -269,7 +275,7 @@ export const UserForm = ({
                             }
                           />
                           <FieldContent>
-                            <span className="font-medium">{g.name}</span>
+                            <FieldTitle>{g.name}</FieldTitle>
                             {/* 그룹 설명(값)은 있을 때만, 잠긴 «전체 관리» 는 왜 못 바꾸는지 */}
                             {(g.locked || g.description) && (
                               <FieldDescription>
@@ -287,6 +293,58 @@ export const UserForm = ({
                 </Field>
               )}
             </form.Field>
+          </CardContent>
+        </Card>
+
+        {/* 알림 메일(ADR 0038) — 종류마다 켜고(처음엔 꺼짐), 받을 주소는 모든 알림이 함께 쓴다 */}
+        <Card>
+          <CardHeader>
+            <CardTitle>알림 메일</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <FieldGroup>
+              <form.Field name="notifyKinds">
+                {field => (
+                  <Field>
+                    {NOTIFICATION_KINDS.map(n => (
+                      <FieldLabel key={n.kind} htmlFor={`notify-${n.kind}`}>
+                        <Field orientation="horizontal">
+                          <Checkbox
+                            id={`notify-${n.kind}`}
+                            checked={field.state.value.includes(n.kind)}
+                            onCheckedChange={next =>
+                              field.handleChange(
+                                next
+                                  ? [...field.state.value, n.kind]
+                                  : field.state.value.filter(k => k !== n.kind)
+                              )
+                            }
+                          />
+                          <FieldContent>
+                            <FieldTitle>{n.label}</FieldTitle>
+                            <FieldDescription>{n.hint}</FieldDescription>
+                          </FieldContent>
+                        </Field>
+                      </FieldLabel>
+                    ))}
+                    <FieldError errors={field.state.meta.errors} />
+                  </Field>
+                )}
+              </form.Field>
+              <form.Field name="notifyEmail">
+                {field => (
+                  <TextField
+                    field={field}
+                    id="user-notify-email"
+                    label="받을 이메일"
+                    type="email"
+                    maxLength={100}
+                    placeholder={initial.email}
+                    description="비우면 로그인 이메일로 받습니다."
+                  />
+                )}
+              </form.Field>
+            </FieldGroup>
           </CardContent>
         </Card>
       </div>

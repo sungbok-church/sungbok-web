@@ -44,7 +44,9 @@ const userEdit = async (params: Params) => {
     context.then(c => loadMyGroups(c.user.id)),
     supabase
       .from('profiles')
-      .select('id, name, email, department, is_active, updated_at, user_groups(group_id)')
+      .select(
+        'id, name, email, department, is_active, notify_email, notify_kinds, updated_at, user_groups(group_id)'
+      )
       .eq('id', id)
       .maybeSingle(),
     supabase.from('groups').select('id, name, description, is_system, is_active').order('name'),
@@ -73,6 +75,8 @@ const userEdit = async (params: Params) => {
           groupIds: memberOf,
           department: profile.department ?? '',
           isActive: profile.is_active,
+          notifyEmail: profile.notify_email ?? '',
+          notifyKinds: profile.notify_kinds,
         }}
         departmentLimit={departmentLimit ?? null}
         // 내 계정 — 내 그룹 · («전체 관리» 가 아니면) 담당 부서는 잠근다(DB 가 막는 것과 같게)

@@ -16,6 +16,7 @@ const m = vi.hoisted(() => ({
   /** 알림 직전에 본 «최근 10분 안의 다른 접수» 건수 */
   othersRecent: 0,
   othersQuery: vi.fn(),
+  rpc: vi.fn(),
 }));
 
 vi.mock('@/shared/api/mail.server', () => ({ sendMail: m.sendMail }));
@@ -71,7 +72,10 @@ vi.mock('@/shared/api/supabase/adminClient.server', () => ({
               },
             };
           },
-          rpc: async () => ({ data: m.emails, error: null }),
+          rpc: async (name: string, args: unknown) => (
+            m.rpc(name, args),
+            { data: m.emails, error: null }
+          ),
         }
       : null,
 }));
@@ -127,6 +131,8 @@ describe('submitNewcomer', () => {
       consent_version: '2026-11',
     });
     await deferred;
+    // 받을 사람은 «새가족 접수» 알림을 켠 사람(권한 · 받을 주소는 DB 가 고른다)
+    expect(m.rpc).toHaveBeenCalledWith('notify_emails', { p_kind: 'NEWCOMER' });
     const mail = m.sendMail.mock.calls[0][0];
     expect(mail.to).toEqual(['a@x.kr']);
     expect(mail.text).toContain('https://sungbok.or.kr/admin/newcomers');
