@@ -5,6 +5,7 @@
 //
 //   SUPABASE_URL=… SUPABASE_SECRET_KEY=… node scripts/import-missing-bulletins.mjs --dates=2026-11-22,2026-11-29          # 돌려 보기만
 //   SUPABASE_URL=… SUPABASE_SECRET_KEY=… node scripts/import-missing-bulletins.mjs --dates=2026-11-22,2026-11-29 --apply  # 넣는다
+//   [--posts=107,108]  예전 글번호(scripts/sync-old-site.mjs 가 넘긴다) — 없으면 게시판 목록 첫 쪽(최근 글)에서 찾는다
 //
 // 이미 있는 날짜는 건너뛴다(다시 돌려도 같다). 한 호의 그림을 모두 올린 뒤에 줄을 넣고, 줄을 넣다 실패하면 그 호의 묶음을 지운다
 // (올린 파일은 가리키는 줄이 없어 정리 작업이 8일 뒤 지운다).
@@ -66,9 +67,20 @@ const todo = dates.filter(d => !have.has(d));
 if (have.size) console.log(`이미 있음: ${[...have].join(' · ')}`);
 if (todo.length === 0) process.exit(0);
 
-// 예전 게시판의 최근 글에서 제목 «M월 D일 주보» 로 찾는다(목록 첫 쪽 — 최근 글)
-const list = await fetchText(`${OLD_SITE}/bbs/board.php?bo_table=0402`);
-const ids = [...new Set([...list.matchAll(/wr_id=(\d+)/g)].map(m => Number(m[1])))];
+// 예전 게시판의 글에서 제목 «M월 D일 주보» 로 찾는다 — 넘겨받은 글번호(--posts), 없으면 목록 첫 쪽(최근 글)
+const posts = (args.find(a => a.startsWith('--posts='))?.slice('--posts='.length) ?? '')
+  .split(',')
+  .filter(n => /^\d+$/.test(n))
+  .map(Number);
+const ids = posts.length
+  ? posts
+  : [
+      ...new Set(
+        [
+          ...(await fetchText(`${OLD_SITE}/bbs/board.php?bo_table=0402`)).matchAll(/wr_id=(\d+)/g),
+        ].map(m => Number(m[1]))
+      ),
+    ];
 const found = new Map();
 for (const id of ids) {
   const html = await fetchText(`${OLD_SITE}/bbs/board.php?bo_table=0402&wr_id=${id}`).catch(

@@ -13,21 +13,18 @@
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { join } from 'node:path';
 
 import { createClient } from '@supabase/supabase-js';
 import sharp from 'sharp';
 
 import { variantPath, variantTargets } from './lib/backfillVariants.mjs';
+import { MAX_PAGES, openPdf, renderPage } from './lib/pdfPages.mjs';
 import { sameShape, worthReplacing } from './lib/reimportOriginals.mjs';
 
 const args = process.argv.slice(2);
 const apply = args.includes('--apply');
 const BUCKET = 'media';
-const PAGE_EDGE = 2600; // PDF_PAGE_EDGE(관리자 화면)
-const MAX_PAGES = 60; // 관리자 화면이 PDF 에서 만드는 쪽 수 한도(MAX_RESOURCE_PAGES)
 const QUALITY = 90; // ZOOM_IMAGE_LIMITS.quality
 const VARIANT_QUALITY = 85; // IMAGE_QUALITY
 
@@ -38,37 +35,6 @@ if (!apiUrl || !adminKey) {
   process.exit(1);
 }
 const db = createClient(apiUrl, adminKey, { auth: { persistSession: false } });
-
-// PDF.js(Node 판) — 한글 CMap · 기본 글꼴은 라이브러리 폴더의 것(없으면 한글이 빠진다), 그리기는 PDF.js 가 쓰는 @napi-rs/canvas
-const require = createRequire(import.meta.url);
-const pdfjsDir = dirname(require.resolve('pdfjs-dist/package.json'));
-const pdfjs = await import(pathToFileURL(join(pdfjsDir, 'legacy/build/pdf.mjs')).href);
-const { createCanvas } = await import(
-  pathToFileURL(require.resolve('@napi-rs/canvas', { paths: [pdfjsDir] })).href
-);
-// 여는 일(loading task) — 다 쓰면 task.destroy() 로 닫는다(6.x 의 문서에는 destroy 가 없다)
-const openPdf = bytes =>
-  pdfjs.getDocument({
-    data: new Uint8Array(bytes),
-    cMapUrl: `${join(pdfjsDir, 'cmaps')}/`,
-    cMapPacked: true,
-    standardFontDataUrl: `${join(pdfjsDir, 'standard_fonts')}/`,
-    wasmUrl: `${join(pdfjsDir, 'wasm')}/`,
-  });
-
-/** 한 쪽을 긴 변 PAGE_EDGE 로 — 흰 바탕(투명한 곳이 검게 되지 않게), PNG 로 */
-const renderPage = async (doc, n) => {
-  const page = await doc.getPage(n);
-  const base = page.getViewport({ scale: 1 });
-  const viewport = page.getViewport({ scale: PAGE_EDGE / Math.max(base.width, base.height) });
-  const canvas = createCanvas(Math.round(viewport.width), Math.round(viewport.height));
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  await page.render({ canvasContext: ctx, canvas, viewport }).promise;
-  page.cleanup();
-  return { width: canvas.width, height: canvas.height, png: canvas.toBuffer('image/png') };
-};
 
 // uuid v7 — 관리자 화면(fileUpload.uuidV7) · DB(private.uuid_v7)와 같은 모양
 const uuidV7 = () => {
