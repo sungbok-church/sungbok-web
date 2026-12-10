@@ -3321,7 +3321,7 @@ grant select, update (motto_eyebrow, motto_text, motto_accent, motto_verse, stri
                       youth_title, youth_channel_label, youth_channel_href, youth_when)
   on public.home_page to authenticated;
 grant select, update (bg_list_id, eyebrow, heading, lead, steps, weeks) on public.newcomer_guide to authenticated;
-grant select, update (address, address_detail, phone, phone_hours, email, parking, transit)
+grant select, update (address, address_detail, phone, phone_hours, fax, email, parking, transit)
   on public.church_location to authenticated;
 -- 직분(role)은 바꾸지 못한다(주소 · 화면의 기준)
 grant select, update (name, photo_list_id, sign_list_id, salutation, headline, greeting) on public.pastors to authenticated;

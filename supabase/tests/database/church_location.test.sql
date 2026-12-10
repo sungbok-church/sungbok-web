@@ -67,6 +67,13 @@ select is((select phone from public.church_location), '02-2245-5840', '조회만
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-7000-8000-00000000e011","role":"authenticated"}', true);
 update public.church_location set phone = '02-000-0000';
+-- 저장은 늘 모든 칸을 함께 보낸다(saveChurchLocation) — 칸 하나라도 GRANT 에서 빠지면 저장 전체가 42501 로 막힌다
+select lives_ok(
+  $$update public.church_location set address = address, address_detail = address_detail, phone = phone,
+      phone_hours = phone_hours, fax = '02-000-0001', email = email, parking = parking, transit = transit$$,
+  '수정 권한이면 저장하는 칸을 모두 고칠 수 있다(팩스 포함)'
+);
+select is((select fax from public.church_location), '02-000-0001', '관리자 화면이 팩스를 읽는다(로그인한 사람)');
 select throws_ok($$update public.church_location set created_by = null$$, '42501', null, '기록 칸은 고칠 수 없다(칸 단위 GRANT)');
 reset role;
 select is((select phone from public.church_location), '02-000-0000', '«찾아오시는 길» 수정 권한이면 고친다');
