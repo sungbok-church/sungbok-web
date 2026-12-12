@@ -12,6 +12,7 @@ import { cn } from '@/shared/lib/utils';
 import { ChevronRight, Maximize2, Search, X } from 'lucide-react';
 import { getSmoothScroller } from '@/shared/lib/smoothScroll';
 import { Photo } from '@/shared/components/features/Photo';
+import { useOnHide } from '@/shared/lib/hooks/useOnHide';
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useKeptState } from '@/shared/lib/hooks/useKeptState';
 
@@ -66,11 +67,19 @@ export const AlbumPage = ({ albums, album: loaded, basePath }: Props) => {
     null
   );
   const waiting = openWhenLoaded !== null && openWhenLoaded === album?.id && !images;
-  // 기다리던 앨범이 도착하면(Next 가 숨겨 둔 화면이 다시 보일 때도) 뷰어가 열린 것으로 — 닫으면 기다림 표시도 지운다.
+  // 기다리던 앨범이 도착하면(Next 가 숨겨 둔 화면이 다시 보일 때도) 뷰어가 열린 것으로 — 다 열리면 «열림» 으로 넘기고 기다림 표시를
+  // 지운다(남겨 두면 다른 화면에 갔다 돌아올 때 다시 열린다). 닫으면 기다림 표시도 지운다.
   // 기다리는 사이 분류 · 검색을 바꿔 그 앨범이 걸러졌으면 열지 않는다(보이는 다른 앨범의 제목으로 열리지 않게)
   const arrived =
     openWhenLoaded !== null && loaded?.id === openWhenLoaded && album?.id === loaded.id;
   const viewerShown = viewerOpen || arrived;
+  const onViewerOpened = (open: boolean) => {
+    if (!open || !arrived) return;
+    setViewerOpen(true);
+    setOpenWhenLoaded(null);
+  };
+  // 다른 화면으로 가면(Next 가 이 화면을 숨겨 둔다) 닫는다 — 돌아왔을 때 크게 보기가 열린 채 화면을 덮지 않게(2026-12-12)
+  const viewerRound = useOnHide(() => setViewerOpen(false));
   const onViewerOpenChange = (open: boolean) => {
     setViewerOpen(open);
     if (!open) setOpenWhenLoaded(null);
@@ -312,7 +321,9 @@ export const AlbumPage = ({ albums, album: loaded, basePath }: Props) => {
                 </button>
               </div>
               <ImageViewer
+                key={viewerRound}
                 open={viewerShown}
+                onOpenChangeComplete={onViewerOpened}
                 onOpenChange={onViewerOpenChange}
                 title={album.title}
                 images={images ?? [album.cover]}

@@ -1,6 +1,7 @@
 import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
 import { PageHeader } from '@/domains/admin/components/features/PageHeader';
+import { ResetAfterSave } from '@/domains/admin/components/features/ResetAfterSave';
 import { FormScreenSkeleton } from '@/domains/admin/components/features/ScreenSkeleton';
 import { HomeHeroForm } from '@/domains/admin/components/widgets/HomeHeroForm';
 
@@ -17,22 +18,25 @@ const newScreen = async () => {
   return (
     <>
       <PageHeader title="새 첫 화면 모습" />
-      <HomeHeroForm
-        userId={ctx.user.id}
-        heroId={null}
-        isDefault={false}
-        updatedAt=""
-        cancelHref="/admin/home-hero"
-        initial={{
-          name: '',
-          periodOn: false,
-          showFrom: '',
-          showUntil: '',
-          kind: 'PHOTO',
-          photo: [],
-          video: '',
-        }}
-      />
+      {/* 만든 뒤 떠나면 다음에 올 때 빈 폼(ResetAfterSave) */}
+      <ResetAfterSave>
+        <HomeHeroForm
+          userId={ctx.user.id}
+          heroId={null}
+          isDefault={false}
+          updatedAt=""
+          cancelHref="/admin/home-hero"
+          initial={{
+            name: '',
+            periodOn: false,
+            showFrom: '',
+            showUntil: '',
+            kind: 'PHOTO',
+            photo: [],
+            video: '',
+          }}
+        />
+      </ResetAfterSave>
     </>
   );
 };

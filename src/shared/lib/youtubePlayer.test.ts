@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createPlayer, type YTPlayer } from './youtubePlayer';
+import { createPlayer, pauseEmbed, type YTPlayer } from './youtubePlayer';
 
 type PlayerCfg = {
   videoId?: string;
@@ -75,5 +75,22 @@ describe('createPlayer', () => {
     early();
     await flush();
     expect(created).toHaveLength(1);
+  });
+});
+
+describe('pauseEmbed — 임베드(enablejsapi=1)에 멈춤 명령', () => {
+  it('iframe 창에 pauseVideo 명령을 보낸다', () => {
+    const postMessage = vi.fn();
+    const frame = { contentWindow: { postMessage } } as unknown as HTMLIFrameElement;
+    pauseEmbed(frame);
+    expect(postMessage).toHaveBeenCalledWith(
+      JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }),
+      '*'
+    );
+  });
+
+  it('iframe 이 없거나 창이 없으면 아무 일도 하지 않는다', () => {
+    expect(() => pauseEmbed(null)).not.toThrow();
+    expect(() => pauseEmbed({ contentWindow: null } as unknown as HTMLIFrameElement)).not.toThrow();
   });
 });

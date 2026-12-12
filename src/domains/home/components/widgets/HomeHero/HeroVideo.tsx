@@ -91,8 +91,11 @@ export const HeroVideo = ({
   const holder = useRef<HTMLDivElement>(null);
   const player = useRef<{ playVideo(): void; pauseVideo(): void } | null>(null);
   const [playing, setPlaying] = useState(false);
-  const [paused, setPaused] = useState(false);
-  const pausedRef = useRef(false);
+  // 사람이 멈춘 영상(id) — 다른 영상이면 멈춤이 아니다. 플레이어를 새로 만들어도(다른 화면에 갔다 돌아옴 — Next 가 홈을 숨겨
+  // 두었다 다시 보이면 효과가 다시 돈다) 멈춤을 지킨다: 예전에는 정리할 때 풀어 돌아오면 다시 자동재생됐다(2026-12-12, WCAG 2.2.2)
+  const [pausedId, setPausedId] = useState<string | null>(null);
+  const paused = pausedId === videoId;
+  const pausedRef = useRef<string | null>(null);
   // 마지막으로 본 화면 안/밖 — 플레이어가 준비되기 전에 지나쳐 내려갔으면 준비되자마자 멈춘다
   const visibleRef = useRef(true);
   const enabled = useHeroVideoEnabled();
@@ -114,7 +117,7 @@ export const HeroVideo = ({
         (wrap.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) ?? true);
       if (next === shown) return;
       shown = next;
-      if (!player.current || pausedRef.current) return;
+      if (!player.current || pausedRef.current === videoId) return;
       if (next) player.current.playVideo();
       else player.current.pauseVideo();
     };
@@ -138,7 +141,7 @@ export const HeroVideo = ({
         onStateChange: state => {
           if (state !== 1) return;
           // 자동재생이 준비 때의 멈춤을 무시하고 시작하는 경우가 있다 — 보이지 않거나 사람이 멈췄으면 다시 멈춘다
-          if (pausedRef.current || shown === false) player.current?.pauseVideo();
+          if (pausedRef.current === videoId || shown === false) player.current?.pauseVideo();
           if (!timer) timer = setTimeout(() => setPlaying(true), revealDelayMs);
         },
       });
@@ -158,9 +161,6 @@ export const HeroVideo = ({
       io?.disconnect();
       destroy();
       player.current = null;
-      // 플레이어를 새로 만들면 처음 상태로(멈춘 채 단추가 사라져 다시 틀 수 없게 되지 않게)
-      pausedRef.current = false;
-      setPaused(false);
       setPlaying(false);
     };
   }, [videoId, revealDelayMs, enabled]);
@@ -172,8 +172,8 @@ export const HeroVideo = ({
 
   const toggle = () => {
     const next = !paused;
-    pausedRef.current = next;
-    setPaused(next);
+    pausedRef.current = next ? videoId : null;
+    setPausedId(next ? videoId : null);
     if (next) player.current?.pauseVideo();
     else player.current?.playVideo();
   };

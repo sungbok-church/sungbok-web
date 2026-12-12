@@ -47,6 +47,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { ArrowDownIcon, ArrowUpIcon, GripVerticalIcon, LockIcon, Trash2Icon } from 'lucide-react';
 import { IntentLink } from '@/domains/admin/components/features/IntentLink';
 import { useRouter } from 'next/navigation';
+import { useOnHide } from '@/shared/lib/hooks/useOnHide';
 import { type ReactNode, useEffect, useId, useOptimistic, useRef, useState } from 'react';
 
 import { SORT_INSTRUCTIONS, sortAnnouncements } from './sortAnnouncements';
@@ -153,6 +154,7 @@ export const SortableRows = ({
   const ordered = ids.flatMap(id => byId.get(id) ?? []);
   // [삭제] 의 확인 창은 표에 하나 — 줄 안에 두면 지운 줄과 함께 사라져 포커스가 갈 곳을 잃는다
   const [deleting, setDeleting] = useState<SortableRow | null>(null);
+  useOnHide(() => setDeleting(null)); // 창은 ConfirmAction 이 닫힌 채 새로 만든다
   const remove = ACTIONS[kind].remove;
   const tableRef = useRef<HTMLDivElement>(null);
   // 지운 뒤 포커스를 둘 줄(바로 아래, 없으면 위) — 지운 줄이 표에서 빠진 뒤 그 줄의 첫 조작 요소로 옮긴다(없으면 표)

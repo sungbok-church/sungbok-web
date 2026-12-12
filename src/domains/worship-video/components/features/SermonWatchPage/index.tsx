@@ -69,15 +69,19 @@ const WatchView = ({
   const series = useMemo(() => buildChips(sermons, 'series', chipOrder), [sermons, chipOrder]);
   const { older, newer } = neighbors(sermons, current.id, profile.flat);
 
+  // 한 번만 맞춘다 — 다른 화면에 갔다 돌아오면(Next 가 숨겨 둔 이 화면을 다시 보인다) 효과가 다시 돌아, 읽던 자리에서
+  // 위로 끌려 올라갔다(2026-12-12)
+  const aligned = useRef(false);
   // 눌러서 넘어왔으면 플레이어부터 «이전 · 목록 · 다음» 까지 한 화면에 들어오게 맞춘다 — 서브페이지 머리(제목·메뉴)가 커서
   // 노트북 화면에서는 플레이어 아래가 잘린다. 주소로 바로 들어온 경우는 맨 위 그대로 둔다.
   useEffect(() => {
-    if (!arrivedToPlay) return;
+    if (!arrivedToPlay || aligned.current) return;
     // 재는 건 다음 프레임 — 페이지가 바뀐 뒤의 스크롤 위치(Next 가 맞춘다)가 자리 잡은 뒤에
     const frame = requestAnimationFrame(() => {
       const player = playerRef.current;
       const nav = navRef.current;
       if (!player || !nav) return;
+      aligned.current = true;
       // 고정 헤더 여백은 전역 scroll-padding-top(globals.css)을 읽어 쓴다 — 홈 앵커와 같은 기준
       const offset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
       const top = player.getBoundingClientRect().top;

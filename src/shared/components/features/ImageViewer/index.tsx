@@ -40,6 +40,8 @@ export type ViewerSpread = {
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** 열림 · 닫힘이 끝난 뒤(애니메이션까지) */
+  onOpenChangeComplete?: (open: boolean) => void;
   title: string;
   images: readonly ViewerImage[];
   /** 보고 있는 장(0 부터) — 부르는 쪽이 들고 있다(닫아도 본문 화면이 같은 장에 있다) */
@@ -76,6 +78,7 @@ const AREA_PAD = 8;
 export const ImageViewer = ({
   open,
   onOpenChange,
+  onOpenChangeComplete,
   title,
   images,
   index,
@@ -246,7 +249,11 @@ export const ImageViewer = ({
   );
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <Dialog.Root
+      open={open}
+      onOpenChange={onOpenChange}
+      onOpenChangeComplete={onOpenChangeComplete}
+    >
       <Dialog.Portal>
         <Dialog.Backdrop
           data-lenis-prevent

@@ -49,6 +49,7 @@ import {
   HistoryIcon,
   RotateCcwIcon,
 } from 'lucide-react';
+import { useOnHide } from '@/shared/lib/hooks/useOnHide';
 import { useEffect, useEffectEvent, useRef, useState, useTransition } from 'react';
 
 type Loaded = {
@@ -116,6 +117,7 @@ export const HistorySheet = ({ subject, open: openProp, onOpenChange, ...target 
   const [ownOpen, setOwnOpen] = useState(false);
   const open = openProp ?? ownOpen;
   const setOpen = onOpenChange ?? setOwnOpen;
+  const round = useOnHide(() => setOwnOpen(false)); // 밖에서 여는 창은 연 쪽이 닫는다
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<HistoryFilter>(NO_FILTER);
@@ -161,7 +163,7 @@ export const HistorySheet = ({ subject, open: openProp, onOpenChange, ...target 
   };
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
+    <Sheet key={round} open={open} onOpenChange={setOpen}>
       {openProp === undefined && (
         <SheetTrigger render={<Button variant="outline" />}>
           <HistoryIcon data-icon="inline-start" />

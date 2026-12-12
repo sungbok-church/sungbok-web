@@ -10,6 +10,7 @@
 //   · 저장 성공 뒤(finish) — 보관을 지우고, 폼을 저장한 값으로 맞추고(나가기 확인이 풀리게), 다른 화면으로
 // 사용자 · 그룹 · 새 사용자 · 새 그룹 · 새가족 · 로고 · 예배 시간표 폼은 저장 모양이 달라(권한 묶음 · 단계 · 보관 없음) 쓰지 않는다.
 import { clearAllSubmitErrors } from '@/domains/admin/components/features/AdminForm';
+import { useResetAfterSave } from '@/domains/admin/components/features/ResetAfterSave';
 import { changedFields } from '@/domains/admin/lib/draftChanges';
 import { type AnyFormApi, useStore } from '@tanstack/react-form';
 import { useRef, useState } from 'react';
@@ -45,6 +46,7 @@ export const useContentFormLifecycle = <V extends Record<string, unknown>>({
   requireChange,
 }: Options<V>) => {
   const navigate = useAdminNavigate();
+  const markSaved = useResetAfterSave();
   const values = useStore(form.store, s => s.values) as V;
   const dirty = useStore(form.store, s => s.isDirty);
   const isSubmitting = useStore(form.store, s => s.isSubmitting);
@@ -84,12 +86,16 @@ export const useContentFormLifecycle = <V extends Record<string, unknown>>({
   };
   useSaveShortcut(saveAsIs);
 
-  /** 저장 성공 뒤 — 보관을 지우고, 폼을 저장한 값으로 맞춘 뒤(나가기 확인이 풀린다) 옮긴다. 옮기는 동안 다시 보내지 않는다 */
+  /**
+   * 저장 성공 뒤 — 보관을 지우고, 폼을 저장한 값으로 맞춘 뒤(나가기 확인이 풀린다) 옮긴다. 옮기는 동안 다시 보내지 않는다.
+   * 새로 만들기 화면은 떠나면 다음에 올 때 빈 폼으로 시작한다(ResetAfterSave — 숨겨 둔 화면에 «다시 보내지 않음» 이 남지 않게)
+   */
   const finish = (saved: V, href: string) => {
     draft.clear();
     form.reset(saved);
     done.current = true;
     setFinished(true);
+    markSaved();
     navigate(href);
   };
 

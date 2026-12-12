@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { act, renderHook, waitFor } from '@testing-library/react';
-import { useState } from 'react';
+import { act, render, renderHook, waitFor } from '@testing-library/react';
+import { Activity, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_IMAGE_LIMITS, ZOOM_IMAGE_LIMITS } from '../lib/fileUpload';
@@ -335,5 +335,66 @@ describe('useFileUploads — 올리는 중에 칸이 바뀌면', () => {
     await act(async () => release());
     await new Promise(r => setTimeout(r, 0));
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('올리는 중에 화면이 숨겨지면(다른 화면 — Activity) 돌아왔을 때 멈춘 줄로 남아 [다시 올리기] 가 되고 저장을 막지 않는다', async () => {
+    // 첫 PUT 은 숨긴 뒤에 끝낸다 — 늦게 온 옛 결과는 붙지 않고 진행 표시도 바꾸지 않는다
+    let finishOld!: () => void;
+    let oldProgress!: (n: number) => void;
+    const putFile = vi.fn<UploadDeps['putFile']>(
+      (_r, p) =>
+        new Promise<void>(resolve => {
+          oldProgress = p;
+          finishOld = resolve;
+        })
+    );
+    const deps = makeDeps({ putFile });
+    let api!: ReturnType<typeof useFileUploads> & { value: FileItem[] };
+    const Probe = () => {
+      const [value, setValue] = useState<FileItem[]>([]);
+      api = {
+        value,
+        ...useFileUploads({
+          menuKey: 'bulletin',
+          kinds: ['IMAGE'],
+          value,
+          onChange: setValue,
+          deps,
+        }),
+      };
+      return null;
+    };
+    const Screen = ({ mode }: { mode: 'visible' | 'hidden' }) => (
+      <Activity mode={mode}>
+        <Probe />
+      </Activity>
+    );
+    const { rerender } = render(<Screen mode="visible" />);
+    act(() => {
+      api.add([img('1.jpg')]);
+    });
+    await waitFor(() => expect(putFile).toHaveBeenCalled());
+    expect(api.busy).toBe(true);
+    act(() => rerender(<Screen mode="hidden" />));
+    act(() => rerender(<Screen mode="visible" />));
+    expect(api.busy).toBe(false);
+    expect(api.pending).toEqual([
+      expect.objectContaining({ retryable: true, error: expect.any(String) }),
+    ]);
+    const stopped = api.pending[0];
+    await act(async () => {
+      oldProgress(0.7);
+      finishOld();
+    });
+    expect(api.value).toEqual([]);
+    expect(api.pending).toEqual([stopped]);
+
+    // 다시 올리면 끝까지 간다
+    putFile.mockImplementation(async (_r: unknown, p: (n: number) => void) => p(1));
+    act(() => {
+      api.retry(api.pending[0].key);
+    });
+    await waitFor(() => expect(api.value).toHaveLength(1));
+    expect(api.pending).toEqual([]);
   });
 });

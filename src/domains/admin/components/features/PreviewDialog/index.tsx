@@ -10,6 +10,7 @@ import type { PreviewPayload } from '@/domains/admin/lib/preview';
 import { Button } from '@/shared/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/shared/components/ui/dialog';
 import { EyeIcon } from 'lucide-react';
+import { useOnHide } from '@/shared/lib/hooks/useOnHide';
 import { useState } from 'react';
 
 /**
@@ -27,10 +28,11 @@ export const PreviewDialog = ({
 }) => {
   const [open, setOpen] = useState(false);
   const [width, setWidth] = useState<PreviewWidth>('pc');
+  const round = useOnHide(() => setOpen(false));
   const px = previewPx(width);
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog key={round} open={open} onOpenChange={setOpen}>
       <DialogTrigger
         render={<Button type="button" variant="outline" disabled={disabled || !payload} />}
       >

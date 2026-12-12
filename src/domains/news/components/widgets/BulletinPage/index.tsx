@@ -22,6 +22,7 @@ import { cn } from '@/shared/lib/utils';
 import { BookOpen, ChevronDown, ChevronRight, Maximize2, X } from 'lucide-react';
 import { Photo } from '@/shared/components/features/Photo';
 import { Dialog } from '@base-ui/react/dialog';
+import { useOnHide } from '@/shared/lib/hooks/useOnHide';
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useKeptState } from '@/shared/lib/hooks/useKeptState';
 
@@ -95,6 +96,11 @@ export const BulletinPage = ({ issues, issue, basePath }: Props) => {
   const rootRef = useRef<HTMLElement>(null);
   const [viewerOpen, setViewerOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  // 다른 화면으로 가면(Next 가 이 화면을 숨겨 둔다) 닫는다 — 돌아왔을 때 크게 보기가 열린 채 화면을 덮지 않게(2026-12-12)
+  const round = useOnHide(() => {
+    setViewerOpen(false);
+    setPickerOpen(false);
+  });
   const narrow = useMediaQuery(NARROW);
   const railId = useId();
   const pickerTriggerRef = useRef<HTMLButtonElement>(null);
@@ -368,7 +374,7 @@ export const BulletinPage = ({ issues, issue, basePath }: Props) => {
       </div>
 
       {/* 휴대폰 바텀시트 — 연도 탭 + 월별 목록. 고르면 닫히고 포커스는 연 버튼으로 돌아간다(Base UI Dialog) */}
-      <Dialog.Root open={pickerOpen} onOpenChange={setPickerOpen}>
+      <Dialog.Root key={`picker-${round}`} open={pickerOpen} onOpenChange={setPickerOpen}>
         <Dialog.Portal>
           <Dialog.Backdrop
             data-lenis-prevent
@@ -437,6 +443,7 @@ export const BulletinPage = ({ issues, issue, basePath }: Props) => {
       </Dialog.Root>
 
       <ImageViewer
+        key={`viewer-${round}`}
         open={viewerOpen}
         onOpenChange={setViewerOpen}
         title={`${longDate} 주보`}

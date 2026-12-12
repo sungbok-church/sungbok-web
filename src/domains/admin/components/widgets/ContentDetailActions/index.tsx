@@ -47,7 +47,8 @@ import {
   Trash2Icon,
   TrashIcon,
 } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { useOnHide } from '@/shared/lib/hooks/useOnHide';
+import { Fragment, type ReactNode, useState } from 'react';
 import { can, type Permission, type PermissionAction } from '@/domains/admin/lib/adminNav';
 
 type Id = { id: string };
@@ -133,6 +134,7 @@ export const ContentDetailActions = ({
   const canHistory = allowed('HISTORY');
   const navigate = useAdminNavigate();
   const [dialog, setDialog] = useState<'trash' | 'purge' | 'history' | null>(null);
+  const round = useOnHide(() => setDialog(null));
   const { pending, run } = useAdminAction();
   const openChange = (which: typeof dialog) => (open: boolean) => setDialog(open ? which : null);
   const restore = () => run(() => k.restore({ id }));
@@ -143,7 +145,7 @@ export const ContentDetailActions = ({
   const hasMenu = menuTrash || menuRestore || menuPurge || canHistory;
 
   return (
-    <>
+    <Fragment key={round}>
       {canCreate && !trashed && (
         <Button
           variant="outline"
@@ -238,6 +240,6 @@ export const ContentDetailActions = ({
           onOpenChange={openChange('history')}
         />
       )}
-    </>
+    </Fragment>
   );
 };

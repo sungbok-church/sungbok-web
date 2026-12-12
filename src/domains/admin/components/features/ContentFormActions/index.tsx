@@ -4,6 +4,7 @@ import { FormActions } from '@/domains/admin/components/features/AdminForm';
 import { ConfirmAction } from '@/domains/admin/components/features/ConfirmAction';
 import type { ActionResult } from '@/domains/admin/lib/actionResult';
 import { Button } from '@/shared/components/ui/button';
+import { useOnHide } from '@/shared/lib/hooks/useOnHide';
 import { type ReactNode, useState } from 'react';
 
 type Status = 'DRAFT' | 'PUBLISHED';
@@ -38,6 +39,7 @@ export const ContentFormActions = ({
   onUnpublish: () => Promise<ActionResult<unknown>>;
 }) => {
   const [confirmUnpublish, setConfirmUnpublish] = useState(false);
+  useOnHide(() => setConfirmUnpublish(false)); // 창은 ConfirmAction 이 닫힌 채 새로 만든다
   const published = current === 'PUBLISHED';
   return (
     <>

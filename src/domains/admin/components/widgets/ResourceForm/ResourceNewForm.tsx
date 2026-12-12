@@ -2,6 +2,7 @@
 
 import type { ResourceSectionKey } from '@/domains/admin/lib/resourceSection';
 import { RESOURCE_SECTION_KEYS } from '@/domains/admin/lib/resourceSection';
+import { ResetAfterSave } from '@/domains/admin/components/features/ResetAfterSave';
 import { useArrived } from '@/domains/admin/hooks/useArrived';
 
 import { ResourceForm } from './index';
@@ -34,12 +35,14 @@ const INITIAL = {
 export const ResourceNewForm = ({ data }: { data: Promise<ResourceNewData> }) => {
   const loaded = useArrived(data);
   return (
-    <ResourceForm
-      pending={!loaded}
-      userId={loaded?.userId ?? ''}
-      seriesBySection={loaded?.seriesBySection ?? NO_SERIES}
-      canAddSeries={loaded?.canAddSeries ?? false}
-      initial={INITIAL}
-    />
+    <ResetAfterSave>
+      <ResourceForm
+        pending={!loaded}
+        userId={loaded?.userId ?? ''}
+        seriesBySection={loaded?.seriesBySection ?? NO_SERIES}
+        canAddSeries={loaded?.canAddSeries ?? false}
+        initial={INITIAL}
+      />
+    </ResetAfterSave>
   );
 };

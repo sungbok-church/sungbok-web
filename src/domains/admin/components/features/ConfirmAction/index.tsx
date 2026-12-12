@@ -15,6 +15,7 @@ import {
   AlertDialogTrigger,
 } from '@/shared/components/ui/alert-dialog';
 import { Spinner } from '@/shared/components/ui/spinner';
+import { useOnHide } from '@/shared/lib/hooks/useOnHide';
 import { type ReactElement, type RefObject, useState } from 'react';
 
 export type ConfirmKind =
@@ -127,6 +128,7 @@ export const ConfirmAction = ({
   ...controlled
 }: Props) => {
   const [ownOpen, setOwnOpen] = useState(false);
+  const round = useOnHide(() => setOwnOpen(false)); // 밖에서 여는 창은 연 쪽이 닫는다
   const open = controlled.open ?? ownOpen;
   const setOpen = controlled.onOpenChange ?? setOwnOpen;
   const { pending, run } = useAdminAction();
@@ -143,7 +145,7 @@ export const ConfirmAction = ({
     );
 
   return (
-    <AlertDialog open={open} onOpenChange={setOpen}>
+    <AlertDialog key={round} open={open} onOpenChange={setOpen}>
       {trigger && <AlertDialogTrigger render={trigger} />}
       <AlertDialogContent finalFocus={finalFocus}>
         <AlertDialogHeader>

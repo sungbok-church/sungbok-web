@@ -14,6 +14,7 @@ import {
 } from '@/shared/components/ui/dropdown-menu';
 import { EllipsisIcon, PencilIcon, Trash2Icon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { useOnHide } from '@/shared/lib/hooks/useOnHide';
 import { useRef, useState } from 'react';
 
 /**
@@ -37,6 +38,7 @@ export const VideoMenuRowActions = ({
   const navigate = useAdminNavigate();
   const router = useRouter();
   const [confirm, setConfirm] = useState(false);
+  const round = useOnHide(() => setConfirm(false));
   const trigger = useRef<HTMLButtonElement>(null);
   const afterDelete = useRef<HTMLElement | null>(null);
   // 지운 뒤 포커스 — 아래 줄(없으면 위 줄)의 «⋯» 나 첫 링크 · 단추
@@ -50,7 +52,7 @@ export const VideoMenuRowActions = ({
   };
   const editHref = `/admin/menus/video/${id}/edit${from ? `?from=${from}` : ''}`;
   return (
-    <span className="inline-flex">
+    <span key={round} className="inline-flex">
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger
           render={

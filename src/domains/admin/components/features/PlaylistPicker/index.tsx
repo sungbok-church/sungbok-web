@@ -12,6 +12,7 @@ import {
 } from '@/shared/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/components/ui/popover';
 import { Separator } from '@/shared/components/ui/separator';
+import { useOnHide } from '@/shared/lib/hooks/useOnHide';
 import { PlusIcon } from 'lucide-react';
 import { useState } from 'react';
 
@@ -36,8 +37,9 @@ export const PlaylistPicker = ({
   disabled?: boolean;
 }) => {
   const [open, setOpen] = useState(false);
+  const round = useOnHide(() => setOpen(false));
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover key={round} open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         render={<Button id={id} type="button" variant="outline" disabled={disabled} />}
       >

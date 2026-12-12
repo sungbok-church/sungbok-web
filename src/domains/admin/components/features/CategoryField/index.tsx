@@ -25,6 +25,7 @@ import {
 import { Spinner } from '@/shared/components/ui/spinner';
 import { PlusIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { useOnHide } from '@/shared/lib/hooks/useOnHide';
 import { type ComponentProps, useEffect, useRef, useState } from 'react';
 
 type Option = { value: string; label: string };
@@ -58,6 +59,7 @@ export const CategoryField = ({
   const { pending, run } = useAdminAction();
   const [open, setOpen] = useState(false);
   const [label, setLabel] = useState('');
+  const round = useOnHide(() => setOpen(false));
   // 더한 분류의 이름 — 다시 읽은 선택지에 나타나면 골라 둔다
   const added = useRef<string | null>(null);
 
@@ -108,7 +110,7 @@ export const CategoryField = ({
           </SelectContent>
         </Select>
         {canAdd && (
-          <Dialog open={open} onOpenChange={setOpen}>
+          <Dialog key={round} open={open} onOpenChange={setOpen}>
             <DialogTrigger render={<Button type="button" variant="outline" />}>
               <PlusIcon data-icon="inline-start" />새 {fieldLabel}
             </DialogTrigger>

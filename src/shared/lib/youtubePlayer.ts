@@ -40,7 +40,7 @@ type YTNamespace = {
         onStateChange?: (e: { data: number; target: YTPlayer }) => void;
         onError?: (e: { data: number }) => void;
       };
-    },
+    }
   ) => YTPlayer;
   PlayerState: { ENDED: 0; PLAYING: 1; PAUSED: 2; BUFFERING: 3; CUED: 5; UNSTARTED: -1 };
 };
@@ -59,7 +59,7 @@ export const loadYouTubeIframeApi = (): Promise<YTNamespace> => {
   if (typeof window === 'undefined') return Promise.reject(new Error('ssr'));
   if (window.YT?.Player) return Promise.resolve(window.YT);
   if (apiPromise) return apiPromise;
-  apiPromise = new Promise((resolve) => {
+  apiPromise = new Promise(resolve => {
     const prev = window.onYouTubeIframeAPIReady;
     window.onYouTubeIframeAPIReady = () => {
       prev?.();
@@ -87,11 +87,11 @@ export type CreatePlayerOptions = EmbedOptions & {
 export const createPlayer = (
   container: HTMLElement,
   videoId: string,
-  o: CreatePlayerOptions = {},
+  o: CreatePlayerOptions = {}
 ): (() => void) => {
   let player: YTPlayer | null = null;
   let destroyed = false;
-  loadYouTubeIframeApi().then((YT) => {
+  loadYouTubeIframeApi().then(YT => {
     if (destroyed) return;
     const el = document.createElement('div');
     container.appendChild(el);
@@ -112,10 +112,10 @@ export const createPlayer = (
         origin: window.location.origin,
       },
       events: {
-        onReady: (e) => {
+        onReady: e => {
           o.onReady?.(e.target);
         },
-        onStateChange: (e) => {
+        onStateChange: e => {
           o.onStateChange?.(e.data, e.target);
           if (e.data === YT.PlayerState.ENDED) o.onEnded?.(e.target);
         },
@@ -132,3 +132,14 @@ export const createPlayer = (
     container.replaceChildren();
   };
 };
+
+/**
+ * 주소에 enablejsapi=1 을 단 임베드(iframe)를 멈춘다 — 스크립트(IFrame API) 없이 명령 메시지로.
+ * 화면이 숨겨질 때 쓴다: Next 는 떠난 화면을 display:none 으로 숨겨 두는데(Activity), 숨긴 iframe 도 계속 재생해 다음 화면에서
+ * 소리가 났다(2026-12-12 — 설교 · 홈 청년 영상). 멈춤 명령에는 알릴 것이 없어 받는 쪽 출처를 가리지 않는다(youtube · nocookie).
+ */
+export const pauseEmbed = (frame: HTMLIFrameElement | null) =>
+  frame?.contentWindow?.postMessage(
+    JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }),
+    '*'
+  );

@@ -10,6 +10,7 @@ import { Button } from '@/shared/components/ui/button';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/shared/components/ui/field';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/components/ui/popover';
 import { Spinner } from '@/shared/components/ui/spinner';
+import { useOnHide } from '@/shared/lib/hooks/useOnHide';
 import { cn } from '@/shared/lib/utils';
 import { CalendarIcon } from 'lucide-react';
 import { type ComponentProps, type ReactNode, useEffect, useState } from 'react';
@@ -87,11 +88,13 @@ export const DatePicker = ({
   'aria-label'?: string;
 }) => {
   const [open, setOpen] = useState(false);
+  const round = useOnHide(() => setOpen(false));
   const date = toCalendarDate(value);
   const before = min ? toCalendarDate(min) : undefined;
   const after = max ? toCalendarDate(max) : undefined;
   return (
     <Popover
+      key={round}
       open={open}
       onOpenChange={next => {
         setOpen(next);

@@ -16,6 +16,7 @@ import { Empty, EmptyHeader, EmptyTitle } from '@/shared/components/ui/empty';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs';
 import { subjectJosa } from '@/shared/lib/josa';
 import { Settings2Icon } from 'lucide-react';
+import { useOnHide } from '@/shared/lib/hooks/useOnHide';
 import { useEffect, useMemo, useState } from 'react';
 
 type Group = { key: string; name: string; rows: Omit<SortableRow, 'deletable'>[] };
@@ -40,6 +41,7 @@ export const ItemEditDialogClient = ({
   canDelete: boolean;
 }) => {
   const [open, setOpen] = useState(false);
+  const round = useOnHide(() => setOpen(false));
   // 지울 수 있는 줄(DB 의 deletable) — 목록을 그릴 때마다 묻지 않고 창이 열릴 때 묻는다. 창 안에서 더하거나 지우면 줄 id 가
   // 바뀌므로 그때 다시 묻는다. groups 값 자체로 보지 않는다 — 묻는 요청(Server Action)이 끝날 때마다 화면이 새로 와 groups 가
   // 새 값이 되므로, 그걸로 다시 물으면 끝없이 묻는다(2026-12-08 로컬에서 확인). 답은 그 답을 물은 줄 id 에만 쓴다 — 새 줄 목록이
@@ -89,7 +91,7 @@ export const ItemEditDialogClient = ({
     </div>
   );
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog key={round} open={open} onOpenChange={setOpen}>
       <DialogTrigger render={<Button type="button" variant="outline" />}>
         <Settings2Icon data-icon="inline-start" />
         {title}

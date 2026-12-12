@@ -2,6 +2,7 @@ import { requirePermission } from '@/domains/admin/api/server/adminContext.serve
 import { loadVideoParent } from '@/domains/admin/api/server/videoMenu.server';
 import { Deferred } from '@/domains/admin/components/features/Deferred';
 import { PageHeader } from '@/domains/admin/components/features/PageHeader';
+import { ResetAfterSave } from '@/domains/admin/components/features/ResetAfterSave';
 import { FormScreenSkeleton } from '@/domains/admin/components/features/ScreenSkeleton';
 import { VideoMenuForm } from '@/domains/admin/components/widgets/VideoMenuForm';
 import { can } from '@/domains/admin/lib/adminNav';
@@ -31,22 +32,25 @@ const screen = async (searchParams: Props['searchParams']) => {
   return (
     <>
       <PageHeader title="분류 더하기" />
-      <VideoMenuForm
-        initial={{
-          id: null,
-          updatedAt: null,
-          parent: parent.key,
-          parentPath: parent.path,
-          slug: '',
-          label: '',
-          locked: false,
-        }}
-        cancelHref={back}
-        // 만들면 바로 그 분류의 카테고리 · 재생목록 화면으로(예배 영상 수정 권한이 있을 때)
-        categoriesBase={
-          can(ctx.permissions, 'worship-videos', 'UPDATE') ? '/admin/worship-videos' : undefined
-        }
-      />
+      {/* 만든 뒤 떠나면 다음에 올 때 빈 폼(ResetAfterSave) */}
+      <ResetAfterSave>
+        <VideoMenuForm
+          initial={{
+            id: null,
+            updatedAt: null,
+            parent: parent.key,
+            parentPath: parent.path,
+            slug: '',
+            label: '',
+            locked: false,
+          }}
+          cancelHref={back}
+          // 만들면 바로 그 분류의 카테고리 · 재생목록 화면으로(예배 영상 수정 권한이 있을 때)
+          categoriesBase={
+            can(ctx.permissions, 'worship-videos', 'UPDATE') ? '/admin/worship-videos' : undefined
+          }
+        />
+      </ResetAfterSave>
     </>
   );
 };
