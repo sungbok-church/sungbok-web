@@ -6,8 +6,9 @@ import {
   SortHandle,
 } from '@/domains/admin/components/features/SortableArea';
 import { Button } from '@/shared/components/ui/button';
+import { RowControls } from './RowControls';
 import { FieldGroup, FieldLegend, FieldSet } from '@/shared/components/ui/field';
-import { ArrowDownIcon, ArrowUpIcon, PlusIcon, XIcon } from 'lucide-react';
+import { PlusIcon } from 'lucide-react';
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 
 import { objectJosa } from '@/shared/lib/josa';
@@ -104,59 +105,41 @@ export const RowList = <T extends { key: string }>({
                 <span aria-hidden className="text-sm font-medium tabular-nums">
                   {labelOf(i)}
                 </span>
-                <div className="flex gap-1">
+                <div className="flex items-center gap-1">
                   <SortHandle
+                    size="icon"
+                    tip="끌어서 옮기기"
                     label={`${i + 1}번째 ${noun} 순서 옮기기`}
                     buttonRef={refOf(`${row.key}:grip`)}
                   />
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    variant="ghost"
-                    aria-label={`${i + 1}번째 ${noun} 위로`}
-                    disabled={i === 0 || disabled}
-                    ref={refOf(`${row.key}:up`)}
-                    onClick={() => {
+                  <RowControls
+                    name={`${i + 1}번째 ${noun}`}
+                    disabled={disabled}
+                    first={i === 0}
+                    last={i === last}
+                    // 한 줄은 남긴다(공개 창이 비지 않게 — 저장도 한 줄 이상)
+                    removeDisabled={!allowEmpty && rows.length === 1}
+                    upRef={refOf(`${row.key}:up`)}
+                    downRef={refOf(`${row.key}:down`)}
+                    removeRef={refOf(`${row.key}:remove`)}
+                    onUp={() => {
                       focusNext.current = `${row.key}:${i - 1 === 0 ? 'down' : 'up'}`;
                       say(`${i + 1}번째 ${noun}${objectJosa(noun)} ${i}번째로`);
                       onMove(i, i - 1);
                     }}
-                  >
-                    <ArrowUpIcon />
-                  </Button>
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    variant="ghost"
-                    aria-label={`${i + 1}번째 ${noun} 아래로`}
-                    disabled={i === last || disabled}
-                    ref={refOf(`${row.key}:down`)}
-                    onClick={() => {
+                    onDown={() => {
                       focusNext.current = `${row.key}:${i + 1 === last ? 'up' : 'down'}`;
                       say(`${i + 1}번째 ${noun}${objectJosa(noun)} ${i + 2}번째로`);
                       onMove(i, i + 1);
                     }}
-                  >
-                    <ArrowDownIcon />
-                  </Button>
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    variant="destructive"
-                    aria-label={`${i + 1}번째 ${noun} 빼기`}
-                    // 한 줄은 남긴다(공개 창이 비지 않게 — 저장도 한 줄 이상)
-                    disabled={(!allowEmpty && rows.length === 1) || disabled}
-                    ref={refOf(`${row.key}:remove`)}
-                    onClick={() => {
+                    onRemove={() => {
                       const rest = rows.filter((_, k) => k !== i);
                       const next = rest[Math.min(i, rest.length - 1)];
                       focusNext.current = next && rest.length > 1 ? `${next.key}:remove` : 'add';
                       say(`${i + 1}번째 ${noun}${objectJosa(noun)} 뺐습니다`);
                       onRemove(i);
                     }}
-                  >
-                    <XIcon />
-                  </Button>
+                  />
                 </div>
               </div>
               {children(row, i)}

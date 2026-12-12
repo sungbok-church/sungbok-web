@@ -9,6 +9,7 @@ import {
   SortableItem,
   SortHandle,
 } from '@/domains/admin/components/features/SortableArea';
+import { RowControls } from '@/domains/admin/components/features/RowList/RowControls';
 import { Badge } from '@/shared/components/ui/badge';
 import { Button } from '@/shared/components/ui/button';
 import { FieldDescription } from '@/shared/components/ui/field';
@@ -17,14 +18,7 @@ import { Spinner } from '@/shared/components/ui/spinner';
 import { reorder } from '@/shared/lib/reorder';
 import { storagePublicUrl } from '@/shared/lib/storageUrl';
 import { cn } from '@/shared/lib/utils';
-import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  FileIcon,
-  PlusIcon,
-  RotateCwIcon,
-  XIcon,
-} from 'lucide-react';
+import { FileIcon, PlusIcon, RotateCwIcon, XIcon } from 'lucide-react';
 import { type Ref, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 
 export type FileUploader = {
@@ -39,7 +33,7 @@ const ACCEPT: Record<FileKind, string> = {
 };
 
 /**
- * 파일 올리기 칸(설계 6.8) — 고르기 · 끌어 놓기 → 하나씩 올림(진행 · 실패하면 다시 올리기) · 순서(앞으로 · 뒤로) · 빼기.
+ * 파일 올리기 칸(설계 6.8) — 고르기 · 끌어 놓기 → 하나씩 올림(진행 · 실패하면 다시 올리기) · 순서(위로 · 아래로 · 끌기) · 빼기.
  * 값(value)은 저장할 때 서버가 새 묶음에 그대로 적는 파일 목록이다. 올리는 중에는 onBusyChange(true) — 폼이 저장을 막는다.
  * 순서는 화살표 단추로 바꾼다 — 휴대폰에서도 손가락으로 끌 필요가 없다. 옮기거나 빼면 포커스를 이웃 단추로 옮기고,
  * 올리기 · 옮기기 · 빼기는 한 알림 자리에서 짧게 알린다(낭독기). 저장하는 동안(disabled)은 손대지 못한다.
@@ -152,7 +146,7 @@ export const FileListField = ({
     if (via === 'drag') {
       focusNext.current = `${f.path}:grip`;
     } else {
-      const which = j < i ? (j === 0 ? 'next' : 'prev') : j === value.length - 1 ? 'prev' : 'next';
+      const which = j < i ? (j === 0 ? 'down' : 'up') : j === value.length - 1 ? 'up' : 'down';
       focusNext.current = `${f.path}:${which}`;
       announce(`${i + 1}${itemLabel} → ${j + 1}${itemLabel}`);
     }
@@ -172,108 +166,102 @@ export const FileListField = ({
     <div className="flex flex-col gap-3">
       {value.length > 0 && (
         <SortableArea
-          grid
           ids={value.map(f => f.path)}
           nameOf={path => `${value.findIndex(f => f.path === path) + 1}${itemLabel}`}
           onMove={(i, j) => move(i, j, 'drag')}
           disabled={disabled}
         >
-          <ol
-            className={cn(
-              'grid gap-3',
-              // 한 장뿐인 칸(홈 히어로 대표 사진)은 크게 — 좁은 편집 패널에서 작은 칸 하나가 되지 않게
-              max === 1 ? 'grid-cols-1' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'
-            )}
-          >
+          {/* 한 장 = 한 줄: [끌기] · 사진(모서리에 순서) · [위로] [아래로] | [빼기] — 단추가 사진을 가리지 않고 넉넉하다
+              (2026-12-12 사용자: 사진 위 단추가 좁아 누를 수 없고 무엇인지 모름). 단추는 줄 목록(RowList)과 같은 RowControls */}
+          <ol className="flex flex-col gap-2">
             {value.map((f, i) => {
               const name = `${i + 1}${itemLabel}`;
+              const many = value.length > 1;
+              const large = max === 1 && f.kind === 'IMAGE';
               return (
-                <SortableItem key={f.path} id={f.path} className="bg-muted rounded-lg border">
-                  {/* 잘라 내기(둥근 모서리)는 그림 쪽에만 — 아래 대체 텍스트 칸의 포커스 링이 잘리지 않게 */}
-                  <div
-                    className={cn(
-                      'relative overflow-hidden',
-                      withAlt && f.kind === 'IMAGE' ? 'rounded-t-lg' : 'rounded-lg'
-                    )}
-                  >
-                    {f.kind === 'IMAGE' ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- Storage 에 올린 그대로를 보인다(next/image 변환기를 쓰지 않는다, ADR 0013)
-                      <img
-                        src={storagePublicUrl(baseUrl, MEDIA_BUCKET, f.path)}
-                        alt={name}
-                        width={f.width ?? undefined}
-                        height={f.height ?? undefined}
-                        className="aspect-[4/3] w-full object-contain"
+                <SortableItem
+                  key={f.path}
+                  id={f.path}
+                  className="bg-card min-w-0 rounded-lg border p-2"
+                >
+                  <div className="flex items-center gap-2">
+                    {many && (
+                      <SortHandle
+                        size="icon"
+                        tip="끌어서 옮기기"
+                        label={`${name} 순서 옮기기`}
+                        buttonRef={buttonRef(`${f.path}:grip`)}
                       />
-                    ) : (
-                      <div className="text-muted-foreground flex aspect-[4/3] flex-col items-center justify-center gap-1 p-2 text-xs">
-                        <FileIcon aria-hidden />
-                        <span className="line-clamp-2 text-center break-all">{f.originalName}</span>
-                      </div>
                     )}
-                    <Badge aria-hidden variant="secondary" className="absolute top-1 left-1">
-                      {i + 1}
-                    </Badge>
-                    {value.length > 1 && (
-                      <div className="absolute inset-x-1 bottom-1 flex justify-between">
-                        <Button
-                          ref={buttonRef(`${f.path}:prev`)}
-                          type="button"
-                          size="icon-sm"
-                          variant="secondary"
-                          disabled={disabled || i === 0}
-                          aria-label={`${name} 앞으로`}
-                          onClick={() => move(i, i - 1)}
-                        >
-                          <ArrowLeftIcon />
-                        </Button>
-                        <SortHandle
-                          variant="secondary"
-                          label={`${name} 순서 옮기기`}
-                          buttonRef={buttonRef(`${f.path}:grip`)}
-                        />
-                        <Button
-                          ref={buttonRef(`${f.path}:next`)}
-                          type="button"
-                          size="icon-sm"
-                          variant="secondary"
-                          disabled={disabled || i === value.length - 1}
-                          aria-label={`${name} 뒤로`}
-                          onClick={() => move(i, i + 1)}
-                        >
-                          <ArrowRightIcon />
-                        </Button>
-                      </div>
-                    )}
-                    <Button
-                      ref={buttonRef(`${f.path}:remove`)}
-                      type="button"
-                      size="icon-sm"
-                      variant="secondary"
-                      className="absolute top-1 right-1"
-                      disabled={disabled}
-                      aria-label={`${name} 빼기`}
-                      onClick={() => remove(i)}
+                    <div
+                      className={cn(
+                        'bg-muted relative overflow-hidden rounded-md border',
+                        // 한 장뿐인 그림 칸(홈 히어로 대표 사진 · 로고)은 크게 — 좁은 편집 패널에서 작은 칸 하나가 되지 않게.
+                        // 파일(PDF · HWP)은 아이콘 칸을 작게 두고 이름에 자리를 준다. 360px 폭에도 단추가 잘리지 않게 사진은 w-24 부터
+                        large ? 'min-w-0 flex-1' : 'w-24 shrink-0 sm:w-28'
+                      )}
                     >
-                      <XIcon />
-                    </Button>
+                      {f.kind === 'IMAGE' ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- Storage 에 올린 그대로를 보인다(next/image 변환기를 쓰지 않는다, ADR 0013)
+                        <img
+                          src={storagePublicUrl(baseUrl, MEDIA_BUCKET, f.path)}
+                          alt={name}
+                          width={f.width ?? undefined}
+                          height={f.height ?? undefined}
+                          // 줄의 작은 그림은 어느 것인지 알아보는 데만 쓴다 — 칸을 채운다(통째 모습은 옆 미리보기에).
+                          // 크게 보이는 한 장(로고 · 서명처럼 가로로 길거나 투명한 그림)은 잘리지 않게 통째로
+                          className={cn(
+                            'aspect-[4/3] w-full',
+                            large ? 'object-contain' : 'object-cover'
+                          )}
+                        />
+                      ) : (
+                        <div className="text-muted-foreground flex aspect-[4/3] items-center justify-center">
+                          <FileIcon aria-hidden />
+                        </div>
+                      )}
+                      {max !== 1 && (
+                        <Badge aria-hidden className="absolute top-1 left-1">
+                          {i + 1}
+                        </Badge>
+                      )}
+                    </div>
+                    {f.kind === 'IMAGE' ? (
+                      !large && <div className="flex-1" />
+                    ) : (
+                      <span
+                        title={f.originalName}
+                        className="line-clamp-2 min-w-0 flex-1 text-sm wrap-anywhere"
+                      >
+                        {f.originalName}
+                      </span>
+                    )}
+                    <RowControls
+                      name={name}
+                      disabled={disabled}
+                      first={i === 0}
+                      last={i === value.length - 1}
+                      upRef={buttonRef(`${f.path}:up`)}
+                      downRef={buttonRef(`${f.path}:down`)}
+                      removeRef={buttonRef(`${f.path}:remove`)}
+                      onUp={many ? () => move(i, i - 1) : undefined}
+                      onDown={many ? () => move(i, i + 1) : undefined}
+                      onRemove={() => remove(i)}
+                    />
                   </div>
                   {withAlt && f.kind === 'IMAGE' && (
-                    <div className="p-1">
-                      <Input
-                        value={f.alt ?? ''}
-                        maxLength={300}
-                        placeholder="사진 설명"
-                        aria-label={`${name} 설명`}
-                        aria-describedby={`${id}-alt-help`}
-                        disabled={disabled}
-                        onChange={e =>
-                          onChange(
-                            value.map((v, k) => (k === i ? { ...v, alt: e.target.value } : v))
-                          )
-                        }
-                      />
-                    </div>
+                    <Input
+                      className="mt-2"
+                      value={f.alt ?? ''}
+                      maxLength={300}
+                      placeholder="사진 설명"
+                      aria-label={`${name} 설명`}
+                      aria-describedby={`${id}-alt-help`}
+                      disabled={disabled}
+                      onChange={e =>
+                        onChange(value.map((v, k) => (k === i ? { ...v, alt: e.target.value } : v)))
+                      }
+                    />
                   )}
                 </SortableItem>
               );
