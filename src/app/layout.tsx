@@ -35,6 +35,9 @@ export default function RootLayout({
         suppressHydrationWarning
         className="bg-b1-bg text-b1-text flex min-h-dvh flex-col font-sans antialiased"
       >
+        {/* 묵은 탭이 지워진 CSS 를 불러 글자만 남았으면 한 번 새로고침(shared/lib/staleStylesheetReload) — defer 라야
+            <head> 의 스타일시트가 끝난 뒤에 돈다. Next 의 파일에 기대지 않는 고정 주소(묵은 HTML 에선 그 파일도 404) */}
+        <script src="/stale-css-reload.js" defer />
         {/* 헤더·푸터는 묶음마다 다르다 — 공개 사이트는 (site)/layout.tsx, 관리자는 admin/layout.tsx */}
         {children}
       </body>
