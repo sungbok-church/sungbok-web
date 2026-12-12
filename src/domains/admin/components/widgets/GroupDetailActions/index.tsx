@@ -16,7 +16,8 @@ import {
 } from '@/shared/components/ui/dropdown-menu';
 import { EllipsisIcon, HistoryIcon, PowerIcon, Trash2Icon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useOnHide } from '@/shared/lib/hooks/useOnHide';
+import { Fragment, useState } from 'react';
 
 interface Props {
   group: { id: string; name: string; description: string; isActive: boolean; updatedAt: string };
@@ -36,6 +37,7 @@ interface Props {
  */
 export const GroupDetailActions = ({ group, canToggle, canHistory, canDelete = false }: Props) => {
   const [dialog, setDialog] = useState<'deactivate' | 'history' | 'delete' | null>(null);
+  const round = useOnHide(() => setDialog(null));
   const { pending, run } = useAdminAction();
   const navigate = useAdminNavigate();
   const router = useRouter();
@@ -58,7 +60,7 @@ export const GroupDetailActions = ({ group, canToggle, canHistory, canDelete = f
   const turnOn = () => run(() => toggle(true));
 
   return (
-    <>
+    <Fragment key={round}>
       <DropdownMenu>
         <DropdownMenuTrigger render={<Button variant="outline" size="icon" aria-label="더 보기" />}>
           <EllipsisIcon />
@@ -132,6 +134,6 @@ export const GroupDetailActions = ({ group, canToggle, canHistory, canDelete = f
           onOpenChange={openChange('history')}
         />
       )}
-    </>
+    </Fragment>
   );
 };

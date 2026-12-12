@@ -59,6 +59,7 @@ const MESSAGES = {
   unsupported: '올릴 수 없는 파일입니다.',
   unreadable: '그림을 읽지 못했습니다. 다른 파일로 올려 주세요.',
   failed: '올리지 못했습니다. 다시 올려 주세요.',
+  stopped: '화면을 떠나 멈췄습니다.',
   resized: '큰 그림을 줄여서 올렸습니다.',
   max: (n: number, unit: string) => `${n}${unit}까지 올릴 수 있습니다.`,
 };
@@ -111,10 +112,19 @@ export const useFileUploads = ({
   useEffect(() => {
     onChangeRef.current = onChange;
   });
-  // 칸이 사라지면(담당자 빼기) 올리던 · 기다리던 결과를 버린다
+  // 칸이 사라지면(담당자 빼기) 올리던 · 기다리던 결과를 버린다.
+  // 화면이 숨겨질 때도(다른 화면으로 — Next 의 Activity) 여기를 지난다 — 올리던 줄을 [다시 올리기] 가 되는 멈춘 줄로 바꾼다.
+  // 그대로 두면 돌아왔을 때 «올리는 중» 으로 멈춘 줄이 남아 저장이 영영 막혔다(2026-12-12).
   useEffect(
     () => () => {
       gen.current += 1;
+      chain.current = Promise.resolve();
+      active.current = 0;
+      setPending(list =>
+        list.some(p => p.error === null)
+          ? list.map(p => (p.error === null ? { ...p, error: MESSAGES.stopped, retryable: true } : p))
+          : list
+      );
     },
     []
   );
@@ -163,6 +173,8 @@ export const useFileUploads = ({
         ({ blob, type: mime, resized } = prepared);
         size = { width: prepared.width, height: prepared.height };
       }
+      // 그림을 줄이는 사이 멈췄으면(화면을 떠남 · 바꿔 올림) 보내지 않는다 — 버려질 파일을 저장소에 남기지 않게
+      if (g !== gen.current) return false;
       /** 한 덩어리를 한 번 쓰는 주소로 보낸다 */
       const send = async (body: Blob, type: string, onProgress: (fraction: number) => void) => {
         const signed = await deps.signUpload({
@@ -183,9 +195,10 @@ export const useFileUploads = ({
       };
       // 폭별 파일이 있으면 진행 막대의 앞 절반이 원본, 뒤 절반이 폭별 파일
       const withVariants = variants && type.kind === 'IMAGE' && size.width && size.height;
-      const target = await send(blob, mime, p =>
-        patch(key, { progress: withVariants ? p / 2 : p })
-      );
+      // 멈춘 뒤에도 보내던 PUT 은 끝까지 가므로 진행 표시는 지금 판일 때만(다시 올린 줄의 막대와 섞이지 않게)
+      const target = await send(blob, mime, p => {
+        if (g === gen.current) patch(key, { progress: withVariants ? p / 2 : p });
+      });
       let ladder: [number, string][] | undefined;
       if (withVariants) {
         const made = await deps
@@ -202,7 +215,7 @@ export const useFileUploads = ({
           if (g !== gen.current) return false;
           const sent = await send(v.blob, v.type, () => {});
           ladder.push([v.width, sent.path]);
-          patch(key, { progress: 0.5 + ((i + 1) / made.length) * 0.5 });
+          if (g === gen.current) patch(key, { progress: 0.5 + ((i + 1) / made.length) * 0.5 });
         }
       }
       if (g !== gen.current) return false; // 그사이 바꿔 올렸다 — 이 파일은 붙이지 않는다

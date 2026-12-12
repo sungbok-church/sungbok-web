@@ -112,7 +112,10 @@ export const ResourceForm = ({
   const pagesUploader = useRef<FileUploader>(null);
   // 쪽 그림 만들기의 차례 — 다른 PDF 를 고르면 늘린다. 늦게 끝난 옛 작업의 결과 · 진행 표시는 버린다
   const renderGen = useRef(0);
-  const busy = uploadingFile || uploadingPages || rendering !== null;
+  // 만든 쪽 그림 — 쪽 그림 칸에 넘기기 전. 칸의 손잡이(pagesUploader)는 화면이 숨겨진 동안(다른 화면 — Next 의 Activity) 비어
+  // 있어, 그사이 다 만든 쪽 그림을 바로 넘기면 말없이 사라졌다(2026-12-12). 칸이 있을 때 넘긴다(아래 effect — 다시 보이면 돈다)
+  const [madePages, setMadePages] = useState<File[] | null>(null);
+  const busy = uploadingFile || uploadingPages || rendering !== null || madePages !== null;
   const current: Status = editing?.status ?? 'DRAFT';
 
   const form = useForm({
@@ -151,7 +154,14 @@ export const ResourceForm = ({
     ++renderGen.current;
     setRendering(null);
     setRenderError(null);
+    setMadePages(null);
   };
+
+  useEffect(() => {
+    if (!madePages || !pagesUploader.current) return;
+    pagesUploader.current.replace(madePages);
+    setMadePages(null);
+  }, [madePages]);
 
   /** 원본에 PDF 를 고르면 쪽 그림을 만들어 쪽 그림 칸에 바꿔 올린다(원본이 바뀌었으니 있던 쪽 그림은 비운다) */
   const makePages = async (picked: File[]) => {
@@ -168,7 +178,7 @@ export const ResourceForm = ({
           if (g === renderGen.current) setRendering({ done, total });
         },
       });
-      if (g === renderGen.current) pagesUploader.current?.replace(pages);
+      if (g === renderGen.current) setMadePages(pages);
     } catch {
       if (g === renderGen.current)
         setRenderError('PDF 의 쪽 그림을 만들지 못했습니다. 쪽 그림을 따로 올려 주세요.');

@@ -44,6 +44,7 @@ import {
   ChevronsRightIcon,
 } from 'lucide-react';
 import { IntentLink as Link } from '@/domains/admin/components/features/IntentLink';
+import { useOnHide } from '@/shared/lib/hooks/useOnHide';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   createContext,
@@ -103,19 +104,24 @@ export const AdminTable = ({ query, spec, columns, rows, total, bulk, empty }: P
   const router = useRouter();
   const navigate = useAdminNavigate();
   const pathname = usePathname();
-  const [selected, setSelected] = useState<string[]>([]);
+  const [picked, setPicked] = useState<string[]>([]);
   const href = (patch: Partial<ListQuery>) => listQueryHref(pathname, query, patch, spec);
   const pages = Math.max(1, Math.ceil(total / query.size));
   const filtered = hasConditions(query, spec);
 
   // 상세의 [목록] · 이전/다음이 쓰는 기억 — 그린 쪽이 바뀔 때마다
   const ids = useMemo(() => rows.map(r => r.id), [rows]);
+  // 고른 줄 가운데 지금 보이는 줄만 — 쪽 · 조건을 바꾸거나, 상세에서 끄거나 지워 목록에서 빠진 줄에 일괄 처리가 걸리지 않게
+  // (Next 가 목록 화면을 숨겨 두었다 다시 보여 고른 것이 남는다 — 2026-12-12)
+  const selected = useMemo(() => picked.filter(id => ids.includes(id)), [picked, ids]);
+  // 다른 화면으로 가면(숨겨지면) 고른 것을 비운다 — 돌아와 «N개 선택» 막대가 남아 있지 않게(Next 안내 «Preserving UI state»)
+  useOnHide(() => setPicked([]));
   const currentHref = href({ page: query.page });
   useEffect(() => {
     saveListMemory(window.sessionStorage, pathname, { href: currentHref, ids });
   }, [pathname, currentHref, ids]);
 
-  const selection = useMemo(() => ({ ids: selected, clear: () => setSelected([]) }), [selected]);
+  const selection = useMemo(() => ({ ids: selected, clear: () => setPicked([]) }), [selected]);
   const allChecked = rows.length > 0 && selected.length === rows.length;
 
   const openRow = (e: MouseEvent, rowHref: string | undefined) => {
@@ -235,7 +241,7 @@ export const AdminTable = ({ query, spec, columns, rows, total, bulk, empty }: P
           <div className="bg-muted flex flex-wrap items-center gap-2 rounded-lg px-3 py-2">
             <span className="text-sm font-medium tabular-nums">{selected.length}개 선택</span>
             {bulk}
-            <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setSelected([])}>
+            <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setPicked([])}>
               선택 해제
             </Button>
           </div>
@@ -251,7 +257,7 @@ export const AdminTable = ({ query, spec, columns, rows, total, bulk, empty }: P
                     <Checkbox
                       aria-label="이 쪽 모두 고르기"
                       checked={allChecked}
-                      onCheckedChange={on => setSelected(on ? ids : [])}
+                      onCheckedChange={on => setPicked(on ? ids : [])}
                     />
                   </TableHead>
                 )}
@@ -279,7 +285,7 @@ export const AdminTable = ({ query, spec, columns, rows, total, bulk, empty }: P
                         aria-label="이 줄 고르기"
                         checked={selected.includes(row.id)}
                         onCheckedChange={on =>
-                          setSelected(prev =>
+                          setPicked(prev =>
                             on ? [...prev, row.id] : prev.filter(id => id !== row.id)
                           )
                         }

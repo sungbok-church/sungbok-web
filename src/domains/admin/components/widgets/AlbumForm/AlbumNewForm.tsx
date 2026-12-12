@@ -1,5 +1,6 @@
 'use client';
 
+import { ResetAfterSave } from '@/domains/admin/components/features/ResetAfterSave';
 import { useArrived } from '@/domains/admin/hooks/useArrived';
 
 import { AlbumForm } from './index';
@@ -19,13 +20,15 @@ const INITIAL = { title: '', categoryId: '', images: [] };
 export const AlbumNewForm = ({ data }: { data: Promise<AlbumNewData> }) => {
   const loaded = useArrived(data);
   return (
-    <AlbumForm
-      pending={!loaded}
-      userId={loaded?.userId ?? ''}
-      categories={loaded?.categories ?? []}
-      canAddCategory={loaded?.canAddCategory ?? false}
-      existingTitles={loaded?.existingTitles}
-      initial={INITIAL}
-    />
+    <ResetAfterSave>
+      <AlbumForm
+        pending={!loaded}
+        userId={loaded?.userId ?? ''}
+        categories={loaded?.categories ?? []}
+        canAddCategory={loaded?.canAddCategory ?? false}
+        existingTitles={loaded?.existingTitles}
+        initial={INITIAL}
+      />
+    </ResetAfterSave>
   );
 };

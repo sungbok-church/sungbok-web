@@ -37,7 +37,8 @@ import {
 import { Spinner } from '@/shared/components/ui/spinner';
 import { useForm, useStore } from '@tanstack/react-form';
 import { EllipsisIcon, HistoryIcon, Trash2Icon } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useOnHide } from '@/shared/lib/hooks/useOnHide';
+import { Fragment, useRef, useState } from 'react';
 
 const LIST = '/admin/newcomers';
 const formSchema = newcomerUpdateSchema.pick({ status: true, note: true });
@@ -146,11 +147,12 @@ export const NewcomerDetailActions = ({
 }) => {
   const navigate = useAdminNavigate();
   const [dialog, setDialog] = useState<'history' | 'purge' | null>(null);
+  const round = useOnHide(() => setDialog(null));
   const openChange = (kind: 'history' | 'purge') => (open: boolean) =>
     setDialog(open ? kind : null);
   if (!canPurge && !canHistory) return null;
   return (
-    <>
+    <Fragment key={round}>
       <DropdownMenu>
         <DropdownMenuTrigger render={<Button variant="outline" size="icon" aria-label="더 보기" />}>
           <EllipsisIcon />
@@ -196,6 +198,6 @@ export const NewcomerDetailActions = ({
           }}
         />
       )}
-    </>
+    </Fragment>
   );
 };

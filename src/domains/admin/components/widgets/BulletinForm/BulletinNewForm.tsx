@@ -1,5 +1,6 @@
 'use client';
 
+import { ResetAfterSave } from '@/domains/admin/components/features/ResetAfterSave';
 import { useArrived } from '@/domains/admin/hooks/useArrived';
 import type { OtherBulletins } from '@/domains/admin/lib/uploadChecks';
 
@@ -19,12 +20,14 @@ const INITIAL = { date: '', pages: [] };
 export const BulletinNewForm = ({ data }: { data: Promise<BulletinNewData> }) => {
   const loaded = useArrived(data);
   return (
-    <BulletinForm
-      pending={!loaded}
-      userId={loaded?.userId ?? ''}
-      arrivedDate={loaded?.date}
-      others={loaded?.others}
-      initial={INITIAL}
-    />
+    <ResetAfterSave>
+      <BulletinForm
+        pending={!loaded}
+        userId={loaded?.userId ?? ''}
+        arrivedDate={loaded?.date}
+        others={loaded?.others}
+        initial={INITIAL}
+      />
+    </ResetAfterSave>
   );
 };

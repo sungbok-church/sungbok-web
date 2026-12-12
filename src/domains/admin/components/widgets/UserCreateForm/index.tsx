@@ -14,6 +14,7 @@ import {
 } from '@/domains/admin/components/features/DepartmentField';
 import { DetailList } from '@/domains/admin/components/features/Detail/DetailList';
 import { StepCard } from '@/domains/admin/components/features/FormSteps';
+import { useResetAfterSave } from '@/domains/admin/components/features/ResetAfterSave';
 import { TempPasswordDialog } from '@/domains/admin/components/features/TempPasswordDialog';
 import { useAdminNavigate } from '@/domains/admin/hooks/useAdminNavigate';
 import { useSaveShortcut, useUnsavedGuard } from '@/domains/admin/hooks/useFormGuards';
@@ -97,6 +98,7 @@ export const UserCreateForm = ({
   pending = false,
 }: Props) => {
   const navigate = useAdminNavigate();
+  const markSaved = useResetAfterSave();
   const empty: Values = { name: '', email: '', groupIds: [], department: departmentLimit ?? '' };
   const [steps, setSteps] = useState(() => startSteps(STEPS));
   const done = useRef(false);
@@ -122,7 +124,10 @@ export const UserCreateForm = ({
       const step = applyStepServerErrors(result, formApi, STEP_OF);
       if (step !== null) setSteps(s => openStep(s, step));
       if (!result.ok) return;
-      // 폼은 비우지 않는다 — 창 뒤에 만든 내용이 그대로 보이고, 창이 떠 있는 동안은 나가기 경고를 끈다
+      // 폼은 비우지 않는다 — 창 뒤에 만든 내용이 그대로 보이고, 창이 떠 있는 동안은 나가기 경고를 끈다.
+      // 이 화면을 떠나면 다음에 올 때 빈 폼(ResetAfterSave — 만든 사람의 이름 · 이메일 · 임시 비밀번호를 숨겨 두지 않는다).
+      // [계속 등록] 으로 다음 사람을 쓰다가 떠나도 비운다 — 남의 개인정보라 쓰던 것을 남기지 않는 편을 고른다
+      markSaved();
       if (result.data)
         setTemp({ password: result.data.tempPassword, email: value.email, id: result.data.id });
     },

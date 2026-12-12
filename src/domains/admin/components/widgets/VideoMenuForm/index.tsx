@@ -3,6 +3,7 @@
 import { deleteVideoMenu, saveVideoMenu } from '@/domains/admin/api/actions/videoMenuActions';
 import { FormActions, RequiredMark } from '@/domains/admin/components/features/AdminForm';
 import { ConfirmAction } from '@/domains/admin/components/features/ConfirmAction';
+import { useResetAfterSave } from '@/domains/admin/components/features/ResetAfterSave';
 import { useAdminNavigate } from '@/domains/admin/hooks/useAdminNavigate';
 import { useSaveShortcut, useUnsavedGuard } from '@/domains/admin/hooks/useFormGuards';
 import { videoMenuErrors, type VideoMenuSaveInput } from '@/domains/admin/lib/input/videoMenuInput';
@@ -62,6 +63,7 @@ export const VideoMenuForm = ({
   const navigate = useAdminNavigate();
   const editing = initial.id !== null;
   const [values, setValues] = useState(initial);
+  const markSaved = useResetAfterSave();
   const [showErrors, setShowErrors] = useState(false);
   const [pending, startTransition] = useTransition();
   const formRef = useRef<HTMLFormElement>(null);
@@ -87,8 +89,12 @@ export const VideoMenuForm = ({
       const result = await saveVideoMenu(input);
       notifyResult(result);
       if (!result.ok) return;
-      // 새로 만들기 화면은 Next 가 상태를 남겨 둔다 — 다음에 열 때 방금 쓴 이름이 남지 않게 비운다
-      if (!editing) setValues(initial);
+      // 새로 만들기 화면은 Next 가 상태를 남겨 둔다 — 떠나면 다음에 올 때 빈 폼(ResetAfterSave — 오류 표시까지).
+      // 값은 지금 비운다 — 바뀐 것이 없어야 옮길 때 나가기 경고가 뜨지 않는다
+      if (!editing) {
+        setValues(initial);
+        markSaved();
+      }
       // 새 분류는 다음 할 일(카테고리 · 재생목록)로 바로 — 재생목록을 넣어야 홈페이지 메뉴에 보인다
       const slug = result.data?.slug;
       navigate(!editing && slug && categoriesBase ? `${categoriesBase}/${slug}/edit` : cancelHref);

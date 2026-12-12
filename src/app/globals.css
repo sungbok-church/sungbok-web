@@ -388,7 +388,8 @@
   }
 }
 
-/* 떠 있는 새가족 버튼이 있는 페이지는 푸터 아래에 버튼 높이만큼 여백 — 마지막 콘텐츠가 가려지지 않게 */
-body:has([data-floating-cta]) footer[data-site-footer] {
+/* 떠 있는 새가족 버튼이 있는 페이지는 푸터 아래에 버튼 높이만큼 여백 — 마지막 콘텐츠가 가려지지 않게.
+   버튼(RegisterPanel 의 Fab)이 보이는 동안 html 에 다는 표시로 거른다 — :has() 는 Next 가 숨겨 둔 홈의 버튼에도 걸렸다 */
+html[data-floating-cta] footer[data-site-footer] {
   padding-bottom: 96px;
 }

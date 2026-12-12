@@ -40,6 +40,7 @@ import { storagePublicUrl } from '@/shared/lib/storageUrl';
 import { cn } from '@/shared/lib/utils';
 import { parseYoutubeVideoId } from '@/shared/lib/youtube';
 import { ArrowRightIcon } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { type ReactNode, useRef, useState, useTransition } from 'react';
 
 type Values = {
@@ -233,10 +234,29 @@ export const HomePageForm = ({
     >
   >;
 }) => {
-  const initial = fromPage(page);
-  const [values, setValues] = useState(initial);
+  // 고친 값의 기준 판 — 저장은 이 판(updatedAt)으로 보내 그사이 다른 사람이 저장했으면 서버가 충돌로 막는다.
+  // 새 판이 오면 고치던 것이 없거나(값이 기준과 같다) 내가 저장한 판이면 새 값으로 올린다. 고치던 것이 있으면 기준을 그대로 둔다
+  // (옛 값에 새 수정 시각을 붙여 남의 저장을 말없이 덮지 않게). 폼을 key 로 새로 만들지 않는다 — 내가 저장해도 새 판이 와서
+  // 열어 둔 구역 · 포커스가 첫 구역으로 돌아간다
+  const [base, setBase] = useState(() => ({ at: page.updatedAt, values: fromPage(page) }));
+  const [values, setValues] = useState(base.values);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sel, setSel] = useState('strip');
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const router = useRouter();
+  const adopt = () => {
+    const next = fromPage(page);
+    setBase({ at: page.updatedAt, values: next });
+    setValues(next);
+    setErrors({});
+  };
+  if (
+    page.updatedAt !== base.at &&
+    (same(values, base.values) ||
+      (savedAt !== null && Date.parse(page.updatedAt) === Date.parse(savedAt)))
+  )
+    adopt();
+  const initial = base.values;
   const [uploading, setUploading] = useState(false);
   const [pending, startTransition] = useTransition();
   const panelTitle = useRef<HTMLDivElement>(null);
@@ -257,7 +277,7 @@ export const HomePageForm = ({
 
   const save = () => {
     if (!canUpdate || !dirty || pending || uploading) return;
-    const input = { ...values, updatedAt: page.updatedAt };
+    const input = { ...values, updatedAt: base.at };
     const parsed = homePageSaveSchema.safeParse(input);
     if (!parsed.success) {
       const next: Record<string, string> = {};
@@ -273,6 +293,8 @@ export const HomePageForm = ({
     }
     startTransition(async () => {
       const result = await saveHomePage(input);
+      // 새 판이 오면(먼저든 나중이든) 서버가 다듬은 값으로 맞춘다 — 붙여 넣은 주소 등이 «저장 전» 으로 남지 않게
+      if (result.ok) setSavedAt(result.data?.updatedAt ?? null);
       // 서버가 돌려준 칸 오류도 칸 아래에 · 그 구역을 연다
       if (!result.ok && result.error.fields) {
         const fields = Object.fromEntries(
@@ -282,6 +304,8 @@ export const HomePageForm = ({
         const first = SECTION_OF[Object.keys(fields)[0] ?? ''];
         if (first) setSel(first);
       }
+      // 그사이 다른 사람이 저장했으면 지금 판을 다시 읽는다 — 고친 값은 그대로(기준은 옛 판이라 덮어쓰지 않는다), [되돌리기] 로 새 값을 받는다
+      if (!result.ok && result.error.code === 'CONFLICT') router.refresh();
       notifyResult(result);
     });
   };
@@ -677,7 +701,7 @@ export const HomePageForm = ({
         <FormActions
           submitting={pending}
           canSubmit={dirty && !uploading}
-          onReset={{ run: () => setValues(initial), enabled: dirty && !uploading }}
+          onReset={{ run: adopt, enabled: dirty && !uploading }}
         />
       )}
     </form>

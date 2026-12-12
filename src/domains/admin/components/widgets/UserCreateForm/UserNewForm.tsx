@@ -1,5 +1,6 @@
 'use client';
 
+import { ResetAfterSave } from '@/domains/admin/components/features/ResetAfterSave';
 import { useArrived } from '@/domains/admin/hooks/useArrived';
 import type { Permission } from '@/domains/admin/lib/adminNav';
 import type { GroupOption } from '@/domains/admin/lib/groupScope';
@@ -20,13 +21,15 @@ export type UserNewData = {
 export const UserNewForm = ({ data }: { data: Promise<UserNewData> }) => {
   const loaded = useArrived(data);
   return (
-    <UserCreateForm
-      pending={!loaded}
-      groups={loaded?.groups ?? []}
-      ownGroupsOnly={loaded?.ownGroupsOnly ?? false}
-      departmentLimit={loaded?.departmentLimit ?? null}
-      menus={loaded?.menus ?? []}
-      grants={loaded?.grants ?? null}
-    />
+    <ResetAfterSave>
+      <UserCreateForm
+        pending={!loaded}
+        groups={loaded?.groups ?? []}
+        ownGroupsOnly={loaded?.ownGroupsOnly ?? false}
+        departmentLimit={loaded?.departmentLimit ?? null}
+        menus={loaded?.menus ?? []}
+        grants={loaded?.grants ?? null}
+      />
+    </ResetAfterSave>
   );
 };

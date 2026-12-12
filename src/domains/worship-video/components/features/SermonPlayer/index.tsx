@@ -2,7 +2,8 @@
 
 import { wantsPlay } from '@/domains/worship-video/api/playIntent';
 import type { Sermon } from '@/domains/worship-video/api/worshipVideo.types';
-import { useState, type RefObject } from 'react';
+import { pauseEmbed } from '@/shared/lib/youtubePlayer';
+import { useLayoutEffect, useState, type RefObject } from 'react';
 
 interface Props {
   sermon: Sermon;
@@ -23,6 +24,12 @@ export const SermonPlayer = ({ sermon, title, frameRef }: Props) => {
   // 그때그때 다시 읽으면 플레이어의 주소(src)가 바뀌어 보던 영상이 처음으로 돌아간다.
   // (설교 페이지는 설교마다 새로 만들어지므로 이 값은 그 설교의 것이다.)
   const [autoplay] = useState(() => wantsPlay(sermon.id));
+  // 다른 화면으로 가면(Next 가 이 화면을 숨겨 둔다) 멈춘다 — 숨긴 플레이어가 계속 재생해, 다음 설교를 누르면 두 설교가 겹쳐
+  // 들리고 목록으로 나가도 소리만 났다(2026-12-12). 돌아오면 멈춘 자리에서 사용자가 다시 재생한다
+  useLayoutEffect(() => {
+    const frame = frameRef.current;
+    return () => pauseEmbed(frame);
+  }, [frameRef]);
   return (
     <div className="bg-b1-text relative -mx-[6vw] aspect-video overflow-hidden md:mx-0 md:rounded-2xl">
       <iframe

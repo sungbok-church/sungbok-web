@@ -1,5 +1,6 @@
 'use client';
 
+import { ResetAfterSave } from '@/domains/admin/components/features/ResetAfterSave';
 import { useArrived } from '@/domains/admin/hooks/useArrived';
 import type { NewsFeedKey } from '@/domains/admin/lib/newsFeed';
 
@@ -25,14 +26,16 @@ export const NewsVideoNewForm = ({
 }) => {
   const loaded = useArrived(data);
   return (
-    <NewsVideoForm
-      feed={feed}
-      pending={!loaded}
-      userId={loaded?.userId ?? ''}
-      categories={loaded?.categories ?? []}
-      canAddCategory={loaded?.canAddCategory ?? false}
-      arrivedDate={loaded?.date}
-      initial={INITIAL}
-    />
+    <ResetAfterSave>
+      <NewsVideoForm
+        feed={feed}
+        pending={!loaded}
+        userId={loaded?.userId ?? ''}
+        categories={loaded?.categories ?? []}
+        canAddCategory={loaded?.canAddCategory ?? false}
+        arrivedDate={loaded?.date}
+        initial={INITIAL}
+      />
+    </ResetAfterSave>
   );
 };

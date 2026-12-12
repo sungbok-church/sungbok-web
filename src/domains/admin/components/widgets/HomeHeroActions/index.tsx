@@ -20,6 +20,7 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/components/ui/dropdown-menu';
 import { CopyIcon, EllipsisIcon, HistoryIcon, StarIcon, Trash2Icon } from 'lucide-react';
+import { useOnHide } from '@/shared/lib/hooks/useOnHide';
 import { useState } from 'react';
 
 /**
@@ -57,6 +58,11 @@ export const HomeHeroActions = ({
   const [confirm, setConfirm] = useState(false);
   const [confirmDefault, setConfirmDefault] = useState(false);
   const [history, setHistory] = useState(false);
+  const round = useOnHide(() => {
+    setConfirm(false);
+    setConfirmDefault(false);
+    setHistory(false);
+  });
   const showHistory = detail && canHistory;
   const { pending, run } = useAdminAction();
   const navigate = useAdminNavigate();
@@ -66,7 +72,7 @@ export const HomeHeroActions = ({
   if (!hasWork && !showHistory) return null;
   // 다른 목록의 줄 메뉴(ContentRowActions)와 같은 모양 — 메뉴 · 확인 창 안의 클릭이 줄 클릭(상세로 이동)으로 새지 않게 감싼다
   return (
-    <span className="inline-flex" onClick={e => e.stopPropagation()}>
+    <span key={round} className="inline-flex" onClick={e => e.stopPropagation()}>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger
           render={

@@ -1,5 +1,6 @@
 import { loadAdminContext, PASSWORD_PATH } from '@/domains/admin/api/server/adminContext.server';
 import { FlashNotice } from '@/domains/admin/components/features/FlashNotice';
+import { SessionGuard } from '@/domains/admin/components/features/SessionGuard';
 import { AdminShell } from '@/domains/admin/components/widgets/AdminShell';
 import { prefillPaths } from '@/domains/admin/lib/screenPrefill';
 import { Toaster } from '@/shared/components/ui/toast';
@@ -25,6 +26,8 @@ export default async function AdminPanelLayout({
     <Toaster>
       {/* 페이지를 새로 받기 전에 남긴 알림(비밀번호를 바꾼 뒤 «비밀번호를 변경하였습니다») */}
       <FlashNotice />
+      {/* 로그아웃된 뒤 · 오래 두었을 때 앞사람의 관리자 화면이 남지 않게 */}
+      <SessionGuard />
       <AdminShell
         user={user}
         userName={profile.name}

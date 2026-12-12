@@ -62,14 +62,18 @@ export const ResourceViewPage = ({ resource: r, videoLinks, backLink = true }: P
     clearDocumentOpen(r.id);
   }, [r.id]);
 
+  // 한 번만 맞춘다 — 다른 화면에 갔다 돌아오면(Next 가 숨겨 둔 이 화면을 다시 보인다) 효과가 다시 돌아, 읽던 자리에서
+  // 위로 끌려 올라갔다(2026-12-12)
+  const aligned = useRef(false);
   // 눌러서 넘어왔으면 문서가 화면 위쪽에서 시작하게 맞춘다 — 서브페이지 머리(제목·메뉴)가 커서 그대로 두면
   // 종이가 화면 아래로 밀린다. 주소로 바로 들어온 경우(공유 링크·예배 영상의 시트지 카드)는 맨 위 그대로 둔다.
   useEffect(() => {
-    if (!opened) return;
+    if (!opened || aligned.current) return;
     // 재는 건 다음 프레임 — 페이지가 바뀐 뒤의 스크롤 위치(Next 가 맞춘다)가 자리 잡은 뒤에
     const frame = requestAnimationFrame(() => {
       const root = rootRef.current;
       if (!root) return;
+      aligned.current = true;
       // 고정 헤더 여백은 전역 scroll-padding-top(globals.css)을 읽어 쓴다 — 홈 앵커와 같은 기준
       const offset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
       const y = Math.max(0, root.getBoundingClientRect().top + window.scrollY - offset);

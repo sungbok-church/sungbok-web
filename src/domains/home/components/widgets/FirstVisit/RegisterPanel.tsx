@@ -4,7 +4,14 @@
 'use client';
 
 import { ArrowRight, Check, ChevronLeft, Mail, Phone, UserPlus, X } from 'lucide-react';
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { createPortal } from 'react-dom';
 
 import { useIsClient } from '@/shared/lib/hooks/useIsClient';
@@ -44,6 +51,16 @@ export function usePanelFlow() {
     return () => clearTimeout(t);
   }, [open]);
 
+  // 창을 연 채 다른 화면으로 가면(브라우저 «뒤로») Next 가 홈을 숨겨 두어, 돌아왔을 때 쓰던 이름 · 연락처가 그대로 보였다
+  // (2026-12-12 — 같은 기기의 다음 사람). 숨겨질 때 닫고 처음 단계로 — 폼이 빠지며 칸도 비운다(Next 안내 «Preserving UI state»).
+  useLayoutEffect(
+    () => () => {
+      setOpen(false);
+      setStep('intent');
+    },
+    []
+  );
+
   return { open, step, intent, openPanel, close, selectIntent, back, submit };
 }
 export type PanelFlow = ReturnType<typeof usePanelFlow>;
@@ -64,11 +81,17 @@ function Fab({
   flow: PanelFlow;
   buttonRef: React.RefObject<HTMLButtonElement | null>;
 }) {
+  // 버튼이 있는 동안 <html data-floating-cta> — 푸터 아래 여백(globals.css). 버튼으로 거르면(body:has) 홈을 떠나도 숨겨 둔 버튼이
+  // DOM 에 남아(Next 의 Activity) 다른 페이지 푸터 아래에도 빈칸이 생겼다(2026-12-12). 숨겨질 때 effect 가 정리되며 떼어진다
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute('data-floating-cta', '');
+    return () => root.removeAttribute('data-floating-cta');
+  }, []);
   return (
     <button
       ref={buttonRef}
       type="button"
-      data-floating-cta
       onClick={flow.openPanel}
       aria-label={SECTION.ctaLabel}
       className={cn(
@@ -111,8 +134,20 @@ export function MorphPanel({
       wasOpen.current = true;
       return () => panel?.removeEventListener('keydown', onKey);
     }
-    if (wasOpen.current) fabRef.current?.focus();
+    // 닫은 그때 한 번만 돌려준다 — 남겨 두면 홈이 숨겨졌다 다시 보일 때(Next 의 Activity — effect 를 다시 돈다) 포커스가
+    // 페이지 맨 앞이 아니라 이 버튼으로 튀었다
+    if (wasOpen.current) {
+      wasOpen.current = false;
+      fabRef.current?.focus();
+    }
   }, [flow.open]);
+  // 창을 연 채 숨겨지면(usePanelFlow 가 닫는다) 돌아왔을 때 버튼으로 포커스를 옮기지 않는다
+  useLayoutEffect(
+    () => () => {
+      wasOpen.current = false;
+    },
+    []
+  );
 
   return (
     <Portal>

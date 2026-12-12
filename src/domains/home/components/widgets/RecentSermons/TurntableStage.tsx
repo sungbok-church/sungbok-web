@@ -14,6 +14,7 @@ import { useInViewport } from '@/shared/lib/hooks/useInViewport';
 import { useNearViewport } from '@/shared/lib/hooks/useNearViewport';
 import { usePageLoaded } from '@/shared/lib/hooks/usePageLoaded';
 import { usePrefersReducedMotion } from '@/shared/lib/hooks/usePrefersReducedMotion';
+import { pauseEmbed } from '@/shared/lib/youtubePlayer';
 
 import { YOUTH_CHANNEL_HREF } from './data';
 import { youthEmbed, youthPoster } from './youthEmbed';
@@ -163,6 +164,7 @@ export const TurntableStage = ({
   // 무음 자동재생이 기본 — 버튼(=사용자 제스처)으로만 소리 토글. enablejsapi 임베드에
   // postMessage 명령을 보내 mute/unMute. (클릭 시점이라 unMute 가 정책상 허용됨)
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const manualRef = useRef<HTMLIFrameElement>(null);
   // 채널 칩: 호버 또는 자동 펄스로 펼침 (호버 우선)
   const [hovered, setHovered] = useState(false);
   const [autoExpanded, setAutoExpanded] = useState(false);
@@ -332,6 +334,17 @@ export const TurntableStage = ({
       clearTimeout(t);
     };
   }, [embedUsable, playerReady, seen, visible]);
+
+  // 다른 화면으로 가면(Next 가 홈을 숨겨 둔다) 두 영상을 멈춘다 — 숨긴 iframe 이 계속 재생해 다른 페이지에서 청년 예배 소리가
+  // 났다(2026-12-12). 돌아오면 아래 효과가 화면 안일 때 자동 영상을 다시 재생한다(소리는 음소거로 — 소리 주인을 내놓았다)
+  useLayoutEffect(() => {
+    const frame = iframeRef.current;
+    return () => pauseEmbed(frame);
+  }, [playing]);
+  useLayoutEffect(() => {
+    const frame = manualRef.current;
+    return () => pauseEmbed(frame);
+  }, [manual]);
 
   // 화면을 벗어나면 영상을 멈추고, 다시 들어오면 이어 재생한다(화면 밖에서 영상 디코드 · 합성이 계속 돌지 않게).
   useEffect(() => {
@@ -530,7 +543,8 @@ export const TurntableStage = ({
           >
             {manual && (
               <iframe
-                src={embedSrc.manual}
+                ref={manualRef}
+                src={`${embedSrc.manual}&enablejsapi=1`}
                 title={`${labels.title || 'LP'} 영상 (YouTube)`}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen

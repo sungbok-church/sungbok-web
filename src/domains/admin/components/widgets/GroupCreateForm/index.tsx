@@ -10,6 +10,7 @@ import {
   zodFormValidator,
 } from '@/domains/admin/components/features/AdminForm';
 import { Stepper } from '@/domains/admin/components/features/FormSteps';
+import { useResetAfterSave } from '@/domains/admin/components/features/ResetAfterSave';
 import { PermissionMatrix } from '@/domains/admin/components/widgets/PermissionMatrix';
 import { useAdminNavigate } from '@/domains/admin/hooks/useAdminNavigate';
 import {
@@ -71,6 +72,7 @@ const NONE: ReadonlySet<string> = new Set();
  */
 export const GroupCreateForm = ({ userId, matrix }: Props) => {
   const navigate = useAdminNavigate();
+  const markSaved = useResetAfterSave();
   const [steps, setSteps] = useState(() => startSteps(STEPS.length));
   const [keys, setKeys] = useState<ReadonlySet<string>>(NONE);
   // «다음» 이 서버에 이름을 물어보는 중
@@ -95,6 +97,7 @@ export const GroupCreateForm = ({ userId, matrix }: Props) => {
       formApi.reset(value);
       setKeys(NONE);
       done.current = true;
+      markSaved(); // 떠나면 다음에 올 때 빈 폼(ResetAfterSave)
       // 상세는 요청 때 그리는 화면이라 이동하면 새로 읽는다 — router.refresh 를 또 부르지 않는다.
       navigate(`${LIST}/${created.data.id}`);
     },

@@ -11,6 +11,7 @@ import { pickVariant } from '@/shared/lib/photoVariant';
 import { cn } from '@/shared/lib/utils';
 import { Maximize2 } from 'lucide-react';
 import { getImageProps } from 'next/image';
+import { useOnHide } from '@/shared/lib/hooks/useOnHide';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 interface Props {
@@ -36,6 +37,8 @@ const READER_SIZES = '(min-width: 1200px) 1010px, 90vw';
  */
 export const ResourceReader = ({ title, pages, page, onPage, hasFile, saveName }: Props) => {
   const [viewerOpen, setViewerOpen] = useState(false);
+  // 다른 화면으로 가면(Next 가 이 화면을 숨겨 둔다) 닫는다 — 돌아왔을 때 크게 보기가 열린 채 화면을 덮지 않게(2026-12-12)
+  const round = useOnHide(() => setViewerOpen(false));
   const windowRef = useRef<HTMLDivElement>(null);
   // 종이가 창보다 길면 마우스로 끌어 옮긴다(«크게 보기» 와 같은 손맛). 끌어 옮긴 누름은 종이 누름(크게 보기)이 아니다
   const { dragging, canPan, handlers: dragHandlers } = useDragPan(windowRef);
@@ -128,6 +131,7 @@ export const ResourceReader = ({ title, pages, page, onPage, hasFile, saveName }
       </p>
 
       <ImageViewer
+        key={round}
         open={viewerOpen}
         onOpenChange={setViewerOpen}
         title={title}

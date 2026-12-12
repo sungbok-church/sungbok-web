@@ -11,6 +11,7 @@ import { Spinner } from '@/shared/components/ui/spinner';
 import { CircleAlertIcon, ClockIcon } from 'lucide-react';
 import Link from 'next/link';
 import { reloadTo } from '@/domains/admin/lib/authRedirect';
+import { panelWasShown } from '@/domains/admin/lib/panelSession';
 import { useActionState, useEffect, useLayoutEffect, useState } from 'react';
 
 interface Props {
@@ -38,6 +39,11 @@ const INITIAL: LoginState = {};
 export const LoginForm = ({ next, configured, reason }: Props) => {
   const [round, setRound] = useState(0);
   useLayoutEffect(() => () => setRound(r => r + 1), []);
+  // 관리자 화면에서 옮겨 왔으면(오래 쓰지 않아 로그아웃 · 계정 끔) 페이지를 새로 받는다 — 화면만 옮기는 이동이라 앞사람의
+  // 관리자 화면이 숨어 있어 브라우저 «뒤로» 로 다시 보였다(panelSession)
+  useEffect(() => {
+    if (panelWasShown()) reloadTo(`${window.location.pathname}${window.location.search}`);
+  }, []);
 
   if (!configured) {
     return (

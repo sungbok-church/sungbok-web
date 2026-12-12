@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/components/ui/dropdown-menu';
 import { EllipsisIcon, PencilIcon, RotateCcwIcon, TrashIcon } from 'lucide-react';
+import { useOnHide } from '@/shared/lib/hooks/useOnHide';
 import { useState } from 'react';
 
 /**
@@ -44,6 +45,7 @@ export const ContentRowActions = ({
   const k = CONTENT_KINDS[kind];
   const navigate = useAdminNavigate();
   const [confirm, setConfirm] = useState(false);
+  const round = useOnHide(() => setConfirm(false));
   const { run } = useAdminAction();
   const restore = () => run(() => k.restore({ id }));
   const edit = canUpdate && !trashed;
@@ -52,7 +54,7 @@ export const ContentRowActions = ({
   if (!edit && !trash && !back) return null;
 
   return (
-    <span className="inline-flex" onClick={e => e.stopPropagation()}>
+    <span key={round} className="inline-flex" onClick={e => e.stopPropagation()}>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger
           render={<Button variant="ghost" size="icon-sm" aria-label={`${subject} 작업`} />}

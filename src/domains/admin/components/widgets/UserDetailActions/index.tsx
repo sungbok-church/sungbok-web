@@ -17,7 +17,8 @@ import {
 } from '@/shared/components/ui/dropdown-menu';
 import { EllipsisIcon, HistoryIcon, KeyRoundIcon, PowerIcon, Trash2Icon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useOnHide } from '@/shared/lib/hooks/useOnHide';
+import { Fragment, useState } from 'react';
 
 interface Props {
   userId: string;
@@ -50,6 +51,11 @@ export const UserDetailActions = ({
 }: Props) => {
   const [dialog, setDialog] = useState<'reset' | 'deactivate' | 'history' | 'delete' | null>(null);
   const [temp, setTemp] = useState<string | null>(null);
+  // 임시 비밀번호 창도 닫는다 — 숨겨 둔 화면에 남의 임시 비밀번호를 두지 않는다
+  const round = useOnHide(() => {
+    setDialog(null);
+    setTemp(null);
+  });
   const { pending, run } = useAdminAction();
   const navigate = useAdminNavigate();
   const router = useRouter();
@@ -59,7 +65,7 @@ export const UserDetailActions = ({
   const turnOn = () => run(() => setUsersActive({ ids: [userId], active: true }));
 
   return (
-    <>
+    <Fragment key={round}>
       <DropdownMenu>
         <DropdownMenuTrigger render={<Button variant="outline" size="icon" aria-label="더 보기" />}>
           <EllipsisIcon />
@@ -150,6 +156,6 @@ export const UserDetailActions = ({
         />
       )}
       <TempPasswordDialog password={temp} email={email} onClose={() => setTemp(null)} />
-    </>
+    </Fragment>
   );
 };

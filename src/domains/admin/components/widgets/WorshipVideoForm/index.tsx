@@ -57,6 +57,7 @@ import { Field, FieldError, FieldGroup, FieldLabel } from '@/shared/components/u
 import { Input } from '@/shared/components/ui/input';
 import { Separator } from '@/shared/components/ui/separator';
 import { toast } from '@/shared/components/ui/toast';
+import { useOnHide } from '@/shared/lib/hooks/useOnHide';
 import { cn } from '@/shared/lib/utils';
 import {
   ArrowDownIcon,
@@ -119,6 +120,8 @@ export const WorshipVideoForm = ({
   const [deleting, setDeleting] = useState<Row | null>(null);
   // 지우기 창의 대상 — 닫히는 동안에도 이름이 보이게 마지막 대상을 남겨 둔다
   const [lastDeleting, setLastDeleting] = useState<Row | null>(null);
+  // 다른 화면으로 가면(Next 가 숨겨 둔다) 지우기 창을 닫는다 — 줄 안에서 쓰던 «추가» · «이름 바꾸기» 는 쓰던 내용이라 둔다
+  const round = useOnHide(() => setDeleting(null));
   const [pending, startTransition] = useTransition();
 
   // 줄을 옮기거나 지운 뒤 포커스를 옮길 단추(id) · 알림(낭독기) — 그린 뒤에 옮긴다(DepartmentForm 과 같다)
@@ -549,7 +552,7 @@ export const WorshipVideoForm = ({
         onSubmitClick={save}
       />
 
-      <AlertDialog open={deleting !== null} onOpenChange={o => !o && setDeleting(null)}>
+      <AlertDialog key={round} open={deleting !== null} onOpenChange={o => !o && setDeleting(null)}>
         {/* 닫히면 지운 줄의 이웃(없으면 [카테고리 더하기])으로 — 누른 «⋯» 는 줄과 함께 사라진다 */}
         <AlertDialogContent finalFocus={deleteFocus}>
           <AlertDialogHeader>
