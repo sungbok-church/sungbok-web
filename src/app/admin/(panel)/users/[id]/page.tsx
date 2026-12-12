@@ -108,7 +108,7 @@ const userDetail = async (params: Params) => {
     },
     // 비밀번호는 바꿔야 할 때만(«정상» 은 적지 않는다)
     ...(profile.must_change_password
-      ? [{ label: '비밀번호', value: '다음 로그인 때 바꿔야 함' }]
+      ? [{ label: '비밀번호', value: '다음 로그인 때 변경해야 함' }]
       : []),
   ];
 

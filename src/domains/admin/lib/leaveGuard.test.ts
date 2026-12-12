@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  allowUnload,
   guardLeave,
   holdLeave,
   leaveHeld,
   pendingLeave,
   resolveLeave,
   subscribeLeave,
+  unloadAllowed,
 } from './leaveGuard';
 
 const releases: (() => void)[] = [];
@@ -57,5 +59,11 @@ describe('leaveGuard', () => {
     expect(leaveHeld()).toBe(true);
     b();
     expect(leaveHeld()).toBe(false);
+  });
+
+  it('일부러 페이지를 떠날 때(로그아웃 · 비밀번호 바꾼 뒤)는 브라우저가 다시 묻지 않게 표시한다', () => {
+    expect(unloadAllowed()).toBe(false);
+    allowUnload();
+    expect(unloadAllowed()).toBe(true);
   });
 });

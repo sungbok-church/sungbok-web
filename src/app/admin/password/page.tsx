@@ -16,7 +16,7 @@ export default async function AdminPasswordPage() {
   const who = profile.name || user.email;
   return (
     <AuthFrame
-      title="비밀번호 바꾸기"
+      title="비밀번호 변경"
       description={
         who ? `${who} 계정의 새 비밀번호를 정합니다.` : '로그인한 계정의 새 비밀번호를 정합니다.'
       }

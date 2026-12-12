@@ -167,7 +167,7 @@ export const updateUser = async (raw: unknown): Promise<ActionResult<{ updatedAt
 /**
  * 비밀번호 초기화 — 새 임시 비밀번호를 만들어 한 번 돌려주고, 다음 로그인 때 바꾸게 한다.
  * 비밀번호 자체는 만능 키(Auth API)로 바꾸므로 DB 트리거가 막지 못한다 — 먼저 `can_manage_user` 로 확인한다
- * («전체 관리» 구성원은 «전체 관리» 만, 자기 자신은 이 화면이 아니라 «비밀번호 바꾸기» 로).
+ * («전체 관리» 구성원은 «전체 관리» 만, 자기 자신은 이 화면이 아니라 «비밀번호 변경» 으로).
  */
 export const resetPassword = async (
   userId: string

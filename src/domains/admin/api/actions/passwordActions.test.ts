@@ -47,7 +47,7 @@ describe('changePassword', () => {
     expect(db.updateUser).toHaveBeenCalledWith({ password: 'new-pass-1' });
     expect(db.profileUpdate).toHaveBeenCalledWith({ must_change_password: false });
     expect(db.eq).toHaveBeenCalledWith('id', 'u1');
-    expect(res).toEqual({ ok: true, message: '비밀번호를 바꿨습니다.' });
+    expect(res).toEqual({ ok: true, message: '비밀번호를 변경하였습니다.' });
   });
 
   it('바꾸면 같은 계정의 다른 기기 로그인을 끊는다(이 기기는 남긴다)', async () => {
@@ -64,7 +64,7 @@ describe('changePassword', () => {
     db.signOut.mockRejectedValue(new Error('network'));
     expect(await changePassword({ password: 'new-pass-1', confirm: 'new-pass-1' })).toEqual({
       ok: true,
-      message: '비밀번호를 바꿨습니다.',
+      message: '비밀번호를 변경하였습니다.',
     });
   });
 

@@ -4,9 +4,8 @@ import { readSupabaseEnv } from '@/shared/api/supabase/env';
 import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
 import { type AppError, appError } from '@/shared/api/result';
 import { headers } from 'next/headers';
-import { redirect } from 'next/navigation';
 
-import { ADMIN_LOGIN, safeNextPath } from '../../lib/authRedirect';
+import { safeNextPath } from '../../lib/authRedirect';
 import { loginInputSchema } from '../../lib/input/loginInput';
 import {
   forgotInputSchema,
@@ -14,10 +13,13 @@ import {
   recoveryRedirectTo,
 } from '../../lib/passwordReset';
 
-// 관리자 로그인·로그아웃 · 비밀번호 찾기 Server Action. 로그인은 Supabase Auth 의 이메일 + 비밀번호다(가입은 막혀 있다).
+// 관리자 로그인 · 비밀번호 찾기 Server Action(로그아웃은 route handler — app/admin/logout). 로그인은 Supabase Auth 의 이메일 + 비밀번호다(가입은 막혀 있다).
 
-/** error: 공용 오류(ADR 0022). email: 실패했을 때 적었던 이메일(폼이 비워지므로 다시 채워 준다 — 비밀번호는 돌려주지 않는다) */
-export type LoginState = { error?: AppError; email?: string };
+/**
+ * error: 공용 오류(ADR 0022). email: 실패했을 때 적었던 이메일(폼이 비워지므로 다시 채워 준다 — 비밀번호는 돌려주지 않는다).
+ * next: 로그인했다 — 폼이 이 주소를 페이지째 새로 받는다(authRedirect.reloadTo).
+ */
+export type LoginState = { error?: AppError; email?: string; next?: string };
 
 const NOT_CONFIGURED = () =>
   appError('NOT_CONFIGURED', { detail: '관리자 로그인이 아직 설정되지 않았습니다.' });
@@ -38,7 +40,9 @@ const isServerTrouble = (error: { status?: number }) =>
   !error.status || error.status === 429 || error.status >= 500;
 
 /**
- * 로그인 폼(`useActionState`)이 부른다. 성공하면 `next`(사이트 안 /admin 경로만)로 보내고, 실패하면 안내 문구를 돌려준다.
+ * 로그인 폼(`useActionState`)이 부른다. 성공하면 갈 곳 `next`(사이트 안 /admin 경로만)를 돌려주고, 실패하면 안내 문구를 돌려준다.
+ * 넘겨 보내지 않는다 — 화면만 바꾸면 앞사람이 숨겨 둔 관리자 화면(오래 쉬어 로그아웃된 뒤 등)의 입력값이 다음 사람에게 보인다.
+ * 폼이 `next` 를 페이지째 새로 받는다(authRedirect.reloadTo).
  * 거절됐을 때 이메일과 비밀번호 중 어느 쪽이 틀렸는지는 말하지 않는다(계정이 있는지 알려 주지 않는다).
  */
 export const signIn = async (_prev: LoginState, formData: FormData): Promise<LoginState> => {
@@ -60,26 +64,8 @@ export const signIn = async (_prev: LoginState, formData: FormData): Promise<Log
     return { error: UNREACHABLE(), email };
   }
 
-  // redirect 는 던져서 동작한다 — try 밖에서 부른다.
   const next = formData.get('next');
-  redirect(safeNextPath(typeof next === 'string' ? next : null));
-};
-
-/**
- * 이 브라우저의 세션을 끝내고 로그인 화면으로 보낸다.
- * scope 'local' 은 서버 응답을 기다리지 않고 쿠키부터 지운다 — 기본값(global)은 서버 호출이 성공해야 쿠키를 지워서,
- * 연결이 끊긴 순간 로그아웃하면 로그인 상태가 남는다(공용 PC 에서 위험). 같은 계정의 다른 기기는 끊지 않는다.
- */
-export const signOut = async (): Promise<void> => {
-  if (readSupabaseEnv()) {
-    try {
-      const supabase = await createSupabaseServerClient();
-      await supabase.auth.signOut({ scope: 'local' });
-    } catch {
-      // 사용자를 붙잡아 두지 않는다 — 로그인 화면으로는 보낸다.
-    }
-  }
-  redirect(ADMIN_LOGIN);
+  return { next: safeNextPath(typeof next === 'string' ? next : null) };
 };
 
 /** sent: 요청을 받았다(계정이 있든 없든 같다). error · email: LoginState 와 같다 */

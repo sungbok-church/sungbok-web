@@ -145,7 +145,7 @@ curl -sI https://<도메인>/api/home-video | grep -i -E '^(x-vercel-cache|age):
     `{{ .SiteURL }}/admin/login/confirm?token_hash={{ .TokenHash }}&type=recovery`
   - 기본 양식(`{{ .ConfirmationURL }}`)을 그대로 두면 메일을 **요청한 브라우저에서만** 링크가 열린다(PC 에서 요청하고 휴대폰에서 열면 «링크가 만료됐습니다»). 반드시 바꾼다.
 - [ ] 3. **Authentication › Sign In / Providers › Email** 의 «Email OTP Expiration» 이 `3600`(1시간)인지 본다 — 메일 문구가 «1시간 뒤에 만료됩니다» 라서다. 다르게 두면 양식의 문구도 맞춘다.
-- [ ] 4. 확인: 운영 로그인 화면 › «비밀번호를 잊으셨나요?» › 프로젝트 팀 구성원인 자기 주소로 요청 → 메일의 링크를 **다른 기기**에서 열어 비밀번호 바꾸기 화면이 뜨는지, 새 비밀번호로 로그인되는지 본다.
+- [ ] 4. 확인: 운영 로그인 화면 › «비밀번호를 잊으셨나요?» › 프로젝트 팀 구성원인 자기 주소로 요청 → 메일의 링크를 **다른 기기**에서 열어 비밀번호 변경 화면이 뜨는지, 새 비밀번호로 로그인되는지 본다.
 
 **메일 발송의 한계(2026-11-23, Supabase 공식 문서 [Send emails with custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) 확인)**: 사용자 정의 SMTP 를 붙이기 전의 기본 메일은 **프로젝트 팀(조직 구성원) 주소에만** 가고(그 밖의 주소는 «Email address not authorized» 로 거절), **시간당 2통**이며, 운영용이 아니다(전달 보장 없음). 그래서 지금은 대시보드 팀에 든 사람만 스스로 찾을 수 있다 — 화면은 계정이 있는지 드러내지 않으려고 이 거절도 «보냈습니다» 로 답한다(원인은 Vercel 함수 로그의 `[requestPasswordReset]`). 다른 관리자에게도 메일이 가려면 Resend(교회 도메인 DNS 인증)를 **Authentication › Emails › SMTP Settings** 에 넣는다 — 넣으면 처음 한도는 시간당 30통이고 **Authentication › Rate Limits** 에서 바꾼다. 그 전까지 팀 밖 관리자는 지금처럼 «전체 관리» 담당자가 비밀번호를 초기화한다(설계 12절 1 · 2번).
 

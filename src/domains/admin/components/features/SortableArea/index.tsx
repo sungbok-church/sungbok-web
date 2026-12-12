@@ -5,6 +5,7 @@ import {
   sortAnnouncements,
 } from '@/domains/admin/components/widgets/SortableRows/sortAnnouncements';
 import { Button } from '@/shared/components/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/components/ui/tooltip';
 import { usePrefersReducedMotion } from '@/shared/lib/hooks/usePrefersReducedMotion';
 import {
   closestCenter,
@@ -15,11 +16,11 @@ import {
   PointerSensor,
   type DraggableAttributes,
   type DraggableSyntheticListeners,
+  useDndContext,
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
 import {
-  rectSortingStrategy,
   SortableContext,
   sortableKeyboardCoordinates,
   useSortable,
@@ -28,7 +29,15 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { GripVerticalIcon } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
-import { type ComponentProps, createContext, type ReactNode, use, useId, useMemo } from 'react';
+import {
+  type ComponentProps,
+  createContext,
+  type ReactNode,
+  use,
+  useId,
+  useMemo,
+  useState,
+} from 'react';
 
 /** 위아래로만 끈다(옆으로 밀리지 않게) — 줄 목록 */
 const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
@@ -37,14 +46,13 @@ const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
  * 끌어서 순서 바꾸기의 공용 틀(2026-11-30 사용자 결정 — 순서를 바꾸는 모든 곳에 점 손잡이 끌기 + 화살표).
  * 메뉴 · 분류 · 코드 관리(SortableRows)와 같은 규칙: 손잡이만 끈다(4px 움직여야 끌기 — 손가락으로 누르기만 해도 끌리지
  * 않게) · 키보드(스페이스 → 화살표 → 스페이스, Esc 취소) · 낭독기 문장(sortAnnouncements) · 움직임 줄이기면 부드러운
- * 스크롤을 끈다. 줄 목록은 위아래로만, 격자(사진 · 파일)는 사방으로. 놓으면 onMove(옮긴 자리, 놓은 자리).
+ * 스크롤을 끈다. 위아래로만 끈다(사진 · 파일 칸도 한 장 = 한 줄, 2026-12-12). 놓으면 onMove(옮긴 자리, 놓은 자리).
  * 화살표 단추는 쓰는 쪽이 그린다(포커스 옮기기 · 알림이 쓰는 쪽마다 다르다).
  */
 export const SortableArea = ({
   ids,
   nameOf,
   onMove,
-  grid,
   disabled,
   children,
 }: {
@@ -52,7 +60,6 @@ export const SortableArea = ({
   /** 낭독기 문장에 쓰는 항목 이름(«2쪽», «김은혜») */
   nameOf: (id: string) => string;
   onMove: (from: number, to: number) => void;
-  grid?: boolean;
   disabled?: boolean;
   children: ReactNode;
 }) => {
@@ -74,18 +81,14 @@ export const SortableArea = ({
       id={dndId}
       sensors={sensors}
       collisionDetection={closestCenter}
-      modifiers={grid ? [] : [verticalOnly]}
+      modifiers={[verticalOnly]}
       accessibility={{
         announcements: sortAnnouncements(ids, nameOf),
         screenReaderInstructions: SORT_INSTRUCTIONS,
       }}
       onDragEnd={onDragEnd}
     >
-      <SortableContext
-        items={ids}
-        strategy={grid ? rectSortingStrategy : verticalListSortingStrategy}
-        disabled={disabled}
-      >
+      <SortableContext items={ids} strategy={verticalListSortingStrategy} disabled={disabled}>
         {children}
       </SortableContext>
     </DndContext>
@@ -150,6 +153,7 @@ export const SortHandle = ({
   variant = 'ghost',
   size = 'icon-sm',
   buttonRef,
+  tip,
 }: {
   /** «2쪽 순서 옮기기» */
   label: string;
@@ -157,11 +161,16 @@ export const SortHandle = ({
   size?: ComponentProps<typeof Button>['size'];
   /** 쓰는 쪽이 옮긴 뒤 포커스를 돌려줄 때 */
   buttonRef?: (el: HTMLButtonElement | null) => void;
+  /**
+   * 마우스를 올리면 뜨는 풍선 도움말(«끌어서 옮기기») — 아이콘만으로는 무엇인지 모른다(2026-12-12 사용자). 손잡이에는
+   * dnd-kit 의 누르기 · 키 처리가 붙어 있어 풍선의 처리와 섞지 않게 바깥 span 이 풍선을 띄운다(낭독기는 label 을 읽는다)
+   */
+  tip?: string;
 }) => {
   const handle = use(SortHandleContext);
   if (!handle) throw new Error('SortHandle 은 SortableItem 안에서만 쓴다');
   const { setActivator, attributes, listeners } = handle;
-  return (
+  const button = (
     <Button
       ref={el => {
         setActivator(el);
@@ -177,5 +186,22 @@ export const SortHandle = ({
     >
       <GripVerticalIcon />
     </Button>
+  );
+  if (!tip) return button;
+  return <HandleTip tip={tip}>{button}</HandleTip>;
+};
+
+/**
+ * 손잡이의 풍선 — 끄는 동안(이 목록의 어느 항목이든)은 닫는다. 열린 채로 끌기를 시작하면 풍선이 남아 옮겨지는 항목을
+ * 가렸다(2026-12-12 화면 확인).
+ */
+const HandleTip = ({ tip, children }: { tip: string; children: ReactNode }) => {
+  const { active } = useDndContext();
+  const [open, setOpen] = useState(false);
+  return (
+    <Tooltip open={open && !active} onOpenChange={setOpen}>
+      <TooltipTrigger render={<span className="inline-flex" />}>{children}</TooltipTrigger>
+      <TooltipContent>{tip}</TooltipContent>
+    </Tooltip>
   );
 };

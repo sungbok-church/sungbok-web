@@ -63,7 +63,7 @@ export const UserMenu = ({ user, name }: { user: AdminUser; name: string }) => {
             <DropdownMenuGroup>
               <DropdownMenuItem render={<Link href="/admin/password" />}>
                 <KeyRoundIcon aria-hidden />
-                비밀번호 바꾸기
+                비밀번호 변경
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
