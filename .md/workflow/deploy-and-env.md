@@ -127,6 +127,7 @@ curl -sI https://<도메인>/api/home-video | grep -i -E '^(x-vercel-cache|age):
 - 삭제 동기화 없음. Secrets 에서 지운 변수는 Vercel 에서 소유자가 지운다.
 - production·preview 에 같은 값이 들어간다. 환경별로 달라야 하는 변수가 생기면 접미사 규약(예: `X_PREVIEW`)으로 워크플로우를 확장한다.
 - 첫 동기화 때 대시보드에서 만든 3-타깃(production·preview·development) 레코드가 어떻게 재편되는지는 문서가 명시하지 않는다. 체크리스트 10번에서 기록.
+- 배포가 바뀌면 예전 CSS · JS 파일(`/_next/static`)은 운영 주소에서 404 다 — Skew Protection(예전 배포 파일을 계속 주는 기능)은 Pro 부터이고 12시간뿐이라 쓰지 않는다. 휴대폰이 며칠 묵은 탭을 예전 HTML 로 되살리면 글자만 세로로 늘어서므로(2026-12-12 제보), 모든 페이지가 `/stale-css-reload.js`(`shared/lib/staleStylesheetReload`)를 불러 사이트 CSS 가 서버에 없으면 한 번 새로고침한다. **이 주소는 바꾸거나 지우지 않는다** — 이미 퍼진 예전 HTML 이 이 이름으로 부른다. Pro 로 올려 Skew Protection 을 켜도 12시간이 지난 탭은 못 막으니 그대로 둔다.
 - 유튜브 키는 서버 전용이다(`import "server-only"`, ADR 0010). 브라우저 번들에 실리지 않으므로 Google Cloud 에서 "YouTube Data API v3 만 허용" 제한을 걸 수 있다. HTTP 리퍼러 제한은 서버 호출이라 걸지 않는다.
 - 관리자·백엔드(ADR 0008, Supabase)의 앱 변수는 `NEXT_PUBLIC_SUPABASE_URL` · `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` 다(만능 키는 필요해지는 패키지에서 추가). 같은 절차로 동기화한다. ADR 0008 은 Vercel 계정을 교회 명의로 두기로 했는데, 그때는 제어용 Secret 3개(`VERCEL_TOKEN`·`VERCEL_ORG_ID`·`VERCEL_PROJECT_ID`)만 새 계정 것으로 바꾸면 된다. 이 구조는 Vercel 계정이 누구 것이든 같다.
 
