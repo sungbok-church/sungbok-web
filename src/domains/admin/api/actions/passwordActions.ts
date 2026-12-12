@@ -46,8 +46,8 @@ export const changePassword = async (raw: unknown): Promise<ActionResult> => {
     console.error('[changePassword] «바꿔야 함» 표시를 끄지 못함', marked.error);
     return fail('INTERNAL', {
       detail:
-        '비밀번호는 바꿨지만 마무리하지 못했습니다. 잠시 뒤 지금과 다른 새 비밀번호로 한 번 더 바꿔 주세요.',
+        '비밀번호는 변경했지만 마무리하지 못했습니다. 잠시 뒤 지금과 다른 새 비밀번호로 한 번 더 변경해 주세요.',
     });
   }
-  return { ok: true, message: '비밀번호를 바꿨습니다.' };
+  return { ok: true, message: '비밀번호를 변경하였습니다.' };
 };

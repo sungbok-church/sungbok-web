@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { DRAFT_TTL_MS, draftKey, readDraftEntry, removeDraft, writeDraft } from '../lib/formDraft';
-import { holdLeave } from '../lib/leaveGuard';
+import { holdLeave, unloadAllowed } from '../lib/leaveGuard';
 import { useKeyShortcut, withModifier } from './useKeyShortcut';
 
 const SAVE_DELAY_MS = 500;
@@ -18,6 +18,7 @@ export const useUnsavedGuard = (dirty: boolean) => {
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => {
+      if (unloadAllowed()) return; // 일부러 떠나는 이동(로그아웃 등)은 묻지 않는다
       e.preventDefault();
       // 오래된 브라우저는 returnValue 가 있어야 묻는다
       e.returnValue = '';

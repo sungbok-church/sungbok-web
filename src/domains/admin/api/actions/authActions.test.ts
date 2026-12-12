@@ -2,7 +2,7 @@ import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.s
 import { redirect } from 'next/navigation';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { requestPasswordReset, signIn, signOut } from './authActions';
+import { requestPasswordReset, signIn } from './authActions';
 
 const auth = vi.hoisted(() => ({
   signInWithPassword: vi.fn(),
@@ -81,13 +81,15 @@ describe('signIn', () => {
     expect(auth.signInWithPassword).toHaveBeenCalledWith({ email: 'a@b.kr', password: ' p w ' });
   });
 
-  it('성공하면 next 로 보낸다 — 바깥 주소는 /admin 으로', async () => {
-    await signIn({}, form({ email: 'a@b.kr', password: 'x', next: '/admin/bulletin' }));
-    expect(redirect).toHaveBeenCalledWith('/admin/bulletin');
-    await signIn({}, form({ email: 'a@b.kr', password: 'x', next: 'https://evil.example' }));
-    expect(redirect).toHaveBeenLastCalledWith('/admin');
-    await signIn({}, form({ email: 'a@b.kr', password: 'x' }));
-    expect(redirect).toHaveBeenLastCalledWith('/admin');
+  it('성공하면 갈 곳(next)을 돌려준다 — 넘겨 보내지 않는다(폼이 페이지째 새로 받는다). 바깥 주소는 /admin 으로', async () => {
+    expect(
+      await signIn({}, form({ email: 'a@b.kr', password: 'x', next: '/admin/bulletin' }))
+    ).toEqual({ next: '/admin/bulletin' });
+    expect(
+      await signIn({}, form({ email: 'a@b.kr', password: 'x', next: 'https://evil.example' }))
+    ).toEqual({ next: '/admin' });
+    expect(await signIn({}, form({ email: 'a@b.kr', password: 'x' }))).toEqual({ next: '/admin' });
+    expect(redirect).not.toHaveBeenCalled();
   });
 
   it('환경변수가 없으면 Supabase 를 부르지 않고 설정 안내를 돌려준다', async () => {
@@ -135,25 +137,6 @@ describe('signIn', () => {
       }),
       email: 'a@b.kr',
     });
-  });
-});
-
-describe('signOut', () => {
-  // scope 'local' 은 서버 응답을 기다리지 않고 이 브라우저의 쿠키부터 지운다.
-  // 기본값(global)은 서버 호출이 성공해야 쿠키를 지워서, 연결이 끊긴 순간 로그아웃하면 로그인 상태가 남는다.
-  it('이 브라우저의 세션을 끝내고(scope: local) 로그인 화면으로 보낸다', async () => {
-    await signOut();
-    expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
-    expect(redirect).toHaveBeenCalledWith('/admin/login');
-  });
-
-  it('환경변수가 없거나 세션 끝내기가 실패해도 로그인 화면으로 보낸다', async () => {
-    auth.signOut.mockRejectedValue(new Error('fetch failed'));
-    await signOut();
-    expect(redirect).toHaveBeenCalledWith('/admin/login');
-    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
-    await signOut();
-    expect(redirect).toHaveBeenCalledTimes(2);
   });
 });
 

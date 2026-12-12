@@ -47,3 +47,12 @@ export const subscribeLeave = (listener: () => void) => {
     listeners.delete(listener);
   };
 };
+
+// 일부러 페이지를 떠난다(로그아웃 · 비밀번호를 바꾼 뒤 — authRedirect.reloadTo). 이미 묻고 지나왔거나 잃을 것이 없으니
+// 브라우저의 «사이트에서 나가시겠습니까?»(useUnsavedGuard 의 beforeunload)를 띄우지 않는다. 거기서 [머무르기] 를 고르면
+// 로그아웃한 채 화면만 남는다. 페이지를 새로 받으면 모듈이 처음부터 다시 읽혀 저절로 풀린다.
+let unloading = false;
+export const allowUnload = () => {
+  unloading = true;
+};
+export const unloadAllowed = () => unloading;
