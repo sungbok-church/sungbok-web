@@ -18,7 +18,8 @@ import { useContentFormLifecycle } from '@/domains/admin/hooks/useContentFormLif
 import { tabForErrors } from '@/domains/admin/lib/errorTab';
 import { MAX_STAFF, memberSchema } from '@/domains/admin/lib/input/aboutListsInput';
 import { notifyResult } from '@/domains/admin/lib/notify';
-import type { PreviewPayload, PreviewTarget } from '@/domains/admin/lib/preview';
+import type { PreviewPayload, PreviewSpot, PreviewTarget } from '@/domains/admin/lib/preview';
+import { staffMemberShown } from '@/domains/admin/lib/previewSpot';
 import { Card, CardContent, CardHeader } from '@/shared/components/ui/card';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/shared/components/ui/field';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs';
@@ -111,6 +112,24 @@ export const StaffForm = ({
     },
   };
 
+  // 미리보기에 표시할 자리 — 탭은 그 직분의 첫 사람, 칸은 그 사람(직분 안에서 이름이 있는 줄의 순서 — 이름이 빈 줄은 그려지지 않는다)
+  const roleLabel = roles.find(r => r.id === tab)?.label ?? '';
+  const tabSpot: PreviewSpot | null = roleLabel ? { name: `staff-${tab}`, label: roleLabel } : null;
+  const spotOf = (id: string): PreviewSpot | null => {
+    const m = /^staff-(.+)-(name|duties|photo)$/.exec(id);
+    if (!m) return null;
+    const [, key, part] = m;
+    for (const role of ids) {
+      const n = (values[role] ?? []).filter(staffMemberShown).findIndex(r => r.key === key);
+      if (n >= 0)
+        return {
+          name: `staff-${role}-${n + 1}`,
+          label: part === 'name' ? '이름' : part === 'duties' ? '담당' : '사진',
+        };
+    }
+    return null;
+  };
+
   return (
     <form
       noValidate
@@ -134,6 +153,9 @@ export const StaffForm = ({
         payload={payload}
         title="섬기는 이들 미리보기"
         target={`staff-${tab}` satisfies PreviewTarget}
+        spot={tabSpot}
+        tabKey={tab}
+        spotOf={spotOf}
         stickyPreview
       >
         <Card>

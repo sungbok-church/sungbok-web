@@ -16,7 +16,8 @@ import { RowList } from '@/domains/admin/components/features/RowList';
 import { useContentFormLifecycle } from '@/domains/admin/hooks/useContentFormLifecycle';
 import { MAX_COURSES, trainingSaveSchema } from '@/domains/admin/lib/input/aboutListsInput';
 import { notifyResult } from '@/domains/admin/lib/notify';
-import type { PreviewPayload, PreviewTarget } from '@/domains/admin/lib/preview';
+import type { PreviewPayload, PreviewSpot, PreviewTarget } from '@/domains/admin/lib/preview';
+import { trainingCourseShown } from '@/domains/admin/lib/previewSpot';
 import { Card, CardContent, CardHeader } from '@/shared/components/ui/card';
 import { FieldError, FieldGroup } from '@/shared/components/ui/field';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs';
@@ -32,6 +33,8 @@ const tabOfName = (name: string): number | null => {
   const m = /^stages\[(\d+)\]/.exec(name);
   return m ? Number(m[1]) : null;
 };
+
+const COURSE_PART: Record<string, string> = { name: '과정 이름', weeks: '주', desc: '설명' };
 
 /**
  * 양육·훈련 고치기(2026-12-07 — ADR 0035 · 설계 2026-12-07 3.5, C안). 왼쪽은 고치는 값 그대로의 코스 › 과정, 오른쪽은 코스 탭
@@ -97,6 +100,37 @@ export const TrainingForm = ({
     },
   };
 
+  // 미리보기에 표시할 자리 — 공개 화면의 번호(빠지는 코스 · 과정을 건너 센다). 탭은 그 코스 전체
+  const shownStages = values.stages.filter(s => !!s.title && s.courses.some(trainingCourseShown));
+  const stageNo = (si: number) => shownStages.indexOf(values.stages[si]) + 1;
+  const tabSpot: PreviewSpot | null =
+    stageNo(tab) > 0 ? { name: `stage-${stageNo(tab)}`, label: values.stages[tab].title } : null;
+  // 미리보기가 옮길 자리 — 공개 화면의 번호로(빠진 코스를 건너 센다 — 표시와 같은 자리). 정해 둔 자리는 셋까지. 지금 탭의 코스가
+  // 잠깐 숨으면(이름 · 주를 지웠다 다시 칠 때) 앞의 자리를 그대로 — 바꾸면 미리보기가 치는 동안 맨 위로 튄다
+  const shownTarget: PreviewTarget | null =
+    stageNo(tab) === 0
+      ? null
+      : stageNo(tab) <= 3
+        ? (`stage-${stageNo(tab)}` as PreviewTarget)
+        : 'top';
+  const [lastTarget, setLastTarget] = useState<PreviewTarget>(shownTarget ?? 'top');
+  if (shownTarget && shownTarget !== lastTarget) setLastTarget(shownTarget);
+  const target = shownTarget ?? lastTarget;
+  const spotOf = (id: string): PreviewSpot | null => {
+    const m = /^training-(.+)-(title|name|weeks|desc)$/.exec(id);
+    if (!m) return null;
+    const [, key, part] = m;
+    for (const [si, s] of values.stages.entries()) {
+      const n = stageNo(si);
+      if (n === 0) continue;
+      if (part === 'title' && s.key === key)
+        return { name: `stage-${n}-title`, label: '코스 이름' };
+      const ci = s.courses.filter(trainingCourseShown).findIndex(c => c.key === key);
+      if (ci >= 0) return { name: `stage-${n}-course-${ci + 1}`, label: COURSE_PART[part] };
+    }
+    return null;
+  };
+
   return (
     <form
       noValidate
@@ -119,7 +153,10 @@ export const TrainingForm = ({
       <EditWithPreview
         payload={payload}
         title="양육·훈련 미리보기"
-        target={tab < 3 ? (`stage-${tab + 1}` as PreviewTarget) : 'top'}
+        target={target}
+        tabKey={tab}
+        spot={tabSpot}
+        spotOf={spotOf}
         stickyPreview
       >
         <Card>

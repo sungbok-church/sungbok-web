@@ -227,7 +227,12 @@ export const AlbumPage = ({ albums, album: loaded, basePath }: Props) => {
             {rows.map(a => {
               const on = a.id === album?.id;
               return (
-                <li key={a.id} className="border-b1-border border-b">
+                <li
+                  key={a.id}
+                  // 고른 앨범 — 관리자 수정 화면에서 고치는 제목 · 분류의 자리(미리보기가 테두리 + 칸 이름을 붙인다)
+                  data-preview-spot={on ? 'album' : undefined}
+                  className="border-b1-border border-b"
+                >
                   <button
                     type="button"
                     aria-pressed={on}
@@ -276,6 +281,8 @@ export const AlbumPage = ({ albums, album: loaded, basePath }: Props) => {
           tabIndex={-1}
           role="region"
           aria-label="고른 행사 미리보기"
+          // 관리자 수정 화면에서 고치는 사진의 자리
+          data-preview-spot="images"
           // 다른 앨범을 받는 동안 흐리게 — 표지는 목록 데이터로 이미 바뀌었고 사진 전부를 받는 중
           aria-busy={loading || undefined}
           className={cn('min-w-0 rounded-xl', DIM_BASE, FOCUS, loading && DIMMED)}

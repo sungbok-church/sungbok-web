@@ -110,6 +110,8 @@ export const StaffGrid = ({
         data-preview-target={
           members.findIndex(m => m.roleId === p.roleId) === i ? `staff-${p.roleId}` : undefined
         }
+        // 사람마다 — 관리자 수정 화면에서 고치는 칸의 자리(직분 안의 순서, 미리보기가 테두리 + 칸 이름을 붙인다)
+        data-preview-spot={`staff-${p.roleId}-${members.slice(0, i + 1).filter(m => m.roleId === p.roleId).length}`}
       >
         <Reveal delay={(i % 3) * 70}>
           <Box

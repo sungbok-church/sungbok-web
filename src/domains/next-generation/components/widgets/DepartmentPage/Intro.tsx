@@ -127,9 +127,10 @@ export default function Intro({ dept, door, children }: IntroProps) {
     };
   }, [doorW, doorH]);
 
+  // data-preview-spot — 관리자 수정 화면에서 고치는 칸의 자리(미리보기가 테두리 + 칸 이름을 붙인다 — 폭마다 보이는 판의 것)
   const info = (variant: 'desk' | 'mob') => (
     <div className={`en-info en-info--${variant}`}>
-      <p className="en-facts text-b1-text">
+      <p data-preview-spot="facts" className="en-facts text-b1-text">
         {/* 예배 하나가 한 칸(«요일 시각 · 장소») — 여럿이면(청년부 — 주일 · 수요) 어느 장소가 어느 예배인지 묶여 보이게 */}
         {dept.worship.map((w, i) => (
           <span key={i}>
@@ -138,12 +139,18 @@ export default function Intro({ dept, door, children }: IntroProps) {
         ))}
         <span>{dept.ages}</span>
       </p>
-      <p className="en-intro text-b1-text">{dept.intro}</p>
+      <p data-preview-spot="intro-text" className="en-intro text-b1-text">
+        {dept.intro}
+      </p>
       {/* 담당자가 없으면 그 구역을 그리지 않는다(설계 6.13) */}
       {dept.staff.length > 0 && (
-        <ul className="en-staff border-b1-border">
+        <ul data-preview-spot="dept-staff" className="en-staff border-b1-border">
           {dept.staff.map((s, i) => (
-            <li key={`${i}-${s.name}`} className="en-staff-row">
+            <li
+              key={`${i}-${s.name}`}
+              data-preview-spot={`dept-staff-${i + 1}`}
+              className="en-staff-row"
+            >
               <span className="en-staff-photo bg-b1-placeholder text-b1-sub grid place-items-center">
                 {s.photo ? (
                   <SizedPhoto
@@ -175,7 +182,7 @@ export default function Intro({ dept, door, children }: IntroProps) {
         </ul>
       )}
       {dept.extra && (
-        <div className="en-extra border-b1-border">
+        <div data-preview-spot="extra" className="en-extra border-b1-border">
           <p className="text-b1-text">{dept.extra}</p>
         </div>
       )}
@@ -312,7 +319,7 @@ export default function Intro({ dept, door, children }: IntroProps) {
               </div>
             ) : null}
             <div className="en-scrim" aria-hidden="true" />
-            <p className="en-label">
+            <p data-preview-spot="tagline" className="en-label">
               <span>{dept.tagline}</span>
             </p>
           </div>

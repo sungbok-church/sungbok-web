@@ -65,6 +65,8 @@ export const FirstVisitSection = ({
     <section
       ref={sectionRef}
       id="first-visit"
+      // data-preview-spot — 관리자 «새가족 › 안내» 수정 화면에서 고치는 칸의 자리(미리보기가 테두리 + 칸 이름을 붙인다)
+      data-preview-spot="bg"
       className="relative flex min-h-[80vh] items-center overflow-hidden"
     >
       <div
@@ -76,10 +78,14 @@ export const FirstVisitSection = ({
       <div className="relative z-10 w-full px-[6vw]">
         <div className="mx-auto max-w-[1320px]">
           {/* 태블릿 · PC 에서는 카드 · 제목을 넓고 크게 — 고정 460px · 580px 도 좁았다(2026-12-01 사용자 두 번) */}
-          <div className="max-w-[460px] rounded-3xl border border-white/25 bg-white/10 p-8 text-white backdrop-blur-md md:max-w-[560px] md:p-10 lg:max-w-[640px] xl:max-w-[740px] xl:p-14 2xl:max-w-[820px] 2xl:p-16">
+          <div
+            data-preview-spot="intro"
+            className="max-w-[460px] rounded-3xl border border-white/25 bg-white/10 p-8 text-white backdrop-blur-md md:max-w-[560px] md:p-10 lg:max-w-[640px] xl:max-w-[740px] xl:p-14 2xl:max-w-[820px] 2xl:p-16"
+          >
             {/* 윗줄 — 영문이면 작은 고정폭 글꼴(«● NEW FAMILY»), 한글이면 13px 아래로 내려가지 않게 본문 글꼴. 점은 꾸밈 */}
             {guide.eyebrow && (
               <div
+                data-preview-spot="eyebrow"
                 className={cn(
                   'mb-4 text-white/80',
                   eyebrowIsLatin(guide.eyebrow)
@@ -91,11 +97,17 @@ export const FirstVisitSection = ({
                 {guide.eyebrow}
               </div>
             )}
-            <h2 className="text-h1 m-0 leading-[1.12] font-bold tracking-[-0.02em] break-words">
+            <h2
+              data-preview-spot="heading"
+              className="text-h1 m-0 leading-[1.12] font-bold tracking-[-0.02em] break-words"
+            >
               {guide.heading}
             </h2>
             {/* 관리자가 바꾼 줄은 그대로(pre-line), 긴 낱말은 끊는다 */}
-            <p className="text-body-sm xl:text-body mt-4 leading-[1.8] break-words whitespace-pre-line text-white/90">
+            <p
+              data-preview-spot="lead"
+              className="text-body-sm xl:text-body mt-4 leading-[1.8] break-words whitespace-pre-line text-white/90"
+            >
               {guide.lead}
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2">

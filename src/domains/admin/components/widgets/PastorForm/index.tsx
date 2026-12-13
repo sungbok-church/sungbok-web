@@ -17,7 +17,8 @@ import { useContentFormLifecycle } from '@/domains/admin/hooks/useContentFormLif
 import { tabForErrors, tabForServerError } from '@/domains/admin/lib/errorTab';
 import { pastorSaveSchema } from '@/domains/admin/lib/input/pastorInput';
 import { notifyResult } from '@/domains/admin/lib/notify';
-import type { PreviewPayload } from '@/domains/admin/lib/preview';
+import type { PreviewPayload, PreviewSpot } from '@/domains/admin/lib/preview';
+import { spotTable } from '@/domains/admin/lib/previewSpot';
 import { PASTOR_ROLE_LABEL, type PastorRole } from '@/domains/about/api/pastors';
 import { Card, CardContent, CardHeader } from '@/shared/components/ui/card';
 import {
@@ -36,6 +37,21 @@ const TABS: readonly Tab[] = ['letter', 'photo', 'sign'];
 const asTab = (t: unknown): Tab => (TABS.includes(t as Tab) ? (t as Tab) : 'letter');
 const tabOfField = (name: string): Tab =>
   name === 'photo' ? 'photo' : name === 'name' || name === 'sign' ? 'sign' : 'letter';
+
+/** 미리보기에 표시할 자리 — 탭마다, 칸마다(편지지의 그 자리에 테두리 + 칸 이름) */
+const TAB_SPOT: Record<Tab, PreviewSpot> = {
+  letter: { name: 'letter', label: '인사말' },
+  photo: { name: 'photo', label: '사진' },
+  sign: { name: 'signoff', label: '이름 · 서명' },
+};
+const spotOf = spotTable({
+  'pastor-salutation': { name: 'salutation', label: '첫 줄' },
+  'pastor-headline': { name: 'headline', label: '큰 글' },
+  'pastor-greeting': { name: 'greeting', label: '인사말' },
+  'pastor-photo': { name: 'photo', label: '사진' },
+  'pastor-name': { name: 'signoff', label: '이름' },
+  'pastor-sign': { name: 'signoff', label: '서명' },
+});
 
 const formSchema = pastorSaveSchema.omit({ updatedAt: true });
 
@@ -177,7 +193,13 @@ export const PastorForm = ({
           }
         />
       )}
-      <EditWithPreview payload={payload} title={`${PASTOR_ROLE_LABEL[role]} 소개 미리보기`}>
+      <EditWithPreview
+        payload={payload}
+        title={`${PASTOR_ROLE_LABEL[role]} 소개 미리보기`}
+        spot={TAB_SPOT[tab]}
+        tabKey={tab}
+        spotOf={spotOf}
+      >
         <Card>
           <Tabs value={tab} onValueChange={t => setTab(asTab(t))}>
             <CardHeader>

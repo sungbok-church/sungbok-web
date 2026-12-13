@@ -1,12 +1,15 @@
 'use client';
 
+import { PreviewMark } from './PreviewMark';
 import {
+  PREVIEW_MARK,
   PREVIEW_READY,
   PREVIEW_SCROLL,
   PREVIEW_VALUES,
   type PreviewTarget,
   type PreviewMenu,
   type PreviewPayload,
+  type PreviewSpot,
   readPreviewMessage,
 } from '@/domains/admin/lib/preview';
 import { type ComponentType, startTransition, useEffect, useState } from 'react';
@@ -71,6 +74,10 @@ export const PreviewFrame = ({ menu }: { menu: PreviewMenu }) => {
   const view = useView(menu);
   const [payload, setPayload] = useState<PreviewPayload | null>(null);
   const [target, setTarget] = useState<PreviewTarget | null>(null);
+  const [mark, setMark] = useState<{ spot: PreviewSpot | null; scale: number }>({
+    spot: null,
+    scale: 1,
+  });
   // 값이 처음 그려졌는지만 본다(화면 파일도 받은 뒤) — 값이 바뀔 때마다 옮기면 글자를 칠 때마다 보던 자리에서 튕긴다(자리는 탭을 바꿀 때만)
   const ready = payload !== null && view !== null && view !== 'failed';
 
@@ -92,6 +99,7 @@ export const PreviewFrame = ({ menu }: { menu: PreviewMenu }) => {
       if (message?.type === PREVIEW_VALUES && message.menu === menu)
         startTransition(() => setPayload(message));
       if (message?.type === PREVIEW_SCROLL) setTarget(message.target);
+      if (message?.type === PREVIEW_MARK) setMark({ spot: message.spot, scale: message.scale });
     };
     window.addEventListener('message', onMessage);
     window.parent.postMessage({ type: PREVIEW_READY }, window.location.origin);
@@ -142,5 +150,10 @@ export const PreviewFrame = ({ menu }: { menu: PreviewMenu }) => {
     return <p className="text-b1-sub p-6 text-center">미리보기를 불러오지 못했습니다.</p>;
   if (!payload || payload.menu !== menu || !view) return null;
   const View = view.default;
-  return <View payload={payload} />;
+  return (
+    <>
+      <View payload={payload} />
+      {mark.spot && <PreviewMark spot={mark.spot} scale={mark.scale} version={payload} />}
+    </>
+  );
 };

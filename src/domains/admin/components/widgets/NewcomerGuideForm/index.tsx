@@ -21,7 +21,8 @@ import {
   newcomerGuideSaveSchema,
 } from '@/domains/admin/lib/input/newcomerGuideInput';
 import { notifyResult } from '@/domains/admin/lib/notify';
-import type { PreviewPayload, PreviewTarget } from '@/domains/admin/lib/preview';
+import type { PreviewPayload, PreviewSpot, PreviewTarget } from '@/domains/admin/lib/preview';
+import { spotTable } from '@/domains/admin/lib/previewSpot';
 import { weekLabel } from '@/domains/home/api/newcomerGuide';
 import { Card, CardContent, CardHeader } from '@/shared/components/ui/card';
 import {
@@ -58,6 +59,20 @@ const tabOfField = (name: string): Tab =>
 const formSchema = newcomerGuideSaveSchema.omit({ updatedAt: true });
 /** 화면에서 줄을 가르는 값(저장하지 않는다) */
 const newRowKey = () => `new-${crypto.randomUUID()}`;
+/** 미리보기에 표시할 자리 — 탭마다, 소개 칸마다, 등록 절차 · 과정은 줄마다(step-N · week-N) */
+const TAB_SPOT: Record<Tab, PreviewSpot> = {
+  intro: { name: 'intro', label: '소개' },
+  steps: { name: 'steps', label: '등록 절차' },
+  course: { name: 'course', label: '새가족 과정' },
+};
+const introSpot = spotTable({
+  'guide-bg': { name: 'bg', label: '배경 사진' },
+  'guide-eyebrow': { name: 'eyebrow', label: '윗줄' },
+  'guide-heading': { name: 'heading', label: '제목' },
+  'guide-lead': { name: 'lead', label: '소개 글' },
+});
+const ROW_FIELD = /^guide-(step|week)-(.+)-(title|desc)$/;
+
 const stepTitleId = (key: string) => `guide-step-${key}-title`;
 const weekTitleId = (key: string) => `guide-week-${key}-title`;
 
@@ -120,6 +135,17 @@ export const NewcomerGuideForm = ({
   const { canSave, saveAsIs, draft } = life;
   const values = useStore(form.store, s => s.values);
 
+  // 칸 → 미리보기의 자리. 줄은 지금 순서로(공개 화면이 순서로 번호를 붙인다)
+  const spotOf = (id: string): PreviewSpot | null => {
+    const row = ROW_FIELD.exec(id);
+    if (!row) return introSpot(id);
+    const [, kind, key, part] = row;
+    const i = (kind === 'step' ? values.steps : values.weeks).findIndex(r => r.key === key);
+    if (i < 0) return null;
+    const label = part === 'desc' ? '설명' : kind === 'step' ? '단계 이름' : '제목';
+    return { name: `${kind}-${i + 1}`, label };
+  };
+
   // 지금 값 그대로의 홈 섹션 · 창 — 왼쪽 미리보기와 [미리보기] 창이 같은 값을 쓴다(배경 사진이 비면 레포의 사진)
   const payload: PreviewPayload = {
     menu: 'newcomer-guide',
@@ -158,7 +184,14 @@ export const NewcomerGuideForm = ({
         />
       )}
 
-      <EditWithPreview payload={payload} title="처음 오신 분께 미리보기" target={TAB_TARGET[tab]}>
+      <EditWithPreview
+        payload={payload}
+        title="처음 오신 분께 미리보기"
+        target={TAB_TARGET[tab]}
+        spot={TAB_SPOT[tab]}
+        tabKey={tab}
+        spotOf={spotOf}
+      >
         <Card>
           <Tabs value={tab} onValueChange={t => setTab(asTab(t))}>
             <CardHeader>

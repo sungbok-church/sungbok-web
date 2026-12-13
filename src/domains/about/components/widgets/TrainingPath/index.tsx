@@ -7,8 +7,12 @@ import { Reveal } from '@/shared/components/features/Reveal';
 import { cn } from '@/shared/lib/utils';
 import type { Course, Stage } from '../../../api/training';
 
-const CourseCard = ({ course }: { course: Course }) => (
-  <article className="bg-b1-surface ring-b1-border rounded-xl p-6 shadow-sm ring-1 md:p-8">
+// spot — 관리자 수정 화면에서 고치는 칸의 자리(미리보기가 테두리 + 칸 이름을 붙인다)
+const CourseCard = ({ course, spot }: { course: Course; spot: string }) => (
+  <article
+    data-preview-spot={spot}
+    className="bg-b1-surface ring-b1-border rounded-xl p-6 shadow-sm ring-1 md:p-8"
+  >
     <header className="border-b1-border flex items-end justify-between gap-4 border-b pb-4">
       <h3 className="text-b1-text text-h3 break-words">{course.name}</h3>
       {/* line-height 는 text-* 토큰이 span 마다 정하고, p 의 strut 도 줄 높이를 만든다 → 둘 다 leading-none */}
@@ -47,10 +51,15 @@ export const TrainingPath = ({ stages }: { stages: Stage[] }) => (
               !last && 'pb-14 md:pb-20'
             )}
           >
-            <h2 className="text-b1-text text-h2 pt-0.5 break-words md:col-span-4">{stage.title}</h2>
+            <h2
+              data-preview-spot={`stage-${i + 1}-title`}
+              className="text-b1-text text-h2 pt-0.5 break-words md:col-span-4"
+            >
+              {stage.title}
+            </h2>
             <div className="space-y-4 md:col-span-8">
               {stage.courses.map((c, j) => (
-                <CourseCard key={j} course={c} />
+                <CourseCard key={j} course={c} spot={`stage-${i + 1}-course-${j + 1}`} />
               ))}
             </div>
           </div>

@@ -24,6 +24,7 @@ import {
   bulletinNeighbors,
   type OtherBulletins,
 } from '@/domains/admin/lib/uploadChecks';
+import { spotTable } from '@/domains/admin/lib/previewSpot';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/shared/components/ui/field';
 import { useForm } from '@tanstack/react-form';
@@ -47,6 +48,12 @@ interface Props {
 
 const LIST = '/admin/bulletin';
 const NO_OTHERS: OtherBulletins = { list: [], since: null };
+
+/** 미리보기에 표시할 자리 — 칸마다 */
+const spotOf = spotTable({
+  'bulletin-date': { name: 'issue', label: '주일 날짜' },
+  'bulletin-pages': { name: 'pages', label: '주보 파일' },
+});
 
 /**
  * 주보 등록 · 수정(설계 6.10 — 한 장 폼). 주일 날짜(기본값은 이번 주일, 아무 날짜나 고를 수 있다) + 쪽 그림(올리기 · 순서 · 빼기).
@@ -134,6 +141,7 @@ export const BulletinForm = ({
         payload={values.pages.length > 0 ? { menu: 'bulletin', values } : null}
         empty="주보 파일을 올리면 공개 주보 화면이 여기에 보입니다."
         title="주보 미리보기"
+        spotOf={spotOf}
       >
         <Card>
           <CardContent>
