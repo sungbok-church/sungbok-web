@@ -112,17 +112,27 @@ export const ResourceViewPage = ({ resource: r, videoLinks, backLink = true }: P
         aria-labelledby={headId}
         className="border-b1-border bg-b1-placeholder overflow-hidden rounded-xl border"
       >
-        <header className="border-b1-border bg-b1-surface border-b px-4 py-4 md:px-6 md:py-5 lg:flex lg:items-start lg:justify-between lg:gap-6">
+        {/* data-preview-spot — 관리자 수정 화면에서 고치는 칸의 자리(미리보기가 테두리 + 칸 이름을 붙인다) */}
+        <header
+          data-preview-spot="head"
+          className="border-b1-border bg-b1-surface border-b px-4 py-4 md:px-6 md:py-5 lg:flex lg:items-start lg:justify-between lg:gap-6"
+        >
           <div className="min-w-0">
-            <p className="text-b1-accent text-caption font-bold">{groupLabel(r)}</p>
+            <p data-preview-spot="group" className="text-b1-accent text-caption font-bold">
+              {groupLabel(r)}
+            </p>
             <h2
+              data-preview-spot="title"
               id={headId}
               className="text-b1-text text-h3 mt-1.5 font-bold tracking-[-0.02em] wrap-anywhere"
             >
               {r.title}
             </h2>
             {meta.length > 0 && (
-              <p className="text-b1-sub text-caption mt-2 flex flex-wrap gap-x-3.5 gap-y-1 tabular-nums">
+              <p
+                data-preview-spot="meta"
+                className="text-b1-sub text-caption mt-2 flex flex-wrap gap-x-3.5 gap-y-1 tabular-nums"
+              >
                 {meta.map((v, i) => (
                   <span key={i}>{v}</span>
                 ))}
@@ -130,7 +140,10 @@ export const ResourceViewPage = ({ resource: r, videoLinks, backLink = true }: P
             )}
           </div>
           {(download || videoLinks.length > 0) && (
-            <div className="mt-4 flex flex-wrap gap-2 lg:mt-0 lg:max-w-1/2 lg:justify-end">
+            <div
+              data-preview-spot="links"
+              className="mt-4 flex flex-wrap gap-2 lg:mt-0 lg:max-w-1/2 lg:justify-end"
+            >
               {download && (
                 <a
                   href={download.href}
@@ -175,7 +188,10 @@ export const ResourceViewPage = ({ resource: r, videoLinks, backLink = true }: P
         </header>
 
         {notice ? (
-          <div className="bg-b1-bg grid justify-items-center gap-2 px-5 py-12 text-center md:py-16">
+          <div
+            data-preview-spot="body"
+            className="bg-b1-bg grid justify-items-center gap-2 px-5 py-12 text-center md:py-16"
+          >
             <span className="border-b1-border bg-b1-surface text-b1-accent mb-2 grid h-[60px] w-12 place-items-center rounded-md border">
               <FileText aria-hidden className="size-[22px]" />
             </span>
@@ -183,15 +199,17 @@ export const ResourceViewPage = ({ resource: r, videoLinks, backLink = true }: P
             {notice.body && <p className="text-b1-sub text-body-sm">{notice.body}</p>}
           </div>
         ) : (
-          <ResourceReader
-            title={r.title}
-            pages={r.pages}
-            page={page}
-            onPage={setPage}
-            hasFile={Boolean(r.file)}
-            // 원본 파일이 없는 자료만 «크게 보기» 에 «이미지 저장» 을 둔다(머리의 버튼과 같은 규칙)
-            saveName={r.file ? undefined : i => pageImageName(r, i)}
-          />
+          <div data-preview-spot="body">
+            <ResourceReader
+              title={r.title}
+              pages={r.pages}
+              page={page}
+              onPage={setPage}
+              hasFile={Boolean(r.file)}
+              // 원본 파일이 없는 자료만 «크게 보기» 에 «이미지 저장» 을 둔다(머리의 버튼과 같은 규칙)
+              saveName={r.file ? undefined : i => pageImageName(r, i)}
+            />
+          </div>
         )}
       </article>
     </div>

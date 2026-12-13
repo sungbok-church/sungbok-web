@@ -6,7 +6,7 @@ import {
   previewPx,
   PreviewWidthToggle,
 } from '@/domains/admin/components/features/PreviewWidthToggle';
-import type { PreviewPayload, PreviewTarget } from '@/domains/admin/lib/preview';
+import type { PreviewPayload, PreviewSpot, PreviewTarget } from '@/domains/admin/lib/preview';
 import { useLayoutEffect, useRef, useState } from 'react';
 
 /**
@@ -18,11 +18,14 @@ export const PreviewPane = ({
   payload,
   title,
   target,
+  spot,
 }: {
   payload: PreviewPayload;
   title: string;
   /** 고치는 자리(수정 화면의 탭) — 틀이 그 자리로 옮긴다 */
   target?: PreviewTarget;
+  /** 고치는 칸 · 탭의 자리 — 틀이 테두리와 칸 이름을 붙인다 */
+  spot?: PreviewSpot | null;
 }) => {
   const [picked, setPicked] = useState<PreviewWidth | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -51,6 +54,8 @@ export const PreviewPane = ({
             payload={payload}
             title={title}
             target={target}
+            spot={spot}
+            scale={scale}
             className="bg-background absolute top-0 left-1/2 origin-top border-x"
             style={{
               width: px,

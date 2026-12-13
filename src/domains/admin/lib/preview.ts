@@ -25,6 +25,29 @@ export const PREVIEW_VALUES = 'admin:preview-values';
 /** 고치는 자리로 옮기기(화면 → 틀) — 수정 화면 C안에서 탭을 바꾸면 미리보기가 그 자리로 간다 */
 export const PREVIEW_SCROLL = 'admin:preview-scroll';
 /**
+ * 고치는 자리 표시(화면 → 틀, 2026-12-13 사용자 — 시안 A «테두리 + 이름표») — 오른쪽에서 칸에 들어가거나 탭을 고르면 미리보기의 그
+ * 자리(공개 화면의 data-preview-spot)에 테두리와 칸 이름을 붙인다. 칸에서 나와도 마지막 자리가 남는다
+ */
+export const PREVIEW_MARK = 'admin:preview-mark';
+/** 표시할 자리(name — 선택자에 그대로 들어가 모양을 좁힌다)와 이름표 글자(label — 오른쪽 칸 · 탭 이름, 직분 이름의 한도 50자까지) */
+export type PreviewSpot = { name: string; label: string };
+const SPOT_NAME = /^[A-Za-z0-9_-]{1,80}$/;
+const isPreviewSpot = (v: unknown): v is PreviewSpot => {
+  const s = v as { name?: unknown; label?: unknown } | null;
+  return (
+    !!s &&
+    typeof s === 'object' &&
+    typeof s.name === 'string' &&
+    SPOT_NAME.test(s.name) &&
+    typeof s.label === 'string' &&
+    s.label.length > 0 &&
+    s.label.length <= 50
+  );
+};
+/** 틀이 줄어 보이는 비율(PreviewPane) — 이름표 글자를 화면에서 같은 크기로. 이상한 값은 1 */
+const readScale = (v: unknown) => (typeof v === 'number' && v > 0 && v <= 1 ? v : 1);
+
+/**
  * 옮길 수 있는 자리 — 맨 위 · 정보 · 사진(다음세대 부서) · 등록 절차 · 새가족 과정(새가족 안내) · 코스마다(양육·훈련, 첫 셋). 공개
  * 화면의 data-preview-target. 섬기는 이들은 직분마다 첫 사람(«staff-<직분 코드 id>» — 직분은 «코드 관리» 에서 더해지므로 정해 두지 않는다)
  */
@@ -206,6 +229,7 @@ const PREVIEW_MENUS: readonly string[] = [
 export type PreviewMessage =
   | { type: typeof PREVIEW_READY }
   | { type: typeof PREVIEW_SCROLL; target: PreviewTarget }
+  | { type: typeof PREVIEW_MARK; spot: PreviewSpot | null; scale: number }
   | ({ type: typeof PREVIEW_VALUES } & PreviewPayload);
 
 /** postMessage 를 받을 때 — 같은 출처 · 정한 모양만. 아니면 null */
@@ -219,11 +243,19 @@ export const readPreviewMessage = (
     menu?: unknown;
     values?: unknown;
     target?: unknown;
+    spot?: unknown;
+    scale?: unknown;
   } | null;
   if (!data || typeof data !== 'object') return null;
   if (data.type === PREVIEW_READY) return { type: PREVIEW_READY };
   if (data.type === PREVIEW_SCROLL && isPreviewTarget(data.target))
     return { type: PREVIEW_SCROLL, target: data.target };
+  if (data.type === PREVIEW_MARK && (data.spot === null || isPreviewSpot(data.spot)))
+    return {
+      type: PREVIEW_MARK,
+      spot: data.spot && { name: data.spot.name, label: data.spot.label },
+      scale: readScale(data.scale),
+    };
   if (
     data.type === PREVIEW_VALUES &&
     typeof data.menu === 'string' &&

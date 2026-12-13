@@ -31,7 +31,8 @@ import {
 import type { FileItem } from '@/domains/admin/lib/input/fileInput';
 import { worshipRowsSchema } from '@/domains/admin/lib/input/worshipInput';
 import { notifyResult } from '@/domains/admin/lib/notify';
-import type { PreviewPayload, PreviewTarget } from '@/domains/admin/lib/preview';
+import type { PreviewPayload, PreviewSpot, PreviewTarget } from '@/domains/admin/lib/preview';
+import { spotTable } from '@/domains/admin/lib/previewSpot';
 import type { DepartmentSlug } from '@/domains/next-generation/config/departmentSlug';
 import { Button } from '@/shared/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/shared/components/ui/card';
@@ -106,6 +107,28 @@ const TAB_TARGET: Record<Tab, PreviewTarget> = {
   staff: 'info',
   photos: 'photos',
 };
+/** 탭마다 미리보기에 표시할 자리 — 사진 위 한 줄 · 예배 줄 · 소개 글 · 담당자 · 사진 */
+const TAB_SPOT: Record<Tab, PreviewSpot> = {
+  top: { name: 'tagline', label: '첫 화면' },
+  worship: { name: 'facts', label: '예배' },
+  intro: { name: 'intro-text', label: '소개' },
+  staff: { name: 'dept-staff', label: '담당자' },
+  photos: { name: 'photos', label: '사진' },
+};
+const fieldSpot = spotTable({
+  'dept-tagline': { name: 'tagline', label: '사진 위 한 줄' },
+  'dept-ages': { name: 'facts', label: '대상 나이' },
+  'dept-intro': { name: 'intro-text', label: '소개 글' },
+  'dept-extra': { name: 'extra', label: '맨 아래 한 줄' },
+  'dept-photos': { name: 'photos', label: '사진' },
+});
+const STAFF_PART: Record<string, string> = {
+  name: '이름',
+  role: '직분',
+  greeting: '인사말',
+  photo: '사진',
+};
+
 /** 칸의 첫 마디 → 탭(저장을 눌렀는데 오류가 다른 탭에 있으면 그 탭을 연다 — lib/errorTab) */
 const tabOfField = (name: string): Tab => {
   return name === 'tagline'
@@ -263,6 +286,15 @@ export const DepartmentForm = ({
         }
       : null;
 
+  // 칸 → 미리보기의 자리. 예배 줄 칸(WorshipRowsEditor — dept-worship-…)은 예배 줄, 담당자는 줄마다(공개 화면도 줄 순서 그대로)
+  const spotOf = (id: string): PreviewSpot | null => {
+    if (id.startsWith('dept-worship')) return { name: 'facts', label: '예배' };
+    const m = /^dept-staff-(.+)-(name|role|greeting|photo)$/.exec(id);
+    if (!m) return fieldSpot(id);
+    const i = values.staff.findIndex(s => s.key === m[1]);
+    return i < 0 ? null : { name: `dept-staff-${i + 1}`, label: STAFF_PART[m[2]] };
+  };
+
   return (
     <form
       noValidate
@@ -307,6 +339,9 @@ export const DepartmentForm = ({
         empty="사진을 한 장 이상 올리면 부서 페이지가 여기에 보입니다."
         title={`${name} 페이지 미리보기`}
         target={TAB_TARGET[tab]}
+        spot={TAB_SPOT[tab]}
+        tabKey={tab}
+        spotOf={spotOf}
       >
         <Card>
           <Tabs value={tab} onValueChange={t => setTab(asTab(t))}>

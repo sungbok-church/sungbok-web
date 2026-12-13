@@ -163,6 +163,8 @@ export const BulletinPage = ({ issues, issue, basePath }: Props) => {
       {/* 다른 호를 받는 동안 보던 호(머리 · 열람부)만 흐리고 낭독기에 알린다 — 누른 목록은 그대로(고름 표시는 이미 옮겨 갔다) */}
       <div
         aria-busy={loading || undefined}
+        // data-preview-spot — 관리자 수정 화면에서 고치는 칸의 자리(미리보기가 테두리 + 칸 이름을 붙인다)
+        data-preview-spot="issue"
         className={cn(
           'border-b1-border bg-b1-surface flex items-center justify-between gap-3 border-b px-4 py-4 md:px-6 md:py-5',
           DIM_BASE,
@@ -268,6 +270,7 @@ export const BulletinPage = ({ issues, issue, basePath }: Props) => {
 
         <div
           aria-busy={loading || undefined}
+          data-preview-spot="pages"
           className={cn('min-w-0 px-3 py-4 md:px-6 md:py-5', DIM_BASE, loading && DIMMED)}
         >
           <div className="flex items-center justify-between gap-2">

@@ -24,7 +24,8 @@ export const PastorSignature = ({
   const { ref, isVisible: signed } = useScrollFadeIn({ threshold: 0 });
 
   return (
-    <div ref={ref} className="flex items-center gap-4">
+    // data-preview-spot — 관리자 수정 화면의 «이름 · 서명» 자리
+    <div ref={ref} data-preview-spot="signoff" className="flex items-center gap-4">
       <span className="text-b1-sub text-body">{label}</span>
       <span className="block overflow-hidden">
         <span

@@ -16,12 +16,24 @@ import { useContentFormLifecycle } from '@/domains/admin/hooks/useContentFormLif
 import { churchLocationSaveSchema } from '@/domains/admin/lib/input/churchLocationInput';
 import { notifyResult } from '@/domains/admin/lib/notify';
 import type { PreviewPayload } from '@/domains/admin/lib/preview';
+import { spotTable } from '@/domains/admin/lib/previewSpot';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import { FieldGroup, FieldSeparator } from '@/shared/components/ui/field';
 import { useForm, useStore } from '@tanstack/react-form';
 import { useEffect, useState } from 'react';
 
 const formSchema = churchLocationSaveSchema.omit({ updatedAt: true });
+/** 미리보기에 표시할 자리 — 칸마다(주소 줄 · 주차 · 대중교통 · 전화 카드). 이메일은 이 화면에 보이지 않는다(꼬리말) */
+const spotOf = spotTable({
+  'loc-address': { name: 'address', label: '주소' },
+  'loc-detail': { name: 'address', label: '건물' },
+  'loc-parking': { name: 'parking', label: '주차' },
+  'loc-transit': { name: 'transit', label: '대중교통' },
+  'loc-phone': { name: 'phone', label: '전화' },
+  'loc-hours': { name: 'phone', label: '응대 시간' },
+  'loc-fax': { name: 'phone', label: '팩스' },
+});
+
 /** 여러 줄 칸(주차 · 대중교통 · 응대 시간)의 도움말 */
 const LINES_HINT = '줄을 바꾸면 홈페이지에서도 줄이 바뀝니다.';
 
@@ -92,7 +104,7 @@ export const ChurchLocationForm = ({
           }
         />
       )}
-      <EditWithPreview payload={payload} title="찾아오시는 길 미리보기">
+      <EditWithPreview payload={payload} title="찾아오시는 길 미리보기" spotOf={spotOf}>
         <Card>
           <CardContent>
             <FieldGroup>

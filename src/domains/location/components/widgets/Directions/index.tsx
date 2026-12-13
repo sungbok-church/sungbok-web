@@ -25,13 +25,17 @@ const NewTab = () => (
 const InfoCard = ({
   icon: Icon,
   title,
+  spot,
   children,
 }: {
   icon: LucideIcon;
   title: string;
+  /** 관리자 수정 화면에서 고치는 칸의 자리(미리보기가 테두리 + 칸 이름을 붙인다) */
+  spot: string;
   children: ReactNode;
 }) => (
   <li
+    data-preview-spot={spot}
     className={cn(CARD, 'flex items-start gap-4 p-5 lg:flex-1 lg:items-center lg:gap-3 xl:gap-4')}
   >
     <span
@@ -67,7 +71,10 @@ export const Directions = ({ location }: { location: ChurchLocation }) => (
     <div className={cn(CARD, 'overflow-hidden lg:col-span-8')}>
       <MapEmbed query={location.mapQuery} title="성복교회 위치" />
       <div className="flex flex-col gap-4 p-5 md:p-7 xl:flex-row xl:items-center xl:justify-between">
-        <div className="flex items-start justify-between gap-3 xl:justify-start xl:gap-5">
+        <div
+          data-preview-spot="address"
+          className="flex items-start justify-between gap-3 xl:justify-start xl:gap-5"
+        >
           <address className="flex items-start gap-2.5 not-italic">
             <MapPin
               size={18}
@@ -117,16 +124,16 @@ export const Directions = ({ location }: { location: ChurchLocation }) => (
     <ul role="list" className="flex flex-col gap-3 lg:col-span-4">
       {/* 비운 칸(주차 · 대중교통)은 카드를 그리지 않는다 */}
       {location.parking.length > 0 && (
-        <InfoCard icon={Car} title="주차">
+        <InfoCard icon={Car} title="주차" spot="parking">
           <Lines lines={location.parking} className={INFO_TEXT} />
         </InfoCard>
       )}
       {location.transit.length > 0 && (
-        <InfoCard icon={Bus} title="대중교통">
+        <InfoCard icon={Bus} title="대중교통" spot="transit">
           <Lines lines={location.transit} className={INFO_TEXT} />
         </InfoCard>
       )}
-      <InfoCard icon={Phone} title="전화">
+      <InfoCard icon={Phone} title="전화" spot="phone">
         <a
           href={location.phoneHref}
           className={cn(

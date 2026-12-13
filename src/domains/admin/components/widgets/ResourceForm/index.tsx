@@ -22,7 +22,8 @@ import { PreviewDialog } from '@/domains/admin/components/features/PreviewDialog
 import { useContentFormLifecycle } from '@/domains/admin/hooks/useContentFormLifecycle';
 import type { ActionResult } from '@/domains/admin/lib/actionResult';
 import type { FileItem } from '@/domains/admin/lib/input/fileInput';
-import type { PreviewPayload } from '@/domains/admin/lib/preview';
+import type { PreviewPayload, PreviewSpot } from '@/domains/admin/lib/preview';
+import { spotTable } from '@/domains/admin/lib/previewSpot';
 import { MAX_RESOURCE_PAGES, resourceFormSchema } from '@/domains/admin/lib/input/resourceInput';
 import { notifyResult } from '@/domains/admin/lib/notify';
 import {
@@ -84,6 +85,24 @@ const SECTION_ITEMS = RESOURCE_SECTION_KEYS.map(k => ({
 }));
 
 type Tab = 'basic' | 'file' | 'video';
+/** 미리보기에 표시할 자리 — 탭마다(머리 · 본문 · 영상 단추), 칸마다 */
+const TAB_SPOT: Record<Tab, PreviewSpot> = {
+  basic: { name: 'head', label: '기본' },
+  file: { name: 'body', label: '파일' },
+  video: { name: 'links', label: '설교 영상' },
+};
+const spotOf = spotTable({
+  'resource-section': { name: 'group', label: '분류' },
+  'resource-series': { name: 'group', label: '묶음' },
+  'resource-episode': { name: 'group', label: '회차' },
+  'resource-title': { name: 'title', label: '제목' },
+  'resource-date': { name: 'meta', label: '날짜' },
+  'resource-year': { name: 'meta', label: '연도' },
+  'resource-passage': { name: 'meta', label: '본문' },
+  'resource-file': { name: 'body', label: '원본' },
+  'resource-pages': { name: 'body', label: '쪽 그림' },
+  'resource-videos': { name: 'links', label: '설교 영상' },
+});
 const asTab = (t: unknown): Tab => (t === 'file' || t === 'video' ? t : 'basic');
 /** 칸의 첫 마디 → 탭(저장을 눌렀는데 오류가 다른 탭에 있으면 그 탭을 연다 — lib/errorTab) */
 const tabOfField = (name: string): Tab => {
@@ -251,7 +270,13 @@ export const ResourceForm = ({
       {draft.available && (
         <DraftNotice onDiscard={draft.discard} onRestore={() => draft.restore()} />
       )}
-      <EditWithPreview payload={payload} title="시트지 미리보기">
+      <EditWithPreview
+        payload={payload}
+        title="시트지 미리보기"
+        spot={TAB_SPOT[tab]}
+        tabKey={tab}
+        spotOf={spotOf}
+      >
         <Card>
           <Tabs value={tab} onValueChange={t => setTab(asTab(t))}>
             <CardHeader>

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  PREVIEW_MARK,
   PREVIEW_READY,
   PREVIEW_SCROLL,
   PREVIEW_VALUES,
@@ -95,6 +96,41 @@ describe('readPreviewMessage — 고치는 자리로 미리보기를 옮기기(�
       expect(
         readPreviewMessage({ origin: ORIGIN, data: { type: PREVIEW_SCROLL, target } }, ORIGIN)
       ).toBeNull();
+  });
+});
+
+describe('readPreviewMessage — 고치는 자리 표시(칸 · 탭을 고르면 미리보기의 그 자리에 테두리 + 칸 이름)', () => {
+  const mark = (data: Record<string, unknown>) =>
+    readPreviewMessage({ origin: ORIGIN, data: { type: PREVIEW_MARK, ...data } }, ORIGIN);
+
+  it('자리 이름 · 칸 이름 · 틀이 줄어 보이는 비율을 받는다', () => {
+    expect(mark({ spot: { name: 'headline', label: '큰 글' }, scale: 0.56 })).toEqual({
+      type: PREVIEW_MARK,
+      spot: { name: 'headline', label: '큰 글' },
+      scale: 0.56,
+    });
+    // 줄 자리(섬기는 이들의 직분 코드 id · 순서)
+    expect(mark({ spot: { name: 'staff-0193-ab_c-2', label: '담당' }, scale: 1 })?.type).toBe(
+      PREVIEW_MARK
+    );
+  });
+
+  it('표시를 지운다(null) — 비율이 없거나 이상하면 1', () => {
+    expect(mark({ spot: null })).toEqual({ type: PREVIEW_MARK, spot: null, scale: 1 });
+    for (const scale of [0, -1, 2, Number.NaN, '0.5'])
+      expect(mark({ spot: null, scale })).toEqual({ type: PREVIEW_MARK, spot: null, scale: 1 });
+  });
+
+  it('선택자에 들어가는 이름 · 긴 이름표는 받지 않는다', () => {
+    for (const name of ['', 'a b', 'x"]', 'a'.repeat(81)])
+      expect(mark({ spot: { name, label: '이름' }, scale: 1 })).toBeNull();
+    for (const label of ['', 3, 'ㄱ'.repeat(51)])
+      expect(mark({ spot: { name: 'title', label }, scale: 1 })).toBeNull();
+    expect(mark({ spot: 'title', scale: 1 })).toBeNull();
+    // 직분 이름(공통코드, 50자까지)이 탭 이름표가 된다
+    expect(mark({ spot: { name: 'staff-a', label: 'ㄱ'.repeat(50) }, scale: 1 })?.type).toBe(
+      PREVIEW_MARK
+    );
   });
 });
 

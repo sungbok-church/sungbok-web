@@ -21,6 +21,7 @@ import { albumFormSchema, MAX_ALBUM_IMAGES } from '@/domains/admin/lib/input/alb
 import type { FileItem } from '@/domains/admin/lib/input/fileInput';
 import { notifyResult } from '@/domains/admin/lib/notify';
 import { albumChecks } from '@/domains/admin/lib/uploadChecks';
+import { spotTable } from '@/domains/admin/lib/previewSpot';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/shared/components/ui/field';
 import { useForm } from '@tanstack/react-form';
@@ -43,6 +44,13 @@ interface Props {
 }
 
 const LIST = '/admin/album';
+
+/** 미리보기에 표시할 자리 — 칸마다 */
+const spotOf = spotTable({
+  'album-title': { name: 'album', label: '제목' },
+  'album-category': { name: 'album', label: '분류' },
+  'album-images': { name: 'images', label: '사진' },
+});
 
 /**
  * 교회앨범 등록 · 수정(설계 6.10 — 한 장 폼). 제목 · 분류 · 그림(올리기 · 순서 · 빼기 — 주보와 같은 통로).
@@ -120,6 +128,7 @@ export const AlbumForm = ({
         }
         empty="사진을 올리면 공개 앨범 화면이 여기에 보입니다."
         title="앨범 미리보기"
+        spotOf={spotOf}
       >
         <Card>
           <CardContent>
