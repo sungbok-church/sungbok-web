@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import { legacySiteRedirects } from './src/shared/config/legacySite';
 import { buildRedirects } from './src/shared/config/siteNav';
 
 const nextConfig: NextConfig = {
@@ -27,7 +28,8 @@ const nextConfig: NextConfig = {
   },
   // 상위 메뉴 → 첫 하위, 레거시 경로 → 새 경로. 목록은 siteNav 에서 파생(siteNav.test.ts 가 검증).
   async redirects() {
-    return buildRedirects();
+    // 예전 홈페이지(그누보드) 주소 넘기기는 도메인을 옮긴 뒤를 위한 것 — 지금도 걸려 있지만 vercel.app 으로 예전 주소가 올 일은 없다
+    return [...buildRedirects(), ...legacySiteRedirects()];
   },
 };
 
