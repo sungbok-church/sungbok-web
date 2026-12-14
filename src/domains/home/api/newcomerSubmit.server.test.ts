@@ -17,6 +17,8 @@ const m = vi.hoisted(() => ({
   othersRecent: 0,
   othersQuery: vi.fn(),
   rpc: vi.fn(),
+  /** 받을 사람 조회(notify_emails) 오류 */
+  rpcError: null as null | { message: string },
 }));
 
 vi.mock('@/shared/api/mail.server', () => ({ sendMail: m.sendMail }));
@@ -74,7 +76,7 @@ vi.mock('@/shared/api/supabase/adminClient.server', () => ({
           },
           rpc: async (name: string, args: unknown) => (
             m.rpc(name, args),
-            { data: m.emails, error: null }
+            m.rpcError ? { data: null, error: m.rpcError } : { data: m.emails, error: null }
           ),
         }
       : null,
@@ -105,12 +107,14 @@ beforeEach(() => {
   m.client = true;
   m.recent = [];
   m.newcomers.mockResolvedValue({ error: null });
-  m.sendMail.mockResolvedValue({ sent: true });
+  m.sendMail.mockResolvedValue({ sent: true, count: 1 });
+  m.rpcError = null;
   m.attemptError = null;
   m.othersRecent = 0;
 });
 afterEach(() => {
   vi.clearAllMocks();
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });
 
@@ -221,6 +225,38 @@ describe('submitNewcomer', () => {
       'created_at',
       new Date(NOW - 10 * 60_000).toISOString()
     );
+  });
+
+  it('메일을 보냈는지 · 안 보냈으면 왜인지 로그를 남긴다(주소 같은 개인정보 없이)', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    m.sendMail.mockResolvedValue({ sent: true, count: 1 });
+    await submitNewcomer({ ...input, website: '' }, ctx);
+    await deferred;
+    expect(info).toHaveBeenCalledWith('[newcomer mail] 보냄', 1);
+
+    m.sendMail.mockResolvedValue({ sent: false, reason: 'no-recipients' });
+    await submitNewcomer({ ...input, website: '' }, ctx);
+    await deferred;
+    expect(warn).toHaveBeenCalledWith('[newcomer mail] 안 보냄', 'no-recipients');
+    expect(JSON.stringify([...info.mock.calls, ...warn.mock.calls])).not.toMatch(/@|홍길동|010-/);
+  });
+
+  it('받을 사람 조회가 실패하면 «받는 사람 없음» 과 섞지 않고 따로 남기고 보내지 않는다', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    m.rpcError = { message: 'boom' };
+    await submitNewcomer({ ...input, website: '' }, ctx);
+    await deferred;
+    expect(m.sendMail).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith('[newcomer mail] 안 보냄', '받는 사람 조회 실패', 'boom');
+  });
+
+  it('10분 규칙으로 건너뛰어도 로그를 남긴다', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    m.othersRecent = 1;
+    await submitNewcomer({ ...input, website: '' }, ctx);
+    await deferred;
+    expect(info).toHaveBeenCalledWith('[newcomer mail] 안 보냄', '10분 안 앞선 접수');
   });
 
   it('메일이 실패해도 접수는 성공', async () => {
