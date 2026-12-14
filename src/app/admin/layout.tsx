@@ -6,6 +6,9 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = {
   title: '관리자 | 성복교회',
   robots: { index: false, follow: false },
+  // 공개 사이트의 링크 미리보기(루트 레이아웃)를 물려받지 않는다 — 알림 메일의 관리자 링크를 붙여도 공개 페이지처럼 보이지 않게
+  openGraph: null,
+  twitter: null,
 };
 
 // 관리자도 미리 만든 틀 + Suspense(Next 권장 «즉시 이동» — ADR 0027). 요청 때의 일(로그인 쿠키 · 데이터)은 각 레이아웃 ·

@@ -7,7 +7,8 @@ import { brandAssetPath, brandVersionTag } from '@/shared/api/brand';
 import { loadBrand } from '@/shared/api/brandLoad.server';
 import sharp from 'sharp';
 
-const SIZES: Record<string, readonly number[]> = { icon: [32, 180], logo: [96] };
+// logo/192 는 홈의 교회 구조화 데이터(JSON-LD)용 — 구글이 로고로 읽는 최소 크기(112px)를 넘게
+const SIZES: Record<string, readonly number[]> = { icon: [32, 180], logo: [96, 192] };
 const NO_STORE = { 'Cache-Control': 'no-store' };
 // 지금 판의 주소에 대한 답 — 설정을 바꾸면 주소가 바뀌므로 오래 둔다
 const LONG = { 'Cache-Control': 'public, max-age=86400, s-maxage=31536000' };

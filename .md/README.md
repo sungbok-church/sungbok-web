@@ -19,7 +19,8 @@
 │   └── worship-video.md
 ├── workflow/                       # 작업 방식·도구 (살아있는 문서)
 │   ├── prototype-preview.md
-│   └── deploy-and-env.md
+│   ├── deploy-and-env.md
+│   └── domain-cutover.md
 ├── patterns/                       # 재사용 인터랙션 패턴 (살아있는 문서)
 │   └── scroll-autoplay-intro.md
 ├── meetings/                       # 회의록 (불변 — 회의 시점 기록)
@@ -125,6 +126,7 @@
 
 - [prototype-preview.md](workflow/prototype-preview.md) — 시안(디자인 변형) 탐색·라이브 프리뷰 방식. 좋은 시안의 조건(콘텐츠 분리·쏠림 금지·등장/사라짐 설계) + `<name>-preview` 라우트 + `_variants/` + 전용 dev 포트 + 비인터랙티브 영상/스크롤 헬퍼 + browse 자기점검. (구 standalone HTML 방식 폐기)
 - [deploy-and-env.md](workflow/deploy-and-env.md) — 배포·환경변수 운영 절차. 정본 = GitHub Secrets, Actions "Sync env to Vercel"(수동, 변수 1개씩)로 Vercel 에 덮어쓰기, 배포는 Vercel Git 자동. 1회 셋업 체크리스트(조직 이전·Vercel 재연결·토큰)·일상 절차·로컬 개발·규칙·Vercel 방화벽(공식 권장만: `/api/` · `/admin/` 요청 제한 기본값 · 공격 때 Attack Challenge Mode)
+- [domain-cutover.md](workflow/domain-cutover.md) — `sungbok.or.kr`(카페24에서 산 도메인 · 카페24 DNS)을 새 사이트로 옮기는 체크리스트: 전환 전 준비(호스팅 해지해도 DNS 가 남는지 · 옛 그누보드 주소 넘겨주기 · SEO 기본기 · 대표 주소), Vercel 도메인 추가(REST) → 카페24 DNS(메일 레코드 보존) → 인증서 확인 → Supabase Site URL · Redirect URLs → 코드 · 문서 → 전환 뒤 확인(검색 등록 · 카톡 미리보기 캐시)
 
 ### Patterns
 

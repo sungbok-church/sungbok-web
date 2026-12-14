@@ -12,7 +12,7 @@ export const instant = false;
 // 비밀번호 찾기. 로그인 화면 아래(/admin/login/*)라 proxy 가 로그인 없이 열어 둔다 — 로그인한 사람은 proxy 가 첫 화면으로 보낸다.
 // 메일의 링크는 /admin/login/confirm(route handler)으로 온다. 흐름은 passwordReset.ts.
 export default function AdminForgotPasswordPage() {
-  // 메일 서비스를 붙이기 전까지는 없는 화면(PASSWORD_RESET_ENABLED)
+  // 꺼 두면(메일 서비스가 빠졌을 때) 없는 화면(PASSWORD_RESET_ENABLED)
   if (!PASSWORD_RESET_ENABLED) notFound();
   return (
     <AuthFrame

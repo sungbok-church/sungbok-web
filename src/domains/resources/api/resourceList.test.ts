@@ -4,6 +4,7 @@ import type { Resource } from './resource.types';
 import {
   countLabel,
   dateLabel,
+  documentMetadata,
   documentTitle,
   downloadTarget,
   pageImageName,
@@ -238,6 +239,22 @@ describe('표시 문구', () => {
   it('열람 페이지 제목 — «자료 제목 | 분류 | 성복교회», 자료를 못 찾았으면 분류부터', () => {
     expect(documentTitle('sunday', SUNDAY[0])).toBe('도장 깨기 | 주일 설교 시트지 | 성복교회');
     expect(documentTitle('series')).toBe('시리즈 설교 시트지 | 성복교회');
+  });
+
+  it('열람 페이지 메타데이터 — 제목 · 설명(묶음 · 본문 · 날짜) · 대표 주소 · 미리보기(첫 쪽)', () => {
+    const m = documentMetadata('sunday', 's66', SUNDAY[0]);
+    expect(m.title).toBe('도장 깨기 | 주일 설교 시트지 | 성복교회');
+    expect(m.description).toBe(
+      '사도행전 강해 · 사도행전 13:4-7 · 2026년 10월 25일 — 성복교회 주일 설교 시트지'
+    );
+    expect(m.alternates).toEqual({ canonical: '/resources/sunday-sermon/s66' });
+    expect(m.openGraph).toMatchObject({ images: [{ url: '/p/1.webp', alt: '도장 깨기' }] });
+  });
+
+  it('자료를 못 찾았으면 분류 제목 · 사이트 설명', () => {
+    const m = documentMetadata('series', 'nope');
+    expect(m.title).toBe('시리즈 설교 시트지 | 성복교회');
+    expect(m.alternates).toEqual({ canonical: '/resources/series-sermon/nope' });
   });
 
   it('영상 버튼 — 사이트 안은 «설교 영상 보기», 유튜브는 «유튜브에서 보기», 여러 개면 번호', () => {

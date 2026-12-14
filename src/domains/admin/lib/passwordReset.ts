@@ -6,11 +6,11 @@ import { ADMIN_LOGIN_CONFIRM } from './authRedirect';
 import { loginInputSchema } from './input/loginInput';
 
 /**
- * 비밀번호 찾기를 켜는가 — 메일 서비스(Resend)를 Supabase SMTP 에 붙이기 전까지 끈다(2026-11-23 사용자).
- * Supabase 기본 메일은 프로젝트 팀 구성원에게만 가서, 켜 두면 다른 관리자는 «보냈습니다» 만 보고 메일을 못 받는다.
- * 켤 때: deploy-and-env.md 9절(SMTP · 메일 양식 · 허용 주소)을 먼저 하고 true 로 바꾼다. 그동안은 사용자 상세의 «비밀번호 초기화».
+ * 비밀번호 찾기를 켜는가 — 2026-12-14 켰다: 운영 Supabase SMTP 에 Resend(sungbok.or.kr)를 붙이고 메일 양식을 넣고 허용 주소를 확인했다
+ * (deploy-and-env.md 9절). 메일 서비스가 빠지면 Supabase 기본 메일은 프로젝트 팀 구성원에게만 가서 다른 관리자는
+ * «보냈습니다» 만 보고 메일을 못 받는다 — 그때는 다시 false 로 두고 사용자 상세의 «비밀번호 초기화» 를 쓴다.
  */
-export const PASSWORD_RESET_ENABLED = false;
+export const PASSWORD_RESET_ENABLED = true;
 
 export const RECOVERY_CONFIRM_PATH = ADMIN_LOGIN_CONFIRM;
 /** 링크로 로그인한 뒤 갈 곳 — 비밀번호 바꾸기(adminContext.server 의 PASSWORD_PATH 와 같다) */

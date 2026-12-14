@@ -1,4 +1,4 @@
-import { documentTitle } from '@/domains/resources/api/resourceList';
+import { documentMetadata } from '@/domains/resources/api/resourceList';
 import { resourceRepository } from '@/domains/resources/api/resourceRepository';
 import ResourceDocument from '@/domains/resources/components/widgets/ResourceDocument';
 import { oneBuildParam } from '@/shared/lib/buildParams';
@@ -14,7 +14,7 @@ export const generateStaticParams = () =>
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const resource = await resourceRepository.get(id);
-  return { title: documentTitle('sunday', resource?.section === 'sunday' ? resource : undefined) };
+  return documentMetadata('sunday', id, resource?.section === 'sunday' ? resource : undefined);
 }
 
 // 문서 열람 — 미리보기 쪽 넘김·확대, 원본 내려받기, 연결된 설교 영상으로 가기.

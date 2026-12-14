@@ -10,7 +10,7 @@ const auth = vi.hoisted(() => ({
   resetPasswordForEmail: vi.fn(),
 }));
 const requestHeaders = vi.hoisted(() => new Map<string, string>());
-// 비밀번호 찾기 켜짐 여부 — 운영 값은 메일 서비스를 붙이기 전까지 false(lib/passwordReset). 흐름 시험은 켠 채로 한다
+// 비밀번호 찾기 켜짐 여부 — 운영은 2026-12-14 부터 켬(lib/passwordReset). 흐름 시험은 켠 채로, 끈 경우는 바꿔서 본다
 const resetFlag = vi.hoisted(() => ({ enabled: true }));
 vi.mock('../../lib/passwordReset', async importOriginal => {
   const mod = await importOriginal<object>();

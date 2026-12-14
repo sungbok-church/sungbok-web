@@ -1,10 +1,11 @@
-import { issueLabel } from '@/domains/news/api/bulletinList';
+import { issueLabel, issueLongDate } from '@/domains/news/api/bulletinList';
 import { newsRepository } from '@/domains/news/api/newsRepository';
 import { BulletinPage } from '@/domains/news/components/widgets/BulletinPage';
 import type { Metadata } from 'next';
 import { oneBuildParam } from '@/shared/lib/buildParams';
 import { notFound } from 'next/navigation';
 import { toIssueRef } from '@/domains/news/api/newsModel';
+import { pageMetadata, photoOgImage } from '@/shared/lib/seo';
 
 type Props = { params: Promise<{ date: string }> };
 
@@ -16,7 +17,14 @@ export const generateStaticParams = () =>
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { date } = await params;
   const issue = (await newsRepository.issues()).find(i => i.id === date);
-  return { title: issue ? `${issueLabel(issue.date)} | 주보 | 성복교회` : '주보 | 성복교회' };
+  const path = `/news/bulletin/${date}`;
+  if (!issue) return pageMetadata({ title: '주보 | 성복교회', path });
+  return pageMetadata({
+    title: `${issueLabel(issue.date)} | 주보 | 성복교회`,
+    description: `성복교회 ${issueLongDate(issue.date)} 주일 주보입니다.`,
+    path,
+    image: photoOgImage(issue.pages[0], issueLabel(issue.date)),
+  });
 }
 
 // 주보 한 호 — 같은 화면(BulletinPage)이 이 호를 펼친다. 없는 날짜는 404.

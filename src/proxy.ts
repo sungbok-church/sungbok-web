@@ -1,6 +1,6 @@
 import { buildAdminCsp } from '@/domains/admin/lib/adminCsp';
 import { ADMIN_PREVIEW_PATH } from '@/domains/admin/lib/preview';
-import { adminAuthDecision } from '@/domains/admin/lib/authRedirect';
+import { ADMIN_LOGIN_CONFIRM, adminAuthDecision } from '@/domains/admin/lib/authRedirect';
 import { IDLE_COOKIE, IDLE_COOKIE_MAX_AGE, isIdle } from '@/domains/admin/lib/idleSession';
 import { updateSession } from '@/shared/api/supabase/proxySession.server';
 import { ADMIN_WARM_HEADER } from '@/shared/lib/adminWarmup';
@@ -32,7 +32,12 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   let result: NextResponse;
   if (session.signedIn && isIdle(request.cookies.get(IDLE_COOKIE)?.value, now)) {
     const signedOut = await session.signOut();
-    result = redirectWith(new URL('/admin/login?reason=idle', request.url), signedOut);
+    // 비밀번호 찾기 링크(확인 주소)는 끊은 뒤 돌려보내지 않고 링크 처리로 넘긴다 — 돌려보내면 링크가 «쉬어서 로그아웃» 안내로
+    // 바뀌어 아무 일도 하지 않는다. 링크가 맞으면 그 계정으로 새로 로그인되고, 틀리면 로그아웃된 채 로그인 화면으로 간다.
+    result =
+      request.nextUrl.pathname === ADMIN_LOGIN_CONFIRM
+        ? signedOut
+        : redirectWith(new URL('/admin/login?reason=idle', request.url), signedOut);
     result.cookies.set(IDLE_COOKIE, '', { path: '/admin', maxAge: 0 });
   } else {
     const decision = adminAuthDecision(

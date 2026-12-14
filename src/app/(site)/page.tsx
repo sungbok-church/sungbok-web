@@ -20,11 +20,17 @@ import type { HomeVideoFeedData } from '@/domains/home/api/homeVideoFeed';
 import { loadChurchLocation } from '@/shared/api/churchLocationLoad.server';
 import { loadPastors } from '@/domains/about/api/pastorsLoad.server';
 import { loadForPage } from '@/shared/api/loadForPage.server';
+import { brandAssetPath } from '@/shared/api/brand';
+import { loadBrand } from '@/shared/api/brandLoad.server';
+import { CHANNEL_ID } from '@/domains/home/data/homeVideo';
+import { SITE_NAME, churchJsonLd, pageMetadata, siteOrigin } from '@/shared/lib/seo';
 import { Suspense } from 'react';
 
 // 홈은 미리 그려 둔다(ADR 0024) — 영상 피드는 서버 캐시(homeVideoCache.server, 60초마다 확인)에서 와 HTML 에 들어 있다.
 // 캐시가 비어 있을 때도 첫 화면은 영상 조회를 기다리지 않는다 — 영상 영역만 따로 이어 보내고,
 // 브라우저에서는 60초 간격 확인을 이어 간다.
+
+export const metadata = pageMetadata({ title: SITE_NAME, path: '/' });
 
 const HomeVideoFallback = () => (
   <div role="status" aria-label="영상 정보 준비 중">
@@ -61,7 +67,7 @@ export default async function Home() {
   // 홈 화면(표어 · 사진 띠 · 청년 예배 LP — 관리자 «홈», 서버 캐시, 저장하면 바로 반영)
   // 다음세대 별자리 사진 = 부서마다 첫 사진(관리자 «다음세대 부서», 2026-12-07)
   // 처음 오신 분께 · 등록 창의 안내(관리자 «새가족 › 안내», 2026-12-07)
-  const [hero, page, worship, news, covers, guide, location, pastors] = await Promise.all([
+  const [hero, page, worship, news, covers, guide, location, pastors, brand] = await Promise.all([
     loadHomeHero(),
     loadHomePage(),
     loadWorshipServices(),
@@ -70,9 +76,23 @@ export default async function Home() {
     loadNewcomerGuide(),
     loadChurchLocation(),
     loadPastors(),
+    loadBrand(),
   ]);
+  // 검색엔진이 읽는 교회 정보(schema.org Church) — 이름 · 주소 · 전화 · 로고 · 유튜브 채널. `<` 를 풀어 써서 script 를 닫지 못하게 한다
+  const jsonLd = JSON.stringify(
+    churchJsonLd({
+      origin: siteOrigin(),
+      address: [location.address, location.addressDetail].filter(Boolean).join(' '),
+      phone: location.phone,
+      email: location.email,
+      logo: brand.logoUrl ? brandAssetPath('logo', 192, brand.version) : null,
+      sameAs: [`https://www.youtube.com/channel/${CHANNEL_ID}`],
+    })
+  ).replace(/</g, '\\u003c');
   return (
     <>
+      {/* eslint-disable-next-line react/no-danger -- JSON-LD 는 Next 권장대로 script 에 그대로 싣는다(텍스트로 넣으면 HTML 이스케이프로 JSON 이 깨진다). `<` 는 위에서 풀어 써 script 를 닫지 못한다 */}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
       {/* 히어로 → 사진 띠 → 표어 → 담임 (HomeLead 가 HomeHero 를 품고 변형 무대로 잇는다) */}
       <HomeLead hero={hero} motto={page.motto} strip={page.strip} pastor={pastors.LEAD} />
       <HomeVideoWarmup />
