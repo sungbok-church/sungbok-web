@@ -1,4 +1,4 @@
-import { videoPageTitle } from '@/domains/worship-video/api/videoMetadata.server';
+import { videoPageMetadata } from '@/domains/worship-video/api/videoMetadata.server';
 import { fetchSermonLibrary } from '@/domains/worship-video/api/worshipVideo.server';
 import { loadSiteNav } from '@/shared/api/siteNavLoad.server';
 import { menuLabel } from '@/shared/config/siteMenu';
@@ -20,7 +20,7 @@ export const instant = false;
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { page, videoId } = await params;
   const label = menuLabel(await loadSiteNav(), `/worship/${page}`) ?? '예배';
-  return { title: await videoPageTitle(page, videoId, label) };
+  return videoPageMetadata(page, videoId, label);
 }
 
 // 영상 한 편 — 유튜브 플레이어 · 설명란 · 목록. 목록 페이지(/worship/<분류>)에서 영상을 누르면 여기로 와 바로 재생된다.

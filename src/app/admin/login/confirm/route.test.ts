@@ -10,7 +10,7 @@ const auth = vi.hoisted(() => ({
 vi.mock('@/shared/api/supabase/serverClient.server', () => ({
   createSupabaseServerClient: vi.fn(async () => ({ auth })),
 }));
-// 비밀번호 찾기 켜짐 여부 — 운영 값은 메일 서비스 전까지 false. 흐름 시험은 켠 채로 한다
+// 비밀번호 찾기 켜짐 여부 — 운영은 2026-12-14 부터 켬. 흐름 시험은 켠 채로, 끈 경우는 바꿔서 본다
 const resetFlag = vi.hoisted(() => ({ enabled: true }));
 vi.mock('@/domains/admin/lib/passwordReset', async importOriginal => {
   const mod = await importOriginal<object>();

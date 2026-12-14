@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { oneBuildParam } from '@/shared/lib/buildParams';
 import { notFound } from 'next/navigation';
 import { toAlbumRef } from '@/domains/news/api/newsModel';
+import { pageMetadata, photoOgImage } from '@/shared/lib/seo';
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -15,7 +16,14 @@ export const generateStaticParams = () =>
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const album = (await newsRepository.albums()).find(a => a.id === id);
-  return { title: album ? `${album.title} | 교회앨범 | 성복교회` : '교회앨범 | 성복교회' };
+  const path = `/news/album/${id}`;
+  if (!album) return pageMetadata({ title: '교회앨범 | 성복교회', path });
+  return pageMetadata({
+    title: `${album.title} | 교회앨범 | 성복교회`,
+    description: `${album.category} · 사진 ${album.images.length}장 — 성복교회 교회앨범`,
+    path,
+    image: photoOgImage(album.images[0], album.title),
+  });
 }
 
 // 앨범 한 건 — 별도 상세 화면이 아니라 같은 화면(AlbumPage)이 이 앨범을 고른 채 그린다. 없는 id 는 404.

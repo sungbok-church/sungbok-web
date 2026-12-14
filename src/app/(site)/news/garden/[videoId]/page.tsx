@@ -1,4 +1,4 @@
-import { videoPageTitle } from '@/domains/worship-video/api/videoMetadata.server';
+import { videoPageMetadata } from '@/domains/worship-video/api/videoMetadata.server';
 import { fetchSermonLibrary } from '@/domains/worship-video/api/worshipVideo.server';
 import { oneBuildParam } from '@/shared/lib/buildParams';
 import SermonWatch from '@/domains/worship-video/components/widgets/SermonWatch';
@@ -13,7 +13,7 @@ export const generateStaticParams = () =>
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { videoId } = await params;
-  return { title: await videoPageTitle('garden', videoId, '성복의 뜰') };
+  return videoPageMetadata('garden', videoId, '성복의 뜰');
 }
 
 // 성복의 뜰 영상 한 편 — 유튜브 플레이어·이전/목록/다음·영상 목록. 목록에서 누르면 여기로 와 바로 재생된다.

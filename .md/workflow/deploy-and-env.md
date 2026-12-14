@@ -1,6 +1,6 @@
 # 배포와 환경변수 — 운영 절차
 
-**현재 상태**: 셋업 0~5·7~10 완료, 동기화 실측 성공(2026-11-11). 남은 것: 6번 동료 push 게이트·11번 옛 이름 정리·12번 동료 단독 실행. 결정 기록은 [ADR 0011](../decisions/0011-github-org-and-env-source.md), 설계는 [스펙](../specs/2026-11-10-github-org-env-sync-design.md).
+**현재 상태**: 셋업 0~5·7~11 완료, 동기화 실측 성공(2026-11-11). 남은 것: 6번 동료 push 게이트·12번 동료 단독 실행. 도메인(`sungbok.or.kr`)으로 옮길 때는 [domain-cutover.md](domain-cutover.md). 결정 기록은 [ADR 0011](../decisions/0011-github-org-and-env-source.md), 설계는 [스펙](../specs/2026-11-10-github-org-env-sync-design.md).
 
 ## 1. 구조 한 장
 
@@ -36,7 +36,7 @@
 - [x] 8. ✅ 2026-11-11 등록(`team_…`·`prj_…` — 비밀값이 아니라 `GET api.vercel.com/v9/projects?search=sungbok` 으로 토큰만 있으면 다시 얻을 수 있다). ID 확보: `VERCEL_ORG_ID` = Vercel › 팀 Settings › General › Team ID. `VERCEL_PROJECT_ID` = 프로젝트 Settings › General › Project ID.
 - [x] 9. ✅ 2026-11-11 4개 등록(`YOUTUBE_API_KEY` 값은 Vercel 에 이미 있던 같은 이름 변수의 값을 복사). 주의: `gh secret set NAME` 을 `--body` 없이 여러 줄 한꺼번에 붙여넣으면 stdin 이 비어 **빈 값이 저장**되고 에러도 없다 — 한 줄씩 `--body` 로. GitHub › 레포 Settings › Secrets and variables › Actions › New repository secret 로 4개 등록: `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `YOUTUBE_API_KEY`(값은 현재 Vercel 대시보드의 옛 이름 `NEXT_PUBLIC_YOUTUBE_API_KEY` 값과 동일. 당시 코드는 새 이름을 먼저 읽고 없으면 옛 이름을 읽었다 — ADR 0010. 옛 이름 fallback 은 11번에서 제거).
 - [x] 10. ✅ 2026-11-11 run 42974766792 `synced: YOUTUBE_API_KEY → production, preview`. 실측: Vercel 에 이미 있던 `YOUTUBE_API_KEY`(5/29, 3환경 한 레코드)는 upsert 로 **production·preview 만 새 레코드로 분리**되고 development 는 옛 레코드에 그대로 남았다(삭제 없음). 같은 push(65cf83f) 의 새 배포 success → `/api/home-video` 200. Actions › Sync env to Vercel › Run workflow › `name` 에 `YOUTUBE_API_KEY` → 실행. 로그에 `synced: YOUTUBE_API_KEY → production, preview` 확인. Vercel › 프로젝트 › Settings › Environment Variables 에서 그 키가 Production·Preview 에 있고, `VERCEL_*` 는 없는지 확인. 원래 있던 다른 변수는 그대로 남는 게 정상. Development 값이 남았는지도 기록해 둔다(문서가 명시하지 않는 부분).
-- [ ] 11. ⏳ 2026-11-11 코드 쪽 완료: 옛 이름 fallback 제거 PR(동료). 남은 것: 소유자가 PR 머지 후 Vercel 대시보드에서 `NEXT_PUBLIC_YOUTUBE_API_KEY` 삭제. Redeploy(Vercel › Deployments › 최신 › ⋯ › Redeploy) 또는 아무 커밋 push → **새 배포**에서 홈 영상 섹션이 production·preview 모두 정상인지 확인. 환경변수 변경은 기존 배포에 반영되지 않는다. 새 배포가 정상이면 Vercel 대시보드에서 옛 이름 `NEXT_PUBLIC_YOUTUBE_API_KEY` 를 지우고, 코드의 옛 이름 fallback(`src/shared/api/youtubeApi.server.ts`)도 별도 PR 로 지운다.
+- [x] 11. ✅ 2026-12-14 Vercel 에 남아 있던 옛 변수를 REST(`DELETE /v9/projects/{id}/env/{envId}`)로 지웠다: `NEXT_PUBLIC_YOUTUBE_API_KEY`(production · preview · development 3개), `API_URL` · `YOUTUBE_CHANNEL_ID`(2025-05 만든 3환경 레코드, 코드에서 안 씀), development 의 옛 `YOUTUBE_API_KEY`. 코드의 옛 이름 fallback 은 그 전에 지워져 있었다. 같은 날 프로젝트 설정의 Node 버전 22.x → 26.x(`package.json` 의 `engines` 와 맞춤 — 빌드마다 나던 «Project Settings 22.x 는 쓰지 않는다» 경고 제거), 함수 기본 리전 iad1 → icn1(실제 배포는 그 전에도 `vercel.json` 의 `regions: ["icn1"]` 로 돌았다 — 설정만 맞춤). 남은 Vercel 변수는 GitHub Secrets 의 앱 변수 9개 + `NEXT_PUBLIC_YOUTUBE_CHANNEL_ID`(공개 값, 코드 기본값과 같다).
 - [ ] 12. 동료 계정으로 `YOUTUBE_API_KEY` Secret 값을 바꾸고 Run workflow → Vercel 값이 바뀌는지 확인(소유자 개입 없이). 확인 후 원래 값으로 되돌리고 한 번 더 실행.
 
 끝나면 ADR 0011 상태의 "셋업 검증 대기" 꼬리를 떼고 `채택` 만 남긴다.
@@ -67,7 +67,8 @@
 - Supabase 의 만능 키(`SUPABASE_SECRET_KEY` — GitHub Secret 에 등록됨, 2026-11-20)는 서버 전용이다(`NEXT_PUBLIC_` 없음). Vercel 에는 Sync env to Vercel 로 넣는다. preview 배포도 이 키를 가진다 — fork PR 의 배포를 승인하지 않는 규칙이 이것도 지킨다.
 - 운영 전용 표시(묶음 E): `PRODUCTION_WRITES=on` — **production 에만** 넣는다(Sync env to Vercel 의 `targets` 를 `production`, 워크플로우가 preview 를 거절한다). 이 표시가 있는 곳만 운영 DB 를 바꾸는 서버 일(유튜브 재생목록 받기 · 예약 작업)을 한다([sharedDbWrites.server](../../src/shared/api/sharedDbWrites.server.ts)). preview 와 운영 키로 띄운 로컬 서버는 운영 DB 를 보지만 읽기만 한다. Vercel 시스템 변수(`VERCEL_ENV`)에 기대지 않는 까닭: 함수에 오지 않을 수 있다(2026-11-26 운영 실측). 로컬 DB 를 보는 로컬 개발은 표시 없이 된다.
 - 예약 작업(설계 6.9): `CRON_SECRET` — 하루 한 번(한국 03:00~03:59 사이 — Hobby 는 정한 시의 한 시간 안 어느 때, `vercel.json` 의 `crons`) Vercel 이 `/api/cron/daily` 를 이 값으로 부른다. 없으면 예약 작업이 401 로 돌지 않는다. GitHub Secret 에 등록하고 Sync env to Vercel 로. 서버 전용(`NEXT_PUBLIC_` 없음). 같은 값으로 05시대에 `/api/cron/warm` 도 부른다 — 03시대 작업이 지운 예배 분류 목록 페이지를 운영 도메인(`VERCEL_PROJECT_PRODUCTION_URL` — 배포 주소는 배포 보호에 막힌다)으로 열어 미리 그려 둔다. 로그 `[cron warm]` 에 연 주소와 분류마다 상태가 남는다. 돌았는지는 Vercel › 프로젝트 › Settings › Cron Jobs(또는 함수 로그의 `[cron daily]` · `[cron warm]`)에서 본다.
-- 메일(새가족 알림, 설계 12절 1번): `RESEND_API_KEY` · `MAIL_FROM`(예: `성복교회 <noreply@sungbok.or.kr>`) — 둘 다 있어야 보낸다. **아직 넣지 않았다**(`sungbok.or.kr` 의 DNS 인증 전). 넣을 때는 GitHub Secret 에 등록하고 Sync env to Vercel 로. 서버 전용(`NEXT_PUBLIC_` 없음).
+- 사이트 대표 주소(SEO): `SITE_URL`(예: `https://sungbok-web.vercel.app`, 도메인을 옮기면 `https://sungbok.or.kr`) — canonical · sitemap · robots · 링크 미리보기 그림의 절대 주소([seo.ts](../../src/shared/lib/seo.ts) `siteOrigin`). 공개 값이지만 정본을 한곳에 두려고 GitHub Secret 에 넣고 Sync env to Vercel 로 production · preview 에(2026-12-14). Vercel 에서 없으면 빌드가 실패한다 — 시스템 변수(`VERCEL_PROJECT_PRODUCTION_URL`)로 넘어가지 않는다(함수에 오지 않은 일이 있어 빌드와 재생성의 주소가 달라질 수 있다, 묶음 E). 로컬은 비워 두면 `http://localhost:3005`. 바꾸면 다시 배포해야 반영된다.
+- 메일(새가족 알림, 설계 12절 1번): `RESEND_API_KEY` · `MAIL_FROM`(`성복교회 <noreply@sungbok.or.kr>`) — 둘 다 있어야 보낸다. 2026-12-11 `sungbok.or.kr` 을 Resend 에 인증한 뒤 GitHub Secret 에 넣고 Sync env to Vercel 로 production · preview 에 넣었다. 서버 전용(`NEXT_PUBLIC_` 없음). 같은 Resend 를 Supabase 인증 메일(비밀번호 찾기)의 SMTP 로도 쓴다(9절).
 - Supabase 의 만능 키(secret key)와 프로젝트 주소를 코드·문서·로그에 적지 않는다. 주소는 환경변수로만 받는다(프로젝트를 교회 계정으로 옮길 수 있어야 한다).
 - Vercel 대시보드에서 환경변수를 직접 고치지 않는다. 정본은 Secrets 다.
 - 협업자가 빠지면 Vercel 토큰을 재발급하고 `VERCEL_TOKEN` 을 교체한다. 토큰은 소유자 팀 전체 범위라, 레포 Admin 은 사실상 그 권한을 갖는다.
@@ -132,22 +133,23 @@ curl -sI https://<도메인>/api/home-video | grep -i -E '^(x-vercel-cache|age):
 
 ## 9. 관리자 비밀번호 찾기 — Supabase 대시보드 설정 (소유자)
 
-> **지금은 꺼 두었다(2026-11-23 사용자)** — 메일 서비스(Resend)를 Supabase SMTP 에 붙일 때 아래를 함께 하고 `src/domains/admin/lib/passwordReset.ts` 의 `PASSWORD_RESET_ENABLED` 를 `true` 로 바꾼다. 그 전까지 비밀번호를 잊은 사람은 사용자 상세의 «비밀번호 초기화»(임시 비밀번호).
+> **2026-12-14 켰다** — 2026-11-23 부터 꺼 두었다가, Resend(`sungbok.or.kr`) 인증이 끝나 운영 Supabase 에 SMTP · 메일 양식을 넣고 `src/domains/admin/lib/passwordReset.ts` 의 `PASSWORD_RESET_ENABLED` 를 `true` 로 바꿨다(대시보드 대신 Management API `PATCH /v1/projects/{ref}/config/auth` 로). 4번(실제 메일 받아 보기)은 그 코드가 운영에 배포된 뒤에 한다.
 
-관리자가 잊은 비밀번호를 스스로 다시 정하는 흐름(`/admin/login/forgot` → 메일 → `/admin/login/confirm` → `/admin/password`, [admin.md](../domains/admin.md) «로그인 흐름» 5번)은 코드가 끝나 있다. 운영에서 돌게 하려면 소유자가 운영 프로젝트 대시보드에서 아래를 한 번 한다. 코드는 바꾸지 않는다.
+관리자가 잊은 비밀번호를 스스로 다시 정하는 흐름(`/admin/login/forgot` → 메일 → `/admin/login/confirm` → `/admin/password`, [admin.md](../domains/admin.md) «로그인 흐름» 5번)은 코드가 끝나 있다. 운영에서 돌게 하려면 소유자가 운영 프로젝트 대시보드에서 아래를 한 번 한다. 켤 때 코드는 `PASSWORD_RESET_ENABLED` 한 줄만 바꾼다.
 
-- [ ] 1. **Authentication › URL Configuration**
+- [x] 1. ✅ (2026-12-14 확인 — 둘 다 들어가 있었다) **Authentication › URL Configuration**
   - **Site URL**: `https://sungbok-web.vercel.app` (교회 도메인으로 옮기면 그 주소로 바꾼다). 메일의 링크가 이 주소로 만들어진다 — 미리보기 배포에서 요청해도 링크는 운영으로 간다.
   - **Redirect URLs** 에 `https://sungbok-web.vercel.app/admin/login/confirm` 을 더한다(도메인을 옮기면 새 주소도). 우리 메일 양식은 Site URL 로 링크를 만들어 이 목록을 쓰지 않지만, 양식을 바꾸기 전의 기본 링크가 여기로 돌아온다.
-- [ ] 2. **Authentication › Emails › Templates › Reset password**(비밀번호 재설정)
+- [x] 2. ✅ 2026-12-14 제목 · 본문(`recovery.html` 그대로) 적용 **Authentication › Emails › Templates › Reset password**(비밀번호 재설정)
   - 제목: `[성복교회 관리자] 비밀번호 찾기`
   - 본문: [supabase/templates/recovery.html](../../supabase/templates/recovery.html) 의 내용을 그대로 붙인다. 핵심은 링크 한 줄이다:
     `{{ .SiteURL }}/admin/login/confirm?token_hash={{ .TokenHash }}&type=recovery`
   - 기본 양식(`{{ .ConfirmationURL }}`)을 그대로 두면 메일을 **요청한 브라우저에서만** 링크가 열린다(PC 에서 요청하고 휴대폰에서 열면 «링크가 만료됐습니다»). 반드시 바꾼다.
-- [ ] 3. **Authentication › Sign In / Providers › Email** 의 «Email OTP Expiration» 이 `3600`(1시간)인지 본다 — 메일 문구가 «1시간 뒤에 만료됩니다» 라서다. 다르게 두면 양식의 문구도 맞춘다.
-- [ ] 4. 확인: 운영 로그인 화면 › «비밀번호를 잊으셨나요?» › 프로젝트 팀 구성원인 자기 주소로 요청 → 메일의 링크를 **다른 기기**에서 열어 비밀번호 바꾸기 화면이 뜨는지, 새 비밀번호로 로그인되는지 본다.
+- [x] 3. ✅ 2026-12-14 `3600` 확인. **Authentication › Sign In / Providers › Email** 의 «Email OTP Expiration» 이 `3600`(1시간)인지 본다 — 메일 문구가 «1시간 뒤에 만료됩니다» 라서다. 다르게 두면 양식의 문구도 맞춘다.
+- [x] 3-1. ✅ 2026-12-14 **SMTP**(Authentication › Emails › SMTP Settings): 호스트 `smtp.resend.com` · 포트 `465` · 사용자 `resend` · 비밀번호 = Resend API 키(앱의 `RESEND_API_KEY` 와 같은 키) · 보내는 주소 `noreply@sungbok.or.kr` · 이름 `성복교회`. **Authentication › Rate Limits** 의 메일 한도를 시간당 2 → 30통(SMTP 를 붙인 뒤의 Supabase 기본값 — 붙여도 2 가 그대로 남아 있었다).
+- [ ] 4. ⏳ (배포 뒤) 확인: 운영 로그인 화면 › «비밀번호를 잊으셨나요?» › **프로젝트 팀(Supabase 조직 구성원) 밖의** 관리자 주소로 요청(팀 안 주소는 SMTP 가 없어도 기본 메일로 가서 SMTP 확인이 안 된다) → 메일의 링크를 **다른 기기**에서 열어 비밀번호 바꾸기 화면이 뜨는지, 새 비밀번호로 로그인되는지 본다. 하나 더: 개발자 도구에서 쿠키 `admin_last_seen` 을 9시간 전 값(밀리초)으로 바꾼 로그인 브라우저에서 링크를 열어, 비밀번호 바꾸기 화면에 들어간 뒤에도 로그인이 유지되는지 본다 — 오래 쉰 세션은 proxy 가 끊고 링크 처리로 넘기는데(같은 쿠키 이름에 «지움» 과 «새 세션» 이 함께 실린다), 로컬 dev 에서는 새 세션이 이겼지만 Vercel 에서 두 응답의 헤더를 합치는 순서는 실측 전이다. 로그인 화면으로 튕기면 그 순서 문제다.
 
-**메일 발송의 한계(2026-11-23, Supabase 공식 문서 [Send emails with custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) 확인)**: 사용자 정의 SMTP 를 붙이기 전의 기본 메일은 **프로젝트 팀(조직 구성원) 주소에만** 가고(그 밖의 주소는 «Email address not authorized» 로 거절), **시간당 2통**이며, 운영용이 아니다(전달 보장 없음). 그래서 지금은 대시보드 팀에 든 사람만 스스로 찾을 수 있다 — 화면은 계정이 있는지 드러내지 않으려고 이 거절도 «보냈습니다» 로 답한다(원인은 Vercel 함수 로그의 `[requestPasswordReset]`). 다른 관리자에게도 메일이 가려면 Resend(교회 도메인 DNS 인증)를 **Authentication › Emails › SMTP Settings** 에 넣는다 — 넣으면 처음 한도는 시간당 30통이고 **Authentication › Rate Limits** 에서 바꾼다. 그 전까지 팀 밖 관리자는 지금처럼 «전체 관리» 담당자가 비밀번호를 초기화한다(설계 12절 1 · 2번).
+**메일 발송(2026-12-14 갱신)**: SMTP 를 붙이기 전 Supabase 기본 메일은 프로젝트 팀(조직 구성원) 주소에만 · 시간당 2통이었다([Send emails with custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp)). 지금은 Resend 로 나가 어느 관리자 주소에도 간다. Supabase 한도는 시간 단위로만 정할 수 있어(하루 단위 없음) 기본값 시간당 30통으로 둔다. 같은 주소는 Supabase 가 60초에 한 번만 보내고, 없는 계정 주소로는 보내지 않는다. 새가족 알림은 앱이 Resend 로 직접 보내 이 한도와 상관없다 — 둘이 함께 쓰는 것은 Resend 계정의 한도뿐이다. 화면은 계정이 있는지 드러내지 않으려고 실패도 «보냈습니다» 로 답한다(원인은 Vercel 함수 로그의 `[requestPasswordReset]`).
 
 ## 10. «전체 관리» 구성원 넣고 빼기 — Supabase 대시보드 SQL 편집기 (소유자)
 

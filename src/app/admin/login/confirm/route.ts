@@ -13,7 +13,7 @@ import { NextResponse, type NextRequest } from 'next/server';
  * 링크 읽기는 passwordReset.ts 의 parseRecoveryLink — 여기는 Supabase 를 부르고 보내기만 한다.
  */
 export async function GET(request: NextRequest) {
-  // 꺼 두었으면(메일 서비스 전) 없는 주소 — 남의 복구 링크로 지금 브라우저의 로그인이 바뀌지 않게
+  // 꺼 두었으면(메일 서비스가 빠졌을 때) 없는 주소 — 남의 복구 링크로 지금 브라우저의 로그인이 바뀌지 않게
   if (!PASSWORD_RESET_ENABLED) return new NextResponse(null, { status: 404 });
   const link = parseRecoveryLink(request.nextUrl.searchParams);
   if (link) {

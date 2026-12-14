@@ -4,9 +4,12 @@
 import { storageDownloadUrl } from '@/shared/lib/storageUrl';
 import { includesAtBoundary, verseForm } from '@/shared/lib/verseSearch';
 
-import { RESOURCE_SECTIONS } from '../config/resourceSections';
+import type { Metadata } from 'next';
+
+import { RESOURCE_SECTIONS, resourcePath } from '../config/resourceSections';
 import type { Resource, ResourceRef, ResourceSection } from './resource.types';
 import { dotDate } from '@/shared/lib/seoulDate';
+import { dateLabel as longDate, pageMetadata, photoOgImage, SITE_NAME } from '@/shared/lib/seo';
 
 export type ResourceQuery = {
   q: string;
@@ -72,6 +75,25 @@ export const countLabel = (query: ResourceQuery, options: readonly FilterOption[
 /** 문서 열람 페이지의 제목 — «자료 제목 | 주일 설교 시트지 | 성복교회». 자료를 못 찾았으면 분류 이름부터. */
 export const documentTitle = (section: ResourceSection, r?: ResourceRef): string =>
   [r?.title, RESOURCE_SECTIONS[section].title, '성복교회'].filter(Boolean).join(' | ');
+
+/**
+ * 열람 페이지의 메타데이터 — 제목(documentTitle) · 설명(«사도행전 강해 · 사도행전 13:4-7 · 2026년 10월 25일 — 성복교회 주일 설교 시트지»)
+ * · 대표 주소 · 미리보기(첫 쪽 그림). 자료를 못 찾았으면 분류 제목 · 사이트 설명.
+ */
+export const documentMetadata = (section: ResourceSection, id: string, r?: Resource): Metadata => {
+  const path = resourcePath(section, id);
+  const title = documentTitle(section, r);
+  if (!r) return pageMetadata({ title, path });
+  const sectionTitle = RESOURCE_SECTIONS[section].title;
+  const facts = [r.group, r.passage, r.date && longDate(r.date)].filter(Boolean).join(' · ');
+  return pageMetadata({
+    title,
+    description: `${facts} — ${SITE_NAME} ${sectionTitle}`,
+    path,
+    image: photoOgImage(r.pages[0], r.title),
+    type: 'article',
+  });
+};
 
 /** 영상 버튼 문구 — 사이트 안의 설교 페이지는 «설교 영상 보기», 유튜브는 «유튜브에서 보기». 여러 개면 번호를 붙인다. */
 export const videoLinkLabel = (external: boolean, index: number, total: number): string =>

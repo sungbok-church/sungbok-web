@@ -101,7 +101,7 @@ export const requestPasswordReset = async (
 ): Promise<ForgotState> => {
   const rawEmail = formData.get('email');
   const email = typeof rawEmail === 'string' ? rawEmail.trim() : '';
-  // 꺼 두었으면(메일 서비스 전) 화면 없이 직접 불러도 메일을 보내지 않는다
+  // 꺼 두었으면(메일 서비스가 빠졌을 때) 화면 없이 직접 불러도 메일을 보내지 않는다
   if (!PASSWORD_RESET_ENABLED) return { error: NOT_CONFIGURED(), email };
   const parsed = forgotInputSchema.safeParse({ email });
   if (!parsed.success)

@@ -156,6 +156,31 @@ describe('proxy', () => {
     expect(res.cookies.get(IDLE_COOKIE)?.value).toBe('');
   });
 
+  it('8시간 넘게 쉰 세션으로 비밀번호 찾기 링크(확인 주소)를 열면 세션을 끊되 돌려보내지 않고 링크 처리로 넘긴다', async () => {
+    mockSession({ signedIn: true });
+    const req = new NextRequest(
+      'http://localhost/admin/login/confirm?token_hash=pkce_ab&type=recovery',
+      { headers: { cookie: `${IDLE_COOKIE}=${Date.now() - IDLE_LIMIT_MS - 1000}` } }
+    );
+    const res = await proxy(req);
+    const { signOut } = await vi.mocked(updateSession).mock.results[0].value;
+    expect(signOut).toHaveBeenCalled();
+    expect(res.headers.get('location')).toBeNull();
+    expect(res.cookies.get('sb-x-auth-token')?.value).toBe('');
+    // 링크가 실패해도(쿼리 없음 · 만료) 오래 쉰 세션이 «방금 쓴 것» 으로 되살아나지 않게 — 시각을 지우고 남기지 않는다
+    expect(res.cookies.get(IDLE_COOKIE)?.value).toBe('');
+  });
+
+  it('확인 주소가 아닌 로그인 화면(비밀번호 찾기 화면 등)은 오래 쉰 세션이면 원래대로 안내와 함께 돌려보낸다', async () => {
+    mockSession({ signedIn: true });
+    const res = await proxy(
+      new NextRequest('http://localhost/admin/login/forgot', {
+        headers: { cookie: `${IDLE_COOKIE}=${Date.now() - IDLE_LIMIT_MS - 1000}` },
+      })
+    );
+    expect(res.headers.get('location')).toBe('http://localhost/admin/login?reason=idle');
+  });
+
   it('로그인하지 않은 요청은 남아 있던 마지막 요청 시각을 지운다(다음 로그인이 바로 끊기지 않게)', async () => {
     const passthrough = NextResponse.next();
     mockSession({ signedIn: false, response: passthrough });
