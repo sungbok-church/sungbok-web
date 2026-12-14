@@ -111,13 +111,27 @@ export const submitNewcomer = async (raw: unknown, ctx: Context): Promise<Result
         // 나보다 먼저 들어온 것만(id 는 시각 순) — 동시에 온 두 건이 서로를 보고 둘 다 건너뛰지 않게
         .lt('id', created.id)
         .gte('created_at', new Date(now - MAIL_QUIET_MS).toISOString());
-      if (count) return;
-      const { data: emails } = await db.rpc('notify_emails', { p_kind: 'NEWCOMER' });
-      await sendMail({
+      // 보냈는지 · 왜 안 보냈는지 함수 로그에 남긴다(주소 · 이름 같은 개인정보는 남기지 않는다) — 메일이 안 왔을 때
+      // 설정 누락 · 받는 사람 없음 · 10분 규칙 · 발송 실패를 가를 수 있게
+      if (count) {
+        console.info('[newcomer mail] 안 보냄', '10분 안 앞선 접수');
+        return;
+      }
+      const { data: emails, error: recipientsError } = await db.rpc('notify_emails', {
+        p_kind: 'NEWCOMER',
+      });
+      // 조회 실패를 «받는 사람 없음» 과 섞지 않는다
+      if (recipientsError) {
+        console.warn('[newcomer mail] 안 보냄', '받는 사람 조회 실패', recipientsError.message);
+        return;
+      }
+      const result = await sendMail({
         to: (emails ?? []) as string[],
         subject: '[성복교회] 새가족 접수',
         text: `새가족 등록 · 문의가 접수되었습니다.\n\n관리자 화면에서 확인해 주세요: ${ctx.origin}/admin/newcomers`,
       });
+      if (result.sent) console.info('[newcomer mail] 보냄', result.count);
+      else console.warn('[newcomer mail] 안 보냄', result.reason);
     } catch (e) {
       console.error('[newcomer mail]', e);
     }
