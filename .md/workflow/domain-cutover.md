@@ -8,7 +8,7 @@
 
 ## 0. 전환 전에 미리 (전환 당일이 아니라 그 전 배포로)
 
-- [ ] **옛 주소 넘겨주기**: 옛 사이트 주소는 `/bbs/board.php?bo_table=0101` 꼴이다(그누보드 게시판 번호). 검색 결과 · 즐겨찾기 · 카톡에 남은 옛 링크가 404 가 되지 않게, 게시판 번호 → 새 페이지 표를 만들어 `next.config.ts` 의 `redirects()`(쿼리 조건 `has: [{ type: 'query', key: 'bo_table', value: '0101' }]`, 영구 308)로 넣는다. 표에 없는 옛 주소(`/bbs/*` · `/adm` 등)는 홈으로. 게시판 목록은 `/plan` 페이지의 «레거시» 열(`src/app/(site)/plan/data.ts`)에 있다.
+- [x] **옛 주소 넘겨주기** ✅ 2026-12-14 코드 완료(`src/shared/config/legacySite.ts` → `next.config.ts` 의 redirects — Vercel 이 서버 함수 · DB 없이 넘긴다): 예전 주소 `/bbs/board.php?bo_table=게시판&wr_id=글`(첨부 `/bbs/download.php?bo_table=…` 등 `/bbs/` 아래 모두)을 게시판 번호로 새 메뉴에 영구 이동(308) — 글 번호와 상관없이 게시판 단위(사용자 결정, 글 단위 DB 조회는 하지 않음). 표에 없는 게시판과 그 밖의 예전 주소(`/bbs/*` · `/adm` · `/index.php`)는 홈. 0103 성복의 발자취 → 연혁, 0105 예배시간 → 찾아오시는 길 #예배 시간, 0106 · 0111 새가족등록 → 홈 «처음 오신 분께», 0308 엘림가족부 → 홈(새 사이트에 메뉴 없음). 예전 쿼리(bo_table · wr_id)는 따라 붙지만 새 페이지는 읽지 않고 대표 주소(canonical)가 깨끗한 주소다. **관리자에서 예배 분류(friday · special · weekday)를 지우거나 끄면 표의 그 줄(0202 · 0203 · 0204)을 `/worship/sunday` 나 홈으로 고친다** — 영문 주소는 만든 뒤 바꿀 수 없지만, 지우거나 끄면 그 주소가 404 가 되고 308 은 브라우저에 영구 캐시된다. 머지하면 vercel.app 에도 걸리니 전환 전에 `curl -sI https://sungbok-web.vercel.app/bbs/board.php?bo_table=0105` 의 `location` 이 `/location?bo_table=0105#worship-times`(쿼리가 # 앞)인지 미리 본다.
 - [x] **SEO 기본기** ✅ 2026-12-14 코드 완료(배포는 다음 머지): `robots.txt` · `sitemap.xml`(`src/app/robots.ts` · `sitemap.ts`), 페이지마다 제목 · 설명 · 대표 주소(canonical) · 공유 미리보기(`src/shared/lib/seo.ts` 의 `pageMetadata`, 메뉴 설명은 `src/shared/config/pageDescriptions.ts`), 기본 미리보기 그림 `public/og/default.png`(`node scripts/og-default.mjs` 로 만듦), 홈의 교회 구조화 데이터(schema.org Church + Organization). **사이트 주소는 환경변수 `SITE_URL`**(GitHub Secret → Sync env to Vercel, 2026-12-14 `https://sungbok-web.vercel.app` 으로 넣음) — Vercel 에서 없으면 빌드가 실패한다. 도메인을 옮길 때 이 값을 바꾸고 다시 배포한다(5절).
 - [ ] **대표 주소 정하기**: `sungbok.or.kr`(맨 이름) 과 `www.sungbok.or.kr` 중 하나. 다른 하나는 대표로 넘긴다. 추천: 맨 이름(옛 사이트 링크 대부분이 `http://sungbok.or.kr`). **맨 이름으로 한다**(`SITE_URL` 도 `https://sungbok.or.kr`).
 - [ ] **카페24 계약 확인**: 도메인 자동 연장(만료 2031-07-15), 웹호스팅 만료일. 그리고 **DNS 관리가 도메인 서비스에 딸렸는지, 웹호스팅에 딸렸는지** — 호스팅을 해지해도 «DNS 관리» 레코드가 남는지 카페24 화면 · 고객센터로 확인한다. 호스팅은 옛 사이트를 보관할 동안만 둔다(아래 6절).
@@ -57,7 +57,7 @@ Management API `PATCH /v1/projects/{ref}/config/auth`(`{ref}` = GitHub Secret `S
 ## 6. 전환 뒤 확인
 
 - [ ] 홈 · 메뉴 몇 곳 · `/location` · 설교 상세가 새 주소에서 열린다. `curl -sI https://sungbok.or.kr/api/home-video` 두 번째부터 `x-vercel-cache: HIT`.
-- [ ] 옛 주소 몇 개(`http://sungbok.or.kr/bbs/board.php?bo_table=0101` 등)가 새 페이지로 308.
+- [ ] 옛 주소 몇 개(`http://sungbok.or.kr/bbs/board.php?bo_table=0101` 등)가 새 페이지로 308. `#` 이 붙는 곳(0105 → 찾아오시는 길 예배 시간, 0106 · 0111 → 홈 «처음 오신 분께»)은 그 자리로 내려가는지도.
 - [ ] 관리자 로그인, 비밀번호 찾기 메일의 링크가 `https://sungbok.or.kr/admin/login/confirm?...` 이고 다른 기기에서 열린다.
 - [ ] 새가족 접수 → 알림 메일의 링크가 새 주소.
 - [ ] 다음 날 함수 로그 `[cron daily]` · `[cron warm]`(warm 이 연 주소가 새 도메인).
