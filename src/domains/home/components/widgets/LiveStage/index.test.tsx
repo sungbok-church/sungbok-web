@@ -117,30 +117,50 @@ const sermonFeed = (sermonLink: SermonLinkData | null) => ({
   sermonLink,
 });
 
-it('최신 설교 썸네일을 누르면 사이트의 그 설교 페이지로 간다(같은 창)', () => {
+it('라이브가 없으면 최신 설교 구역 — 섹션 머리 «최신 설교» 와 설교 제목, «설교 페이지로» 는 사이트의 설교 페이지(같은 창)', () => {
   state.feed = sermonFeed({ href: '/worship/sunday/acts64', external: false });
   const { getByRole } = render(<LiveStage />);
-  const link = getByRole('link', { name: '예상을 깨는 성령님의 뜻 설교 보기' });
-  expect(link.getAttribute('href')).toBe('/worship/sunday/acts64');
-  expect(link.getAttribute('target')).toBeNull();
+  expect(getByRole('heading', { level: 2, name: '최신 설교' })).toBeTruthy();
+  expect(getByRole('heading', { level: 3, name: '예상을 깨는 성령님의 뜻' })).toBeTruthy();
+  const go = getByRole('link', { name: '설교 페이지로' });
+  expect(go.getAttribute('href')).toBe('/worship/sunday/acts64');
+  expect(go.getAttribute('target')).toBeNull();
 });
 
-it('예배 페이지 목록에 아직 없는 설교면 썸네일이 유튜브(새 창)로 간다 — 카드 링크와 같은 곳이라 탭 · 낭독에서는 빠진다', () => {
+it('영상을 누르면 같은 곳으로 — 덮는 링크는 탭 · 낭독에서 빠진다(단추 하나로)', () => {
   state.feed = sermonFeed({ href: 'https://www.youtube.com/watch?v=acts64', external: true });
-  const { container, getAllByRole } = render(<LiveStage />);
+  const { container, getAllByRole, getByRole } = render(<LiveStage />);
   const stage = container.querySelector('a[aria-hidden="true"]');
   expect(stage?.getAttribute('href')).toBe('https://www.youtube.com/watch?v=acts64');
   expect(stage?.getAttribute('target')).toBe('_blank');
   expect(stage?.getAttribute('rel')).toContain('noopener');
   expect(stage?.getAttribute('tabindex')).toBe('-1');
   expect(getAllByRole('link')).not.toContain(stage);
+  // 예배 페이지 목록에 아직 없는 설교면 단추도 유튜브(새 창)
+  expect(getByRole('link', { name: '유튜브에서 보기' }).getAttribute('target')).toBe('_blank');
 });
 
-it('주소를 모르면(예전 응답) 썸네일은 링크가 아니다', () => {
+it('주소를 모르면(예전 응답) 유튜브로 간다', () => {
   state.feed = sermonFeed(null);
-  const { container, queryByRole } = render(<LiveStage />);
-  expect(queryByRole('link', { name: /설교 보기/ })).toBeNull();
-  expect(container.querySelector('a[aria-hidden="true"]')).toBeNull();
+  const { getByRole } = render(<LiveStage />);
+  expect(getByRole('link', { name: '유튜브에서 보기' }).getAttribute('href')).toBe(
+    'https://www.youtube.com/watch?v=acts64'
+  );
+});
+
+it('설교 영상은 화면 가까이 와서야 소리 없이(자동재생 끔) 만들고, 구역이 사라지면 지운다', () => {
+  createPlayer.mockReturnValue(destroy);
+  state.feed = sermonFeed({ href: '/worship/sunday/acts64', external: false });
+  const { rerender, unmount, getByRole } = render(<LiveStage />);
+  expect(createPlayer).not.toHaveBeenCalled();
+  state.near = true;
+  rerender(<LiveStage />);
+  expect(createPlayer).toHaveBeenCalledOnce();
+  expect(createPlayer.mock.calls[0][1]).toBe('acts64');
+  expect(createPlayer.mock.calls[0][2]).toMatchObject({ autoplay: false });
+  expect(getByRole('button', { name: '소리 켜기' })).toBeTruthy();
+  unmount();
+  expect(destroy).toHaveBeenCalledOnce();
 });
 
 it('라이브 중에는 설교 주소가 있어도 무대를 덮지 않는다(영상 · 소리 단추를 가로채지 않게)', () => {

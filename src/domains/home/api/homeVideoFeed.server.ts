@@ -105,7 +105,7 @@ const playlistIds = async (playlistId: string, max: number) => {
 /** 홈 광고 영상 수 — 주일광고 최신 영상 */
 const NOTICE_COUNT = 10;
 
-// 주일광고를 마지막으로 읽은 id — DB 가 잠깐 끊기면 10분까지 이것으로 버틴다(미리 그린 홈에서 광고 릴이 빠지지 않게).
+// 주일광고를 마지막으로 읽은 id — DB 가 잠깐 끊기면 10분까지 이것으로 버틴다(미리 그린 홈에서 주일 광고 구역이 빠지지 않게).
 // 피드의 마지막 성공분(lastGood)과 따로 둔다 — 대신 쓴 광고가 «성공» 으로 다시 담겨 기한이 늘어나지 않게.
 const NOTICE_MAX_AGE = 10 * 60_000;
 let lastNotices: { ids: string[]; at: number } | null = null;

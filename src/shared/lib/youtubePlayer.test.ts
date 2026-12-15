@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createPlayer, pauseEmbed, type YTPlayer } from './youtubePlayer';
+import { afterPlayed, createPlayer, pauseEmbed, type YTPlayer } from './youtubePlayer';
 
 type PlayerCfg = {
   videoId?: string;
@@ -92,5 +92,51 @@ describe('pauseEmbed — 임베드(enablejsapi=1)에 멈춤 명령', () => {
   it('iframe 이 없거나 창이 없으면 아무 일도 하지 않는다', () => {
     expect(() => pauseEmbed(null)).not.toThrow();
     expect(() => pauseEmbed({ contentWindow: null } as unknown as HTMLIFrameElement)).not.toThrow();
+  });
+});
+
+describe('afterPlayed — 재생 시간이 실제로 흐른 뒤에 부른다(썸네일을 걷는 때)', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('PLAYING 직후가 아니라 재생 시간이 정한 만큼 흐른 뒤 한 번만 부른다', () => {
+    let t = 10;
+    const cb = vi.fn();
+    afterPlayed({ getCurrentTime: () => t }, 3, cb);
+    vi.advanceTimersByTime(500);
+    expect(cb).not.toHaveBeenCalled();
+    t = 12.9;
+    vi.advanceTimersByTime(100);
+    expect(cb).not.toHaveBeenCalled();
+    t = 13;
+    vi.advanceTimersByTime(100);
+    expect(cb).toHaveBeenCalledOnce();
+    t = 20;
+    vi.advanceTimersByTime(1000);
+    expect(cb).toHaveBeenCalledOnce();
+  });
+
+  it('시작 시각이 이전 영상의 값이었다가 0 부터 다시 흐르면 그때를 기준으로 다시 잡는다(한 플레이어로 영상을 바꿀 때)', () => {
+    let t = 88; // 끝난 이전 광고의 위치
+    const cb = vi.fn();
+    afterPlayed({ getCurrentTime: () => t }, 3, cb);
+    t = 0.2;
+    vi.advanceTimersByTime(100);
+    t = 2;
+    vi.advanceTimersByTime(100);
+    expect(cb).not.toHaveBeenCalled();
+    t = 3.3;
+    vi.advanceTimersByTime(100);
+    expect(cb).toHaveBeenCalledOnce();
+  });
+
+  it('돌려준 함수로 그만 지켜본다(영상이 바뀌거나 사라질 때)', () => {
+    let t = 0;
+    const cb = vi.fn();
+    const stop = afterPlayed({ getCurrentTime: () => t }, 1, cb);
+    stop();
+    t = 5;
+    vi.advanceTimersByTime(1000);
+    expect(cb).not.toHaveBeenCalled();
   });
 });
