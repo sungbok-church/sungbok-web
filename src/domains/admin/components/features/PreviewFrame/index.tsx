@@ -106,7 +106,7 @@ export const PreviewFrame = ({ menu }: { menu: PreviewMenu }) => {
     return () => window.removeEventListener('message', onMessage);
   }, [menu]);
 
-  // 고치는 자리로 — 값이 그려진 뒤에(LP · 부서 정보는 펼쳐진 끝, 사진은 시작, 맨 위는 처음으로). 틀의 폭이 바뀌면(PC · 태블릿 ·
+  // 고치는 자리로 — 값이 그려진 뒤에(부서 정보는 펼쳐진 끝, 사진은 시작, 맨 위는 처음으로). 틀의 폭이 바뀌면(PC · 태블릿 ·
   // 휴대폰) 다시 — 좁은 폭에서 숨었던 자리가 넓은 폭에서 나타나도 그리로 간다
   useEffect(() => {
     if (!ready || !target) return;
@@ -115,11 +115,11 @@ export const PreviewFrame = ({ menu }: { menu: PreviewMenu }) => {
         window.scrollTo({ top: 0 });
         return;
       }
-      // 공개 화면이 data-preview-target 으로 표시한 자리. 정보(부서 예배 · 소개 · 담당자) · LP 글자는 스크롤로 펼쳐진다 —
+      // 공개 화면이 data-preview-target 으로 표시한 자리. 정보(부서 예배 · 소개 · 담당자)는 스크롤로 펼쳐진다 —
       // 다 보이는 곳(그 구역의 끝, 그 안에 사진 쇼케이스가 이어지면 쇼케이스가 화면 아래에 닿기 직전)까지 내린다. 사진은 그 시작으로
       const at = (name: string) => document.querySelector(`[data-preview-target="${name}"]`);
       const el = at(target);
-      // 숨은 구역은 크기가 없다 — 옮기지 않는다(LP 자리는 휴대폰 폭이면 안내 한 줄이라 그대로 맨 위)
+      // 숨은 구역은 크기가 없다 — 옮기지 않는다
       if (!el || el.getClientRects().length === 0) return;
       const pageY = (r: DOMRect, edge: 'top' | 'bottom') => r[edge] + window.scrollY;
       if (target === 'photos') window.scrollTo({ top: pageY(el.getBoundingClientRect(), 'top') });

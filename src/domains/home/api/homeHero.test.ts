@@ -14,13 +14,12 @@ const file = {
 };
 
 describe('rowToHomeHero — DB 의 홈 히어로 → 화면 값', () => {
-  it('사진 — 대표 사진(폭별 파일 포함) · 대체 텍스트, LP 는 싣지 않는다(홈 화면 home_page 가 맡는다, 2026-12-07)', () => {
+  it('사진 — 대표 사진(폭별 파일 포함) · 대체 텍스트', () => {
     const hero = rowToHomeHero(B, {
       kind: 'PHOTO',
       youtube_video_id: null,
       photo: { files: [file] },
     });
-    expect(hero).not.toHaveProperty('youthVideoId');
     expect(hero).toMatchObject({
       kind: 'photo',
       videoId: null,

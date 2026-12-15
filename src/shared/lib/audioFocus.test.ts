@@ -43,9 +43,9 @@ describe('audioFocus (홈 단일 소리 주인)', () => {
     expect(result.current.active).toBe(false);
     act(() => result.current.claim());
     expect(result.current.active).toBe(true);
-    act(() => claimAudio('lp'));
+    act(() => claimAudio('live'));
     expect(result.current.active).toBe(false);
     act(() => result.current.release());
-    expect(getAudioOwner()).toBe('lp');
+    expect(getAudioOwner()).toBe('live');
   });
 });

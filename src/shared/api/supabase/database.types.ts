@@ -302,14 +302,14 @@ isOneToOne: true
                   ]
                 },"home_page": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"id": string,"motto_accent": string | null,"motto_eyebrow": string,"motto_text": string,"motto_verse": string | null,"singleton": boolean,"strip_list_id": string | null,"updated_at": string,"updated_by": string | null,"youth_channel_href": string | null,"youth_channel_label": string | null,"youth_eyebrow": string,"youth_title": string,"youth_video_id": string,"youth_when": string | null
+                    "created_at": string,"created_by": string | null,"id": string,"motto_accent": string | null,"motto_eyebrow": string,"motto_text": string,"motto_verse": string | null,"singleton": boolean,"strip_list_id": string | null,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"motto_accent"?: string | null,"motto_eyebrow"?: string,"motto_text"?: string,"motto_verse"?: string | null,"singleton"?: boolean,"strip_list_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"youth_channel_href"?: string | null,"youth_channel_label"?: string | null,"youth_eyebrow"?: string,"youth_title"?: string,"youth_video_id"?: string,"youth_when"?: string | null
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"motto_accent"?: string | null,"motto_eyebrow"?: string,"motto_text"?: string,"motto_verse"?: string | null,"singleton"?: boolean,"strip_list_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"motto_accent"?: string | null,"motto_eyebrow"?: string,"motto_text"?: string,"motto_verse"?: string | null,"singleton"?: boolean,"strip_list_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"youth_channel_href"?: string | null,"youth_channel_label"?: string | null,"youth_eyebrow"?: string,"youth_title"?: string,"youth_video_id"?: string,"youth_when"?: string | null
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"motto_accent"?: string | null,"motto_eyebrow"?: string,"motto_text"?: string,"motto_verse"?: string | null,"singleton"?: boolean,"strip_list_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {

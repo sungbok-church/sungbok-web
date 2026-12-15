@@ -91,6 +91,41 @@ pnpm exec next dev -H 0.0.0.0 --turbopack -p <n>
 
 - **진입 fade / 등장·사라짐 토글**: 기존 `useScrollFadeIn`({ triggerOnce:false })로 보일 때 in / 벗어나면 역재생.
 - **연속 스크럽(0~1 진행도)**: `_variants/useScrollProgress.ts` — 요소가 뷰포트를 통과하는 진행도. `window` scroll + `rAF` 스로틀(Lenis가 실제 document 스크롤을 움직이므로 동작). 패럴럭스·듀오톤 차오름·핀 스크럽 등에 사용.
+  > 예전 구현 파일(`RecentSermons/useScrollProgress.ts`)은 홈 LP 턴테이블과 함께 2026-12-15 에 지웠다. 시안에서 다시 필요하면 아래 코드로 `_variants/` 안에 만든다.
+
+  ```tsx
+  'use client';
+  import { useEffect, useRef, useState } from 'react';
+
+  /** 요소가 뷰포트를 통과하는 진행도(0 = top 이 바닥에 닿음, 1 = bottom 이 top 을 빠져나감) */
+  export function useScrollProgress<T extends HTMLElement = HTMLDivElement>() {
+    const ref = useRef<T>(null);
+    const [progress, setProgress] = useState(0);
+    useEffect(() => {
+      let raf = 0;
+      const update = () => {
+        raf = 0;
+        const el = ref.current;
+        if (!el) return;
+        const r = el.getBoundingClientRect();
+        const vh = window.innerHeight || 1;
+        setProgress(Math.min(1, Math.max(0, (vh - r.top) / (r.height + vh))));
+      };
+      const onScroll = () => {
+        if (!raf) raf = requestAnimationFrame(update);
+      };
+      update();
+      window.addEventListener('scroll', onScroll, { passive: true });
+      window.addEventListener('resize', onScroll);
+      return () => {
+        window.removeEventListener('scroll', onScroll);
+        window.removeEventListener('resize', onScroll);
+        if (raf) cancelAnimationFrame(raf);
+      };
+    }, []);
+    return { ref, progress };
+  }
+  ```
 - 자주 쓰는 효과: `clip-path` 리빌, Ken Burns/패럴럭스(`transform`), `mix-blend-mode` 듀오톤, SVG/`clip-path` 텍스트 마스크, GPU 마퀴(`sp-marquee`), 스티키 핀 + 캡션 크로스페이드.
 
 ---

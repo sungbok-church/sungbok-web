@@ -43,13 +43,6 @@ const input = {
   mottoAccent: '묵은 땅',
   mottoVerse: '',
   strip: [img(2)],
-  youthVideo: 'https://youtu.be/HYruCseVKZo',
-  youthEyebrow: '● 청년 예배',
-  youthTitle: '청년 예배',
-  youthChannelOn: false,
-  youthChannelLabel: '',
-  youthChannelHref: '',
-  youthWhen: '매주 토요일 오후 7시 · 비전홀',
   updatedAt: 't1',
 };
 
@@ -62,7 +55,7 @@ beforeEach(() => {
 afterEach(() => vi.clearAllMocks());
 
 describe('saveHomePage', () => {
-  it('사진 띠는 지금 묶음과 같으면 그대로(keepFileList), 표어 · LP 를 고쳐 저장하고 공개 홈 태그를 지운다', async () => {
+  it('사진 띠는 지금 묶음과 같으면 그대로(keepFileList), 표어를 고쳐 저장하고 공개 홈 태그를 지운다', async () => {
     const res = await saveHomePage(input);
     expect(m.keep).toHaveBeenCalledWith(
       expect.anything(),
@@ -76,12 +69,6 @@ describe('saveHomePage', () => {
       motto_accent: '묵은 땅',
       motto_verse: null,
       strip_list_id: 'L-new',
-      youth_video_id: 'HYruCseVKZo',
-      youth_eyebrow: '● 청년 예배',
-      youth_title: '청년 예배',
-      youth_channel_label: null,
-      youth_channel_href: null,
-      youth_when: '매주 토요일 오후 7시 · 비전홀',
     });
     expect(res).toMatchObject({ ok: true });
     expect(m.updateTag).toHaveBeenCalledWith('home-page');

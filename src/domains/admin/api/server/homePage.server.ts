@@ -15,12 +15,6 @@ export type AdminHomePage = {
   mottoAccent: string | null;
   mottoVerse: string | null;
   strip: FileItem[];
-  youthVideoId: string;
-  youthEyebrow: string;
-  youthTitle: string;
-  youthChannelLabel: string | null;
-  youthChannelHref: string | null;
-  youthWhen: string | null;
   createdAt: string;
   createdBy: string | null;
   updatedAt: string;
@@ -33,7 +27,7 @@ export const loadAdminHomePage = async (
   const { data } = await client
     .from('home_page')
     .select(
-      'id, motto_eyebrow, motto_text, motto_accent, motto_verse, youth_video_id, youth_eyebrow, youth_title, youth_channel_label, youth_channel_href, youth_when, created_at, created_by, updated_at, updated_by, strip:file_lists(files(path, kind, width, height, bytes, original_name, alt, sort, variants))'
+      'id, motto_eyebrow, motto_text, motto_accent, motto_verse, created_at, created_by, updated_at, updated_by, strip:file_lists(files(path, kind, width, height, bytes, original_name, alt, sort, variants))'
     )
     .maybeSingle();
   if (!data) return null;
@@ -44,12 +38,6 @@ export const loadAdminHomePage = async (
     mottoAccent: data.motto_accent,
     mottoVerse: data.motto_verse,
     strip: toFileItems(data.strip?.files ?? []),
-    youthVideoId: data.youth_video_id,
-    youthEyebrow: data.youth_eyebrow,
-    youthTitle: data.youth_title,
-    youthChannelLabel: data.youth_channel_label,
-    youthChannelHref: data.youth_channel_href,
-    youthWhen: data.youth_when,
     createdAt: data.created_at,
     createdBy: data.created_by,
     updatedAt: data.updated_at,

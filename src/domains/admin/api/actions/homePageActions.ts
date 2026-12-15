@@ -11,7 +11,7 @@ import { keepFileList } from '../server/fileList.server';
 import { permittedInput } from '../server/permittedInput.server';
 import { updateVersioned } from '../server/versionedUpdate.server';
 
-// 홈 화면 저장(2026-12-07 — DB home_page 한 줄: 표어 · 사진 띠 · 청년 예배 LP). 설정이라 저장하면 바로 공개된다. 사진 띠는
+// 홈 화면 저장(2026-12-07 — DB home_page 한 줄: 표어 · 사진 띠). 설정이라 저장하면 바로 공개된다. 사진 띠는
 // 바뀌었을 때만 새 묶음에 적고(keepFileList), 비우면 묶음 없이(레포의 사진). 화면을 연 뒤 바뀌었으면 «충돌».
 
 export const saveHomePage = async (raw: unknown): Promise<ActionResult<{ updatedAt: string }>> => {
@@ -35,12 +35,6 @@ export const saveHomePage = async (raw: unknown): Promise<ActionResult<{ updated
     motto_accent: v.mottoAccent,
     motto_verse: v.mottoVerse,
     strip_list_id: stripListId,
-    youth_video_id: v.youthVideoId,
-    youth_eyebrow: v.youthEyebrow,
-    youth_title: v.youthTitle,
-    youth_channel_label: v.youthChannel?.label ?? null,
-    youth_channel_href: v.youthChannel?.href ?? null,
-    youth_when: v.youthWhen,
   });
   if (res.ok) {
     revalidatePath('/admin/home');

@@ -467,7 +467,6 @@ create index resource_videos_video_id_idx on public.resource_videos (video_id);
 -- 홈 히어로 — 여러 모습을 만들어 두고 하나만 홈에 보인다(2026-12-01 사용자 — 시안 B). «기본»(is_default)은 늘 하나 —
 -- 기간(show_from ~ show_until, 서울 날짜)을 정한 모습은 그 기간에만 저절로 보이고, 끝나면 «기본» 으로 돌아간다. 기간이 겹치면
 -- 늦게 시작하는 쪽. «기본» 은 기간이 없고 지울 수 없다(바꾸기는 public.set_home_hero_default). 대표 사진은 어느 종류에서나 필수.
--- 청년 예배 영상(홈 LP 턴테이블)은 홈 화면(home_page)이 맡는다(2026-12-07 옮김 · 2026-12-08 이 표의 youth_* 칸을 지움).
 create table public.home_hero (
   id               uuid primary key default private.uuid_v7(),
   name             text not null default '기본' check (char_length(btrim(name)) between 1 and 40),
@@ -505,9 +504,8 @@ create table public.site_brand (
   updated_by       uuid
 );
 
--- 홈 화면 — 한 줄뿐(singleton, reference.sql 이 만든다. 2026-12-07 ADR 0035 · 설계 2026-12-07 3.3). 홈의 표어 · 사진 띠 ·
--- 청년 예배 LP(턴테이블 영상 · 글자 · 채널 칩 · 모이는 때·곳). 첫 화면(히어로)은 home_hero(여러 모습). LP 칸은 home_hero 의
--- «기본» 줄에서 옮겨 왔다(home_hero.youth_* 는 2026-12-08 지움). 사진 띠가 비면 화면이 레포의 사진을 쓴다.
+-- 홈 화면 — 한 줄뿐(singleton, reference.sql 이 만든다. 2026-12-07 ADR 0035 · 설계 2026-12-07 3.3). 홈의 표어 · 사진 띠.
+-- 첫 화면(히어로)은 home_hero(여러 모습). 사진 띠가 비면 화면이 레포의 사진을 쓴다.
 create table public.home_page (
   id               uuid primary key default private.uuid_v7(),
   singleton        boolean not null default true unique check (singleton),
@@ -519,19 +517,10 @@ create table public.home_page (
   motto_verse      text default '에베소서 4:22–24 · 호세아 10:12' check (char_length(btrim(motto_verse)) between 1 and 80),
   -- 사진 띠(여러 장 · 순서). 비면 레포의 사진
   strip_list_id    uuid unique references public.file_lists (id),
-  youth_video_id   text not null default 'HYruCseVKZo' check (youth_video_id ~ '^[A-Za-z0-9_-]{11}$'),
-  youth_eyebrow    text not null default '● 청년 예배 · YOUTH WORSHIP' check (char_length(youth_eyebrow) <= 60),
-  youth_title      text not null default '청년 예배' check (char_length(btrim(youth_title)) between 1 and 40),
-  youth_channel_label text default '청년부 유튜브 채널' check (char_length(btrim(youth_channel_label)) between 1 and 40),
-  youth_channel_href  text default 'https://www.youtube.com/@allliveworship'
-                      check (youth_channel_href ~ '^https://\S+$' and char_length(youth_channel_href) <= 300),
-  -- LP 아래 «매주 토요일 오후 7시 · 비전홀»(예전엔 코드). 비면 그리지 않는다
-  youth_when       text default '매주 토요일 오후 7시 · 비전홀' check (char_length(btrim(youth_when)) between 1 and 60),
   created_at       timestamptz not null default now(),
   created_by       uuid,
   updated_at       timestamptz not null default now(),
-  updated_by       uuid,
-  check ((youth_channel_label is null) = (youth_channel_href is null))
+  updated_by       uuid
 );
 
 -- 새가족 안내 — 한 줄뿐(singleton, reference.sql 이 만든다. 2026-12-07 ADR 0035 · 설계 2026-12-07 3.4). 홈 «처음 오신 분께»
@@ -3364,8 +3353,7 @@ grant select, delete on public.home_hero to authenticated;
 grant insert (id, name, show_from, show_until, kind, photo_list_id, youtube_video_id) on public.home_hero to authenticated;
 grant update (name, show_from, show_until, kind, photo_list_id, youtube_video_id) on public.home_hero to authenticated;
 grant select, update (logo_list_id, favicon_from, favicon_list_id) on public.site_brand to authenticated;
-grant select, update (motto_eyebrow, motto_text, motto_accent, motto_verse, strip_list_id, youth_video_id, youth_eyebrow,
-                      youth_title, youth_channel_label, youth_channel_href, youth_when)
+grant select, update (motto_eyebrow, motto_text, motto_accent, motto_verse, strip_list_id)
   on public.home_page to authenticated;
 grant select, update (bg_list_id, eyebrow, heading, lead, steps, weeks) on public.newcomer_guide to authenticated;
 grant select, update (address, address_detail, phone, phone_hours, fax, email, parking, transit)

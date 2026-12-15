@@ -18,13 +18,6 @@ const valid = {
   mottoAccent: '묵은 땅',
   mottoVerse: '에베소서 4:22–24',
   strip: [photo(2), photo(3)],
-  youthVideo: 'https://youtu.be/HYruCseVKZo',
-  youthEyebrow: ' ● 청년 예배 · YOUTH WORSHIP ',
-  youthTitle: '청년 예배',
-  youthChannelOn: true,
-  youthChannelLabel: '청년부 유튜브 채널',
-  youthChannelHref: 'https://www.youtube.com/@allliveworship',
-  youthWhen: '매주 토요일 오후 7시 · 비전홀',
   updatedAt: 't1',
 };
 
@@ -75,51 +68,9 @@ describe('homePageSaveSchema — 사진 띠', () => {
   });
 });
 
-describe('homePageSaveSchema — 청년 예배 LP(홈 히어로에서 옮겨 옴, 2026-12-07)', () => {
-  it('영상 — 주소나 id 를 영상 id 로, 비우거나 틀리면 칸 오류(LP 는 늘 영상이 있다)', () => {
-    expect(homePageSaveSchema.parse(valid).youthVideoId).toBe('HYruCseVKZo');
-    expect(homePageSaveSchema.parse({ ...valid, youthVideo: 'abcDEF12345' }).youthVideoId).toBe(
-      'abcDEF12345'
-    );
-    const r = homePageSaveSchema.safeParse({ ...valid, youthVideo: '' });
-    expect(r.error?.issues[0]).toMatchObject({
-      path: ['youthVideo'],
-      message: '청년 예배 영상의 유튜브 주소를 넣어 주세요.',
-    });
-  });
-
-  it('글자 — 윗줄은 비어도 되고 제목은 꼭', () => {
-    expect(homePageSaveSchema.parse(valid).youthEyebrow).toBe('● 청년 예배 · YOUTH WORSHIP');
-    expect(homePageSaveSchema.safeParse({ ...valid, youthEyebrow: '' }).success).toBe(true);
-    expect(
-      homePageSaveSchema.safeParse({ ...valid, youthTitle: ' ' }).error?.issues[0]
-    ).toMatchObject({
-      path: ['youthTitle'],
-      message: '청년 예배 영상의 제목을 넣어 주세요.',
-    });
-  });
-
-  it('채널 링크 — 켜면 이름 · https 주소 꼭, 끄면 둘 다 비운다(null)', () => {
-    expect(homePageSaveSchema.parse(valid).youthChannel).toEqual({
-      label: '청년부 유튜브 채널',
-      href: 'https://www.youtube.com/@allliveworship',
-    });
-    expect(
-      homePageSaveSchema.parse({ ...valid, youthChannelOn: false, youthChannelLabel: '' })
-        .youthChannel
-    ).toBeNull();
-    const bad = homePageSaveSchema.safeParse({
-      ...valid,
-      youthChannelHref: 'youtube.com/x',
-      youthChannelLabel: '',
-    });
-    expect(bad.error?.issues.map(i => [i.path[0], i.message])).toEqual([
-      ['youthChannelLabel', '채널 이름을 넣어 주세요.'],
-      ['youthChannelHref', 'https:// 로 시작하는 주소를 넣어 주세요.'],
-    ]);
-  });
-
-  it('모이는 때 · 곳은 비어도 된다(null — 그 줄을 그리지 않는다)', () => {
-    expect(homePageSaveSchema.parse({ ...valid, youthWhen: '' }).youthWhen).toBeNull();
+describe('homePageSaveSchema — 청년 예배 LP 는 지웠다(2026-12-15)', () => {
+  it('LP 칸을 돌려주지 않는다(DB 에 그 칸이 없다)', () => {
+    const out = homePageSaveSchema.parse({ ...valid, youthVideo: 'https://youtu.be/HYruCseVKZo' });
+    expect(Object.keys(out).filter(k => k.startsWith('youth'))).toEqual([]);
   });
 });

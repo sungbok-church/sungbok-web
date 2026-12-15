@@ -71,7 +71,7 @@
 | 떠 있는 버튼 | 콘텐츠를 가리지 않게 페이지 끝 여백 확보 |
 
 - 확인 도구: `pnpm dev` 상태에서 `pnpm design:audit`(넘침·터치·글씨를 실제 렌더로 측정, `.design-audit/<폭>/` 캡처). 위반 0 이 승격 조건.
-- 연출 위젯이 `window.innerWidth` 로 폭을 계산하면(HomeLead·TurntableStage 등) CSS 브레이크포인트와 따로 움직인다 — 768·1024 에서 반드시 확인.
+- 연출 위젯이 `window.innerWidth` 로 폭을 계산하면(HomeLead 등) CSS 브레이크포인트와 따로 움직인다 — 768·1024 에서 반드시 확인.
 
 ## 채점 노트 (리뷰어용)
 

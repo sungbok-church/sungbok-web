@@ -9,12 +9,6 @@ const ROW = {
   motto_text: '한 줄',
   motto_accent: null,
   motto_verse: null,
-  youth_video_id: 'abcDEF12345',
-  youth_eyebrow: '윗줄',
-  youth_title: '제목',
-  youth_channel_label: null,
-  youth_channel_href: null,
-  youth_when: null,
   strip: null,
 };
 

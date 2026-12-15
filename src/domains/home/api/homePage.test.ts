@@ -14,12 +14,6 @@ const ROW = {
   motto_text: '새 사람을 입고\n묵은 땅을 기경하라',
   motto_accent: '묵은 땅',
   motto_verse: '에베소서 4:22–24 · 호세아 10:12',
-  youth_video_id: 'abcDEF12345',
-  youth_eyebrow: '● 청년 예배',
-  youth_title: '청년 예배',
-  youth_channel_label: '청년부 유튜브 채널',
-  youth_channel_href: 'https://www.youtube.com/@x',
-  youth_when: '매주 토요일 오후 7시 · 비전홀',
   strip: null as HomePageRow['strip'],
 };
 const file = (sort: number, kind = 'IMAGE') => ({
@@ -33,7 +27,7 @@ const file = (sort: number, kind = 'IMAGE') => ({
 });
 
 describe('rowToHomePage', () => {
-  it('표어 · LP · 모이는 때를 화면 값으로', () => {
+  it('표어를 화면 값으로 — 청년 예배 LP 는 없다(2026-12-15 지움)', () => {
     const page = rowToHomePage(BASE, ROW);
     expect(page.motto).toEqual({
       eyebrow: '2026년 표어',
@@ -41,26 +35,7 @@ describe('rowToHomePage', () => {
       accent: '묵은 땅',
       verse: '에베소서 4:22–24 · 호세아 10:12',
     });
-    expect(page.youth).toEqual({
-      videoId: 'abcDEF12345',
-      labels: {
-        eyebrow: '● 청년 예배',
-        title: '청년 예배',
-        channel: { label: '청년부 유튜브 채널', href: 'https://www.youtube.com/@x' },
-      },
-      when: '매주 토요일 오후 7시 · 비전홀',
-    });
-  });
-
-  it('채널 링크가 없으면 null, 모이는 때가 없으면 null', () => {
-    const page = rowToHomePage(BASE, {
-      ...ROW,
-      youth_channel_label: null,
-      youth_channel_href: null,
-      youth_when: null,
-    });
-    expect(page.youth.labels.channel).toBeNull();
-    expect(page.youth.when).toBeNull();
+    expect(page).not.toHaveProperty('youth');
   });
 
   it('사진 띠 — 올린 그림을 순서대로(그림이 아닌 파일은 뺀다), 없으면 null(화면이 레포의 사진)', () => {
@@ -77,7 +52,7 @@ describe('rowToHomePage', () => {
   });
 
   it('기본값 — DB 를 읽지 못했을 때의 홈(지금 코드의 값과 같다)', () => {
-    expect(HOME_PAGE_DEFAULTS.youth.videoId).toBe('HYruCseVKZo');
+    expect(HOME_PAGE_DEFAULTS).not.toHaveProperty('youth');
     expect(HOME_PAGE_DEFAULTS.strip).toBeNull();
     expect(HOME_PAGE_DEFAULTS.motto.accent).toBe('묵은 땅');
   });
