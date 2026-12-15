@@ -30,7 +30,7 @@ function runHook(
   payload: Record<string, unknown>,
   projectDir: string,
   journal?: string,
-  reviewMax?: string,
+  reviewMax?: string
 ): { stdout: string; status: number | null } {
   const env: NodeJS.ProcessEnv = { ...process.env, CLAUDE_PROJECT_DIR: projectDir };
   if (journal) env.RETRO_JOURNAL_FILE = journal;
@@ -80,14 +80,14 @@ function bigContent(lines: number): string {
 function writeTranscript(repo: string, editedAbs: string[]): string {
   const path = join(repo, 'transcript.jsonl');
   const rows = editedAbs.length
-    ? editedAbs.map((fp) =>
+    ? editedAbs.map(fp =>
         JSON.stringify({
           type: 'assistant',
           message: {
             role: 'assistant',
             content: [{ type: 'tool_use', name: 'Edit', input: { file_path: fp } }],
           },
-        }),
+        })
       )
     : [
         JSON.stringify({
@@ -101,13 +101,16 @@ function writeTranscript(repo: string, editedAbs: string[]): string {
 
 // 시간순 tool_use 트랜스크립트(jsonl)를 만든다. 각 이벤트는 한 assistant 줄.
 //   { tool, input } 그대로 content[0].tool_use 로 직렬화한다.
-function writeEvents(repo: string, events: { tool: string; input: Record<string, unknown> }[]): string {
+function writeEvents(
+  repo: string,
+  events: { tool: string; input: Record<string, unknown> }[]
+): string {
   const path = join(repo, 'transcript.jsonl');
-  const rows = events.map((e) =>
+  const rows = events.map(e =>
     JSON.stringify({
       type: 'assistant',
       message: { role: 'assistant', content: [{ type: 'tool_use', name: e.tool, input: e.input }] },
-    }),
+    })
   );
   writeFileSync(path, rows.join('\n') + '\n');
   return path;
@@ -252,7 +255,10 @@ describe('auto-code-review: 세션-한정(transcript) 스코프', () => {
 //   상한은 환경변수 AUTO_REVIEW_MAX 또는 .claude/review-max.local(컴퓨터마다 다르게)로 둔다.
 describe('auto-code-review: 리뷰 횟수 상한', () => {
   const big = (repo: string) => writeFileIn(repo, 'src/x/util.ts', bigContent(120)); // 로직·큼
-  const edit = (repo: string) => ({ tool: 'Edit', input: { file_path: join(repo, 'src/x/util.ts') } });
+  const edit = (repo: string) => ({
+    tool: 'Edit',
+    input: { file_path: join(repo, 'src/x/util.ts') },
+  });
   const codeReview = { tool: 'Agent', input: { subagent_type: 'code-reviewer' } };
   const designQa = { tool: 'Skill', input: { skill: 'design-qa' } };
 
@@ -262,10 +268,10 @@ describe('auto-code-review: 리뷰 횟수 상한', () => {
     const transcript_path = writeEvents(repo, [edit(repo), codeReview, designQa, edit(repo)]);
     // 상한이 없으면 발동한다(편집 뒤 리뷰가 없다)
     expect(runHook({ stop_hook_active: false, transcript_path }, repo).stdout).toContain(
-      '"decision":"block"',
+      '"decision":"block"'
     );
     expect(
-      runHook({ stop_hook_active: false, transcript_path }, repo, undefined, '2').stdout.trim(),
+      runHook({ stop_hook_active: false, transcript_path }, repo, undefined, '2').stdout.trim()
     ).toBe('');
   });
 
@@ -277,7 +283,7 @@ describe('auto-code-review: 리뷰 횟수 상한', () => {
     expect(out).toContain('"decision":"block"');
     expect(out).toContain('/code-review high');
     expect(out).not.toContain('/codex');
-    expect(out).toContain('상한이 2번');
+    expect(out).toContain('상한이 2회차');
   });
 
   it('상한이 있으면 큰 변경도 편집 뒤 /code-review 하나면 충족이다', () => {
@@ -285,7 +291,7 @@ describe('auto-code-review: 리뷰 횟수 상한', () => {
     big(repo);
     const transcript_path = writeEvents(repo, [edit(repo), codeReview]);
     expect(
-      runHook({ stop_hook_active: false, transcript_path }, repo, undefined, '3').stdout.trim(),
+      runHook({ stop_hook_active: false, transcript_path }, repo, undefined, '3').stdout.trim()
     ).toBe('');
   });
 
@@ -294,7 +300,7 @@ describe('auto-code-review: 리뷰 횟수 상한', () => {
     execFileSync(
       'git',
       ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'base'],
-      { cwd: repo },
+      { cwd: repo }
     );
     big(repo);
     // 트랜스크립트 줄의 시각으로 가린다 — 커밋보다 앞선 리뷰 2번, 커밋 뒤의 편집
@@ -302,26 +308,85 @@ describe('auto-code-review: 리뷰 횟수 상한', () => {
       JSON.stringify({
         type: 'assistant',
         timestamp,
-        message: { role: 'assistant', content: [{ type: 'tool_use', name: e.tool, input: e.input }] },
+        message: {
+          role: 'assistant',
+          content: [{ type: 'tool_use', name: e.tool, input: e.input }],
+        },
       });
     const before = '2000-01-01T00:00:00.000Z';
     const after = '2999-01-01T00:00:00.000Z';
     const transcript_path = join(repo, 'transcript.jsonl');
     writeFileSync(
       transcript_path,
-      [row(codeReview, before), row(designQa, before), row(edit(repo), after)].join('\n') + '\n',
+      [row(codeReview, before), row(designQa, before), row(edit(repo), after)].join('\n') + '\n'
     );
     expect(
-      runHook({ stop_hook_active: false, transcript_path }, repo, undefined, '2').stdout,
+      runHook({ stop_hook_active: false, transcript_path }, repo, undefined, '2').stdout
     ).toContain('"decision":"block"');
 
     // 커밋 뒤에 돌린 리뷰 2번이면 상한에 걸린다
     writeFileSync(
       transcript_path,
-      [row(codeReview, after), row(designQa, after), row(edit(repo), after)].join('\n') + '\n',
+      [row(codeReview, after), row(designQa, after), row(edit(repo), after)].join('\n') + '\n'
     );
     expect(
-      runHook({ stop_hook_active: false, transcript_path }, repo, undefined, '2').stdout.trim(),
+      runHook({ stop_hook_active: false, transcript_path }, repo, undefined, '2').stdout.trim()
+    ).toBe('');
+  });
+
+  // 한 응답에서 동시에 돌린 리뷰(코드 리뷰 + 디자인 QA)는 한 회차로 센다(2026-12-15 사용자 결정 — «🔴 뒤 다시 2번» 은 회차).
+  //   트랜스크립트는 한 응답의 도구 호출을 같은 message.id 의 여러 줄로(또는 한 줄의 여러 content 로) 적는다.
+  it('같은 응답에서 동시에 돌린 코드 리뷰 + 디자인 QA 는 한 회차 — 상한 2 에서 한 회차 뒤엔 아직 발동한다', () => {
+    const repo = makeRepo();
+    big(repo);
+    const tu = (e: { tool: string; input: Record<string, unknown> }) => ({
+      type: 'tool_use',
+      name: e.tool,
+      input: e.input,
+    });
+    const rowOf = (id: string, ...events: { tool: string; input: Record<string, unknown> }[]) =>
+      JSON.stringify({
+        type: 'assistant',
+        message: { id, role: 'assistant', content: events.map(tu) },
+      });
+    const transcript_path = join(repo, 'transcript.jsonl');
+    // 같은 message.id 의 두 줄 = 한 회차
+    writeFileSync(
+      transcript_path,
+      [
+        rowOf('m1', edit(repo)),
+        rowOf('m2', codeReview),
+        rowOf('m2', designQa),
+        rowOf('m3', edit(repo)),
+      ].join('\n') + '\n'
+    );
+    expect(
+      runHook({ stop_hook_active: false, transcript_path }, repo, undefined, '2').stdout
+    ).toContain('"decision":"block"');
+    // 한 줄에 두 도구 호출 = 한 회차
+    writeFileSync(
+      transcript_path,
+      [rowOf('m1', edit(repo)), rowOf('m2', codeReview, designQa), rowOf('m3', edit(repo))].join(
+        '\n'
+      ) + '\n'
+    );
+    expect(
+      runHook({ stop_hook_active: false, transcript_path }, repo, undefined, '2').stdout
+    ).toContain('"decision":"block"');
+    // 회차가 둘이면 상한에 걸린다
+    writeFileSync(
+      transcript_path,
+      [
+        rowOf('m1', edit(repo)),
+        rowOf('m2', codeReview, designQa),
+        rowOf('m3', edit(repo)),
+        rowOf('m4', codeReview),
+        rowOf('m4', designQa),
+        rowOf('m5', edit(repo)),
+      ].join('\n') + '\n'
+    );
+    expect(
+      runHook({ stop_hook_active: false, transcript_path }, repo, undefined, '2').stdout.trim()
     ).toBe('');
   });
 
@@ -337,7 +402,10 @@ describe('auto-code-review: 리뷰 횟수 상한', () => {
     const result = (id: string, text: string) =>
       JSON.stringify({
         type: 'user',
-        message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: text }] },
+        message: {
+          role: 'user',
+          content: [{ type: 'tool_result', tool_use_id: id, content: text }],
+        },
       });
     // 뒤에서 도는 서브에이전트 — 결과가 알림 글로 온다(<tool-use-id> 로 어느 호출의 결과인지 안다)
     const notice = (id: string, text: string) =>
@@ -435,7 +503,7 @@ describe('auto-code-review: 리뷰 횟수 상한', () => {
       edit(repo),
     ]);
     expect(
-      runHook({ stop_hook_active: false, transcript_path }, repo, undefined, '2').stdout.trim(),
+      runHook({ stop_hook_active: false, transcript_path }, repo, undefined, '2').stdout.trim()
     ).toBe('');
   });
 
@@ -449,7 +517,7 @@ describe('auto-code-review: 리뷰 횟수 상한', () => {
       edit(repo),
     ]);
     expect(
-      runHook({ stop_hook_active: false, transcript_path }, repo, undefined, '2').stdout.trim(),
+      runHook({ stop_hook_active: false, transcript_path }, repo, undefined, '2').stdout.trim()
     ).toBe('');
   });
 
@@ -461,7 +529,7 @@ describe('auto-code-review: 리뷰 횟수 상한', () => {
     expect(runHook({ stop_hook_active: false, transcript_path }, repo).stdout.trim()).toBe('');
     writeFileIn(repo, '.claude/review-max.local', 'many\n');
     expect(runHook({ stop_hook_active: false, transcript_path }, repo).stdout).toContain(
-      '"decision":"block"',
+      '"decision":"block"'
     );
   });
 });

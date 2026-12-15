@@ -19,6 +19,20 @@ export default function SmoothScroll() {
     setSmoothScroller(lenis ?? null);
     return () => setSmoothScroller(null);
   }, [lenis]);
+  // 휠 관성으로 미끄러지는 중에 링크(또는 링크 역할 요소 — 다음세대 별자리)를 누르면 그 자리에서 관성을 끊는다. 안 끊으면 Next 가 새 페이지를
+  // 맨 위로 올린 뒤에도 Lenis 가 남은 관성을 이어 가며 옛 위치(새 페이지가 짧으면 그 끝)로 다시 끌어내린다(2026-12-15 사용자 — 운영에서 재현).
+  // 잡는 단계(capture)에서 — 링크의 이동 · 같은 페이지 해시 이동(useSmoothAnchors)보다 먼저.
+  useEffect(() => {
+    if (!lenis) return;
+    const onClick = (e: MouseEvent) => {
+      if (!lenis.isScrolling) return;
+      if (!(e.target instanceof Element) || !e.target.closest('a[href], [role="link"]')) return;
+      lenis.stop();
+      lenis.start();
+    };
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }, [lenis]);
   return (
     <ReactLenis root options={{ lerp: 0.1, smoothWheel: true, syncTouch: false, anchors: false }} />
   );

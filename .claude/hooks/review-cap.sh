@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # 자동 리뷰 횟수 상한(선택) — auto-code-review.sh · auto-design-review.sh 가 source 한다.
 #
-#   상한 N 을 두면, 이 세션에서 «마지막 커밋 뒤로» 리뷰를 N번 시작한 다음부터는 두 훅이 더 요구하지 않는다
+#   상한 N 을 두면, 이 세션에서 «마지막 커밋 뒤로» 리뷰를 N회차 시작한 다음부터는 두 훅이 더 요구하지 않는다
 #   (코드 리뷰·코덱스·디자인 QA 를 합쳐서 센다 — 고친 뒤 다시 리뷰하는 일이 끝없이 이어지지 않게).
+#   회차(2026-12-15 사용자 결정): 한 응답에서 동시에 돌린 리뷰(예: 코드 리뷰 + 디자인 QA)는 한 회차다. 1차에서 🔴 가 나와 고쳤으면
+#   2차 · 3차까지 돈다 — 2차에서 둘을 같이 돌렸다고 «2번 채웠다» 며 멈추지 않게.
 #   상한이 있으면 코드 리뷰 훅은 큰 변경에도 /code-review 하나만 요구한다(코덱스 교차검증은 생략).
 #
 #   상한 두는 곳(앞이 우선):
@@ -30,7 +32,7 @@ review_cap() {
   case "$v" in ''|*[!0-9]*) printf '' ;; *) printf '%s' "$v" ;; esac
 }
 
-# 이 세션이 마지막 커밋 뒤로(그리고 🔴 가 나온 마지막 리뷰 결과 뒤로) 시작한 리뷰 횟수. 트랜스크립트를 못 읽으면 0(상한에 걸리지
+# 이 세션이 마지막 커밋 뒤로(그리고 🔴 가 나온 마지막 리뷰 결과 뒤로) 시작한 리뷰 회차(한 응답의 리뷰들은 한 번). 트랜스크립트를 못 읽으면 0(상한에 걸리지
 # 않는다 — 덜 거른다).
 #   «마지막 커밋 뒤» 는 시각으로 가린다: 트랜스크립트 줄의 timestamp 가 HEAD 커밋 시각보다 뒤인 리뷰만 센다.
 #   (명령 글자에서 `git commit` 을 찾는 방식은 그 글자가 든 다른 명령에 속는다.) 시각이 없는 줄은 센다.
@@ -72,18 +74,20 @@ reviews_since_commit() {
                    | select($t | critical) | $i
                  else empty end
              end ] | max // -1) as $reset
-      | [ $rows | to_entries[] | select(.key > $reset) | .value
+      # 회차로 센다 — 한 응답에서 동시에 돌린 리뷰(코드 리뷰 + 디자인 QA)는 한 번. 트랜스크립트는 한 응답의 도구 호출을
+      # 같은 message.id 의 여러 줄(또는 한 줄의 여러 content)로 적으므로 리뷰가 든 응답의 id 를 센다(id 가 없으면 줄마다 하나)
+      | [ $rows | to_entries[] | select(.key > $reset)
           # 모델이 낸 줄만 — 같은 내용을 한 번 더 적어 두는 줄(api-request-blob, 시각 없음)까지 세면 두 배가 된다
-          | select(.type? == "assistant")
+          | select(.value.type? == "assistant")
+          | .key as $line | .value
           | (.timestamp? // null) as $ts
           | ($ts | if type == "string"
                    then (try (sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) catch null)
                    else null end) as $at
           | select($at == null or $at > $head)
-          | .message.content[]?
-          | select(.type? == "tool_use")
-          | review_use ]
-      | length' "$transcript" 2>/dev/null)"
+          | select([ .message.content[]? | select(.type? == "tool_use") | review_use ] | length > 0)
+          | (.message.id? // ("line-" + ($line | tostring))) ]
+      | unique | length' "$transcript" 2>/dev/null)"
   case "$n" in ''|*[!0-9]*) printf '0' ;; *) printf '%s' "$n" ;; esac
 }
 

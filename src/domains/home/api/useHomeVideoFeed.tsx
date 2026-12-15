@@ -1,6 +1,6 @@
 // 홈 영상 피드 — 서버가 미리 그린 피드(initial)로 첫 화면을 그리고, 브라우저에 붙은 뒤에는 `/api/home-video` 를
 // 60초 간격으로 다시 확인한다(유튜브는 직접 부르지 않는다). react-query 는 그리는 중에 지금 시각을 읽어 미리 그리기(빌드)에
-// 쓸 수 없으므로 브라우저에 붙은 뒤에만 돈다(ADR 0024). 라이브 스테이지 · 광고 릴은 useHomeVideoFeed 로 같은 값을 읽는다.
+// 쓸 수 없으므로 브라우저에 붙은 뒤에만 돈다(ADR 0024). 라이브 · 최신 설교 · 주일 광고 구역은 useHomeVideoFeed 로 같은 값을 읽는다.
 'use client';
 
 import { fetchJson, retryTransient } from '@/shared/api/fetchJson';
@@ -107,5 +107,5 @@ const Poller = ({
   return null;
 };
 
-/** 라이브 스테이지 · 광고 릴이 읽는 홈 영상 피드(HomeVideoFeedProvider 안에서) */
+/** 라이브 · 최신 설교 · 주일 광고 구역이 읽는 홈 영상 피드(HomeVideoFeedProvider 안에서) */
 export const useHomeVideoFeed = (): HomeVideoFeed => useContext(FeedContext);

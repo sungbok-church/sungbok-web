@@ -21,6 +21,7 @@ vi.mock('@/domains/home/components/widgets/HomeLead', () => ({
 }));
 vi.mock('@/domains/home/components/widgets/LiveStage', () => ({
   LiveStage: () => <p>live-ready</p>,
+  SermonSkeleton: () => <p>sermon-pending</p>,
 }));
 vi.mock('@/domains/home/components/widgets/NoticeReel', () => ({
   NoticeReel: () => <p>notices-ready</p>,

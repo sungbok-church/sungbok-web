@@ -1,4 +1,4 @@
-// 유튜브 IFrame Player 공통 헬퍼 — 홈 영상 섹션(라이브 스테이지·광고 릴)이 종료(ENDED) 감지에 createPlayer() 를 쓴다.
+// 유튜브 IFrame Player 공통 헬퍼 — 홈 영상 섹션(라이브 · 최신 설교 · 주일 광고)이 종료(ENDED) 감지에 createPlayer() 를 쓴다.
 
 export type EmbedOptions = {
   autoplay?: boolean;
@@ -143,3 +143,25 @@ export const pauseEmbed = (frame: HTMLIFrameElement | null) =>
     JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }),
     '*'
   );
+
+/**
+ * 재생 시간이 실제로 `seconds` 초 흐른 뒤 한 번 `onMoved` — 영상 위 썸네일을 걷는 때. PLAYING 은 첫 프레임보다 먼저 오고, 재생을
+ * 시작하면 유튜브가 영상 제목 막대(올린 그대로의 제목 — «20261122 주일 예배 광고» 등)를 잠깐 띄우므로 그동안은 덮어 둔다.
+ * 돌려준 함수로 그만 지켜본다(영상이 바뀌거나 사라질 때).
+ */
+export const afterPlayed = (
+  player: Pick<YTPlayer, 'getCurrentTime'>,
+  seconds: number,
+  onMoved: () => void
+): (() => void) => {
+  let start = player.getCurrentTime();
+  const timer = setInterval(() => {
+    const now = player.getCurrentTime();
+    // 한 플레이어로 영상을 바꾸면 첫 값이 이전 영상의 위치일 수 있다 — 시각이 뒤로 가면 거기서 다시 잰다
+    if (now < start) start = now;
+    if (now - start < seconds) return;
+    clearInterval(timer);
+    onMoved();
+  }, 100);
+  return () => clearInterval(timer);
+};

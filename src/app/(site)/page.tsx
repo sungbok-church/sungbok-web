@@ -10,11 +10,10 @@ import { HomeVideoFeedProvider } from '@/domains/home/api/useHomeVideoFeed';
 import { ChurchNews } from '@/domains/home/components/widgets/ChurchNews';
 import { FirstVisit } from '@/domains/home/components/widgets/FirstVisit';
 import { HomeLead } from '@/domains/home/components/widgets/HomeLead';
-import { LiveStage } from '@/domains/home/components/widgets/LiveStage';
+import { LiveStage, SermonSkeleton } from '@/domains/home/components/widgets/LiveStage';
 import { HomeDesktopStages } from '@/domains/home/components/widgets/HomeDesktopStages';
 import { NoticeReel, NoticeReelSkeleton } from '@/domains/home/components/widgets/NoticeReel';
 import { HomeVideoWarmup } from '@/domains/home/components/widgets/HomeVideoWarmup';
-import { Section } from '@/domains/home/components/features/Section';
 import { WorshipTimes } from '@/domains/home/components/widgets/WorshipTimes';
 import type { HomeVideoFeedData } from '@/domains/home/api/homeVideoFeed';
 import { loadChurchLocation } from '@/shared/api/churchLocationLoad.server';
@@ -34,16 +33,7 @@ export const metadata = pageMetadata({ title: SITE_NAME, path: '/' });
 
 const HomeVideoFallback = () => (
   <div role="status" aria-label="영상 정보 준비 중">
-    <Section>
-      <div
-        className="bg-b1-border/40 aspect-video rounded-2xl lg:aspect-[21/9] lg:rounded-3xl"
-        aria-hidden
-      />
-      <div
-        className="bg-b1-surface border-b1-border relative mt-3 h-40 rounded-2xl border sm:h-28 lg:-mt-10 lg:mr-10 lg:ml-auto lg:max-w-[640px]"
-        aria-hidden
-      />
-    </Section>
+    <SermonSkeleton />
     <NoticeReelSkeleton />
   </div>
 );

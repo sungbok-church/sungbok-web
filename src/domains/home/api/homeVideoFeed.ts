@@ -1,4 +1,4 @@
-// 홈 영상 섹션(라이브 스테이지·광고 릴) — 유튜브 피드 타입·선별 로직(순수 함수).
+// 홈 영상 섹션(라이브 · 최신 설교 · 주일 광고) — 유튜브 피드 타입·선별 로직(순수 함수).
 import { dotDate, seoulDate } from '@/shared/lib/seoulDate';
 // 규칙 근거: .md/specs/2026-10-11-home-video-sections-analysis.md §4·§5
 
