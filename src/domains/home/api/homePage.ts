@@ -1,21 +1,12 @@
-// 홈 화면의 값(2026-12-07 — 관리자 «홈» 화면, DB home_page 한 줄): 표어 · 사진 띠 · 청년 예배 LP. 첫 화면(히어로)은 homeHero.
+// 홈 화면의 값(2026-12-07 — 관리자 «홈» 화면, DB home_page 한 줄): 표어 · 사진 띠. 첫 화면(히어로)은 homeHero.
 // 사진 띠가 비면 null — 화면이 레포의 사진(HomeLead/flowPhotos)을 쓴다. 순수 함수.
 import type { UploadedPhoto } from '@/shared/lib/photoVariant';
 import { bySort, toUploadedPhoto } from '@/shared/lib/uploadedPhoto';
-
-/** LP 영상 위 작은 윗줄 · 큰 제목 · 오른쪽 아래 채널 링크(없으면 그리지 않는다) */
-export type HomeLpLabels = {
-  eyebrow: string;
-  title: string;
-  channel: { label: string; href: string } | null;
-};
 
 export type HomePageData = {
   motto: { eyebrow: string; text: string; accent: string | null; verse: string | null };
   /** 사진 띠 — 올린 순서. null 이면 레포의 사진 */
   strip: UploadedPhoto[] | null;
-  /** 청년 예배 LP(홈 턴테이블) — 영상 · 글자 · 모이는 때·곳(없으면 그 줄을 그리지 않는다) */
-  youth: { videoId: string; labels: HomeLpLabels; when: string | null };
 };
 
 /** DB 칸의 기본값과 같다 — DB 를 한 번도 읽지 못했을 때(장애 대비 · 빌드)와 관리자 미리보기의 처음 값 */
@@ -27,15 +18,6 @@ export const HOME_PAGE_DEFAULTS: HomePageData = {
     verse: '에베소서 4:22–24 · 호세아 10:12',
   },
   strip: null,
-  youth: {
-    videoId: 'HYruCseVKZo',
-    labels: {
-      eyebrow: '● 청년 예배 · YOUTH WORSHIP',
-      title: '청년 예배',
-      channel: { label: '청년부 유튜브 채널', href: 'https://www.youtube.com/@allliveworship' },
-    },
-    when: '매주 토요일 오후 7시 · 비전홀',
-  },
 };
 
 type FileRow = {
@@ -53,12 +35,6 @@ export type HomePageRow = {
   motto_text: string;
   motto_accent: string | null;
   motto_verse: string | null;
-  youth_video_id: string;
-  youth_eyebrow: string;
-  youth_title: string;
-  youth_channel_label: string | null;
-  youth_channel_href: string | null;
-  youth_when: string | null;
   strip: { files: FileRow[] } | null;
 };
 
@@ -78,18 +54,6 @@ export const rowToHomePage = (baseUrl: string, row: HomePageRow): HomePageData =
       verse: row.motto_verse,
     },
     strip: strip.length > 0 ? strip : null,
-    youth: {
-      videoId: row.youth_video_id,
-      labels: {
-        eyebrow: row.youth_eyebrow,
-        title: row.youth_title,
-        channel:
-          row.youth_channel_label && row.youth_channel_href
-            ? { label: row.youth_channel_label, href: row.youth_channel_href }
-            : null,
-      },
-      when: row.youth_when,
-    },
   };
 };
 

@@ -64,7 +64,7 @@ export default async function Home() {
   // 홈 히어로(관리자 설정 — 서버 캐시, 저장하면 바로 반영). 못 읽으면 직전 홈 · 장애 대비 사진
   // 예배 시간표(관리자 «예배 시간표» — 서버 캐시, 저장하면 바로 반영)
   // 교회 소식(성복의 뜰 · 교회앨범 최신 글 — 서버 캐시, 저장하면 바로 반영)
-  // 홈 화면(표어 · 사진 띠 · 청년 예배 LP — 관리자 «홈», 서버 캐시, 저장하면 바로 반영)
+  // 홈 화면(표어 · 사진 띠 — 관리자 «홈», 서버 캐시, 저장하면 바로 반영)
   // 다음세대 별자리 사진 = 부서마다 첫 사진(관리자 «다음세대 부서», 2026-12-07)
   // 처음 오신 분께 · 등록 창의 안내(관리자 «새가족 › 안내», 2026-12-07)
   const [hero, page, worship, news, covers, guide, location, pastors, brand] = await Promise.all([
@@ -102,8 +102,8 @@ export default async function Home() {
         <Suspense fallback={<HomeVideoFallback />}>
           <HomeVideoSections feed={feed} />
         </Suspense>
-        {/* LP 턴테이블·다음세대 별자리 — 넓은 화면 전용. 폰은 숨기고 코드도 받지 않는다(HomeDesktopStages) */}
-        <HomeDesktopStages youth={page.youth} covers={covers} />
+        {/* 다음세대 별자리 — 넓은 화면 전용. 폰은 숨기고 코드도 받지 않는다(HomeDesktopStages) */}
+        <HomeDesktopStages covers={covers} />
         {/* 교회 소식 — 좌 헤드라인 + 우 카드 뉴스(성복의 뜰 · 교회앨범 최신 글, 없으면 그리지 않는다) */}
         <ChurchNews news={news} />
         {/* 처음 오신 분께 (새신자) — 풀블리드 + 스크롤 고정 배경 + 등록·문의 플로팅 패널.

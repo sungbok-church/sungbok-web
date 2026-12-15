@@ -24,6 +24,5 @@ export default function HomeHeroPreview({
     alt: v.photo?.alt || HOME_HERO_DEFAULT_ALT,
     videoId,
   };
-  // 첫 화면만(LP 턴테이블은 홈 화면 home_page 로 옮겼다 — 2026-12-07)
   return <HomeHero hero={hero} />;
 }

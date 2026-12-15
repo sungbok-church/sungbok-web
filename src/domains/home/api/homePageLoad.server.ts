@@ -1,4 +1,4 @@
-// 홈 화면 읽기(2026-12-07 — DB home_page 한 줄: 표어 · 사진 띠 · 청년 예배 LP). 공개 키로 서버에서만 읽고 서버 캐시에 태그
+// 홈 화면 읽기(2026-12-07 — DB home_page 한 줄: 표어 · 사진 띠). 공개 키로 서버에서만 읽고 서버 캐시에 태그
 // (HOME_PAGE_TAG)를 달아 관리자가 저장하면 바로 바뀐다. DB 를 못 읽으면 운영에서는 직전 홈을 유지하고, 그것도 없을 때(첫 빌드
 // 실패 등)만 기본값(지금 코드의 값과 같다).
 import 'server-only'; // 화면(클라이언트) 코드가 가져다 쓰면 빌드가 실패한다
@@ -28,7 +28,7 @@ const readHomePage = async (): Promise<HomePageData> => {
   const res = await client
     .from('home_page')
     .select(
-      'motto_eyebrow, motto_text, motto_accent, motto_verse, youth_video_id, youth_eyebrow, youth_title, youth_channel_label, youth_channel_href, youth_when, strip:file_lists(files(path, kind, width, height, alt, sort, variants))'
+      'motto_eyebrow, motto_text, motto_accent, motto_verse, strip:file_lists(files(path, kind, width, height, alt, sort, variants))'
     )
     .maybeSingle();
   return homePageFrom(res, env.url);

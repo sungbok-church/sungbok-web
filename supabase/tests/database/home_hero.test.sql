@@ -102,7 +102,7 @@ select is(
 select ok(
   not exists (select 1 from information_schema.columns
                where table_schema = 'public' and table_name = 'home_hero' and column_name like 'youth%'),
-  '청년 예배 영상 칸은 홈 화면(home_page)으로 옮겨 지웠다(2026-12-08)'
+  '청년 예배 영상 칸은 없다(2026-12-08 지움)'
 );
 
 select * from finish();

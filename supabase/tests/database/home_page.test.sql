@@ -10,11 +10,10 @@ select throws_ok(
   null,
   '두 번째 줄은 만들 수 없다(singleton)'
 );
-select throws_ok(
-  $$update public.home_page set youth_channel_label = null$$,
-  '23514',
-  null,
-  '채널 칩은 글자 · 주소가 함께 있거나 함께 없다'
+select ok(
+  not exists (select 1 from information_schema.columns
+               where table_schema = 'public' and table_name = 'home_page' and column_name like 'youth%'),
+  '청년 예배 LP 칸은 없다(2026-12-15 홈에서 뺌)'
 );
 select throws_ok(
   $$update public.home_page set motto_text = '   '$$,

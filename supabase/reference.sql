@@ -78,7 +78,7 @@ on conflict do nothing;
 with spec (key, parent_key, default_label, path, sort, is_locked, actions) as (
   values
     ('dashboard',            null, '대시보드',      '/admin',           0,  true,  '{}'::public.permission_action[]),
-    -- «홈» — 홈 화면(구역 지도 · 표어 · 사진 띠 · LP, 2026-12-07)
+    -- «홈» — 홈 화면(구역 지도 · 표어 · 사진 띠, 2026-12-07)
     ('home',                 null, '홈',            '/admin/home',      5,  false, '{READ,UPDATE,HISTORY}'),
     -- 첫 화면(홈 히어로의 여러 모습) — 왼쪽 메뉴에는 없다(adminNav 의 NAV_HIDDEN), 홈 화면 1번 구역에서 들어간다
     ('home-hero',            null, '첫 화면',       '/admin/home-hero', 10, false, '{READ,CREATE,UPDATE,DELETE,HISTORY}'),
@@ -276,8 +276,7 @@ end
 $$;
 
 -- ----------------------------------------------------------------------------
--- 홈 화면 한 줄(2026-12-07) — 없을 때만 만든다(처음 값은 표의 기본값). 처음 옮길 때(운영 2026-12-08)는 LP 칸을 홈 히어로 «기본»
--- 줄에서 가져왔고, 그 칸(home_hero.youth_*)은 지웠다.
+-- 홈 화면 한 줄(2026-12-07) — 없을 때만 만든다(처음 값은 표의 기본값).
 -- ----------------------------------------------------------------------------
 
 -- 홈 화면이 처음 생길 때 한 번만(아래 home_page 줄이 아직 없을 때) — 첫 화면(홈 히어로)을 볼 · 고칠 수 있던 그룹에 홈 화면도

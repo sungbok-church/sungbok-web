@@ -13,7 +13,6 @@ import { useSaveShortcut, useUnsavedGuard } from '@/domains/admin/hooks/useFormG
 import { MEDIA_BUCKET } from '@/domains/admin/lib/fileUpload';
 import type { FileItem } from '@/domains/admin/lib/input/fileInput';
 import { homePageSaveSchema } from '@/domains/admin/lib/input/homePageInput';
-import { youtubeImages } from '@/domains/admin/lib/newsFeed';
 import { notifyResult } from '@/domains/admin/lib/notify';
 import { mottoLines } from '@/domains/home/api/homePage';
 import { readSupabaseEnv } from '@/shared/api/supabase/env';
@@ -34,11 +33,9 @@ import {
   FieldLabel,
 } from '@/shared/components/ui/field';
 import { Input } from '@/shared/components/ui/input';
-import { Switch } from '@/shared/components/ui/switch';
 import { Textarea } from '@/shared/components/ui/textarea';
 import { storagePublicUrl } from '@/shared/lib/storageUrl';
 import { cn } from '@/shared/lib/utils';
-import { parseYoutubeVideoId } from '@/shared/lib/youtube';
 import { ArrowRightIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useRef, useState, useTransition } from 'react';
@@ -49,13 +46,6 @@ type Values = {
   mottoAccent: string;
   mottoVerse: string;
   strip: FileItem[];
-  youthVideo: string;
-  youthEyebrow: string;
-  youthTitle: string;
-  youthChannelOn: boolean;
-  youthChannelLabel: string;
-  youthChannelHref: string;
-  youthWhen: string;
 };
 
 /** 첫 화면(홈 히어로)의 모습 한 줄 — 1번 구역에 늘어놓는다 */
@@ -86,7 +76,6 @@ const SECTIONS: Section[] = [
   { id: 'worship', label: '예배 시간', source: 'other', from: '예배 시간표' },
   { id: 'live', label: '라이브 · 최신 설교', source: 'auto', from: '성복교회 유튜브 채널' },
   { id: 'notice', label: '광고 영상', source: 'auto', from: '주일광고 최신 영상 10개' },
-  { id: 'lp', label: '청년 예배 영상', source: 'here' },
   { id: 'nextgen', label: '다음세대', source: 'auto', from: '다음세대 부서 사진' },
   { id: 'news', label: '교회 소식', source: 'auto', from: '성복의 뜰 · 교회앨범 최신 글' },
   { id: 'firstvisit', label: '처음 오신 분께', source: 'other', from: '새가족 › 안내' },
@@ -99,12 +88,6 @@ const SECTION_OF: Record<string, string> = {
   mottoAccent: 'motto',
   mottoVerse: 'motto',
   strip: 'strip',
-  youthVideo: 'lp',
-  youthEyebrow: 'lp',
-  youthTitle: 'lp',
-  youthChannelLabel: 'lp',
-  youthChannelHref: 'lp',
-  youthWhen: 'lp',
 };
 
 const fromPage = (p: AdminHomePage): Values => ({
@@ -113,14 +96,6 @@ const fromPage = (p: AdminHomePage): Values => ({
   mottoAccent: p.mottoAccent ?? '',
   mottoVerse: p.mottoVerse ?? '',
   strip: p.strip,
-  youthVideo: `https://youtu.be/${p.youthVideoId}`,
-  youthEyebrow: p.youthEyebrow,
-  youthTitle: p.youthTitle,
-  youthChannelOn: p.youthChannelLabel !== null,
-  // 칩을 꺼 둔 채면 켤 때 채울 글자 · 주소는 처음 값(청년부 채널)
-  youthChannelLabel: p.youthChannelLabel ?? '청년부 유튜브 채널',
-  youthChannelHref: p.youthChannelHref ?? 'https://www.youtube.com/@allliveworship',
-  youthWhen: p.youthWhen ?? '',
 });
 
 const same = (a: Values, b: Values) => JSON.stringify(a) === JSON.stringify(b);
@@ -145,10 +120,8 @@ const TextInput = ({
   error,
   rows,
   disabled,
-  placeholder,
   required,
   max,
-  inputMode,
   hint,
 }: {
   /** 칸 아래 도움말 */
@@ -160,12 +133,9 @@ const TextInput = ({
   error?: string;
   rows?: number;
   disabled: boolean;
-  placeholder?: string;
   required?: boolean;
   /** 글자 수 한도(DB check 와 같다) — 한도 가까이 쓰면 «45 / 50» */
   max: number;
-  /** 주소 칸 — 휴대폰 자판에 / · .com */
-  inputMode?: 'url';
 }) => (
   <Field data-invalid={error ? true : undefined}>
     <div className="flex items-center gap-2">
@@ -184,7 +154,6 @@ const TextInput = ({
         onChange={e => onChange(e.target.value)}
         aria-invalid={error ? true : undefined}
         disabled={disabled}
-        placeholder={placeholder}
       />
     ) : (
       <Input
@@ -194,8 +163,6 @@ const TextInput = ({
         onChange={e => onChange(e.target.value)}
         aria-invalid={error ? true : undefined}
         disabled={disabled}
-        placeholder={placeholder}
-        inputMode={inputMode}
       />
     )}
     {hint && <FieldDescription>{hint}</FieldDescription>}
@@ -205,7 +172,7 @@ const TextInput = ({
 
 /**
  * 홈 화면(2026-12-07 — 관리자 «홈», ADR 0035 · 설계 2026-12-07 3.3). 왼쪽은 홈의 구역을 위에서부터 번호로(구역마다 «여기서 고침 /
- * 자동 / 다른 화면»), 오른쪽은 고른 구역의 칸. 여기서 고치는 것(사진 띠 · 표어 · 청년 예배 LP)은 아래 [저장] 한 번으로, 첫 화면은
+ * 자동 / 다른 화면»), 오른쪽은 고른 구역의 칸. 여기서 고치는 것(사진 띠 · 표어)은 아래 [저장] 한 번으로, 첫 화면은
  * 모습마다 따로(홈 히어로), 나머지는 그 화면으로 보낸다. 설정이라 저장하면 바로 공개된다.
  */
 export const HomePageForm = ({
@@ -273,7 +240,6 @@ export const HomePageForm = ({
   };
   const locked = !canUpdate || pending;
   const baseUrl = readSupabaseEnv()?.url ?? '';
-  const youthId = parseYoutubeVideoId(values.youthVideo) ?? null;
 
   const save = () => {
     if (!canUpdate || !dirty || pending || uploading) return;
@@ -293,7 +259,7 @@ export const HomePageForm = ({
     }
     startTransition(async () => {
       const result = await saveHomePage(input);
-      // 새 판이 오면(먼저든 나중이든) 서버가 다듬은 값으로 맞춘다 — 붙여 넣은 주소 등이 «저장 전» 으로 남지 않게
+      // 새 판이 오면(먼저든 나중이든) 서버가 다듬은 값으로 맞춘다 — 앞뒤 공백 등이 «저장 전» 으로 남지 않게
       if (result.ok) setSavedAt(result.data?.updatedAt ?? null);
       // 서버가 돌려준 칸 오류도 칸 아래에 · 그 구역을 연다
       if (!result.ok && result.error.fields) {
@@ -425,95 +391,6 @@ export const HomePageForm = ({
             />
           </FieldGroup>
         );
-      case 'lp':
-        return (
-          <FieldGroup>
-            <TextInput
-              id="home-lp-video"
-              inputMode="url"
-              required
-              max={200}
-              label="유튜브 주소"
-              value={values.youthVideo}
-              onChange={youthVideo => set({ youthVideo })}
-              error={errors.youthVideo}
-              disabled={locked}
-            />
-            {youthId && (
-              // eslint-disable-next-line @next/next/no-img-element -- 유튜브가 주는 썸네일 그대로(ADR 0013)
-              <img
-                src={youtubeImages(youthId, false).thumbnail}
-                alt="고른 영상 썸네일"
-                width={480}
-                height={360}
-                className="bg-muted aspect-video w-full rounded-md border object-cover"
-              />
-            )}
-            <TextInput
-              id="home-lp-eyebrow"
-              max={60}
-              label="윗줄"
-              value={values.youthEyebrow}
-              onChange={youthEyebrow => set({ youthEyebrow })}
-              error={errors.youthEyebrow}
-              disabled={locked}
-            />
-            <TextInput
-              id="home-lp-title"
-              required
-              max={40}
-              label="제목"
-              value={values.youthTitle}
-              onChange={youthTitle => set({ youthTitle })}
-              error={errors.youthTitle}
-              disabled={locked}
-            />
-            <TextInput
-              id="home-lp-when"
-              max={60}
-              label="모이는 때 · 곳"
-              value={values.youthWhen}
-              onChange={youthWhen => set({ youthWhen })}
-              error={errors.youthWhen}
-              disabled={locked}
-            />
-            <Field orientation="horizontal">
-              <Switch
-                id="home-lp-channel"
-                checked={values.youthChannelOn}
-                onCheckedChange={youthChannelOn => set({ youthChannelOn })}
-                disabled={locked}
-              />
-              <FieldLabel htmlFor="home-lp-channel">채널 링크 보이기</FieldLabel>
-            </Field>
-            {values.youthChannelOn && (
-              <>
-                <TextInput
-                  id="home-lp-channel-label"
-                  required
-                  max={40}
-                  label="채널 이름"
-                  value={values.youthChannelLabel}
-                  onChange={youthChannelLabel => set({ youthChannelLabel })}
-                  error={errors.youthChannelLabel}
-                  disabled={locked}
-                />
-                <TextInput
-                  id="home-lp-channel-href"
-                  inputMode="url"
-                  required
-                  max={300}
-                  label="채널 주소"
-                  value={values.youthChannelHref}
-                  onChange={youthChannelHref => set({ youthChannelHref })}
-                  error={errors.youthChannelHref}
-                  disabled={locked}
-                  placeholder="https://www.youtube.com/@…"
-                />
-              </>
-            )}
-          </FieldGroup>
-        );
       case 'worship':
         return <GoLink href={links.worship ?? null} label="예배 시간표" />;
       case 'notice':
@@ -536,7 +413,7 @@ export const HomePageForm = ({
     }
   };
   /** 여기서 고치는 구역 — 칸을 늘 그려 둔다(고르지 않으면 숨김). 올리던 사진 · 고치던 칸이 구역을 옮겨도 사라지지 않게 */
-  const EDITABLE = ['strip', 'motto', 'lp'];
+  const EDITABLE = ['strip', 'motto'];
   /** 자동 구역 중 그 화면으로 가는 단추가 있는 것 */
   const AUTO_LINK = new Set(['notice', 'nextgen', 'news']);
 
@@ -591,15 +468,6 @@ export const HomePageForm = ({
             ))}
           </span>
         );
-      case 'lp':
-        return youthId ? (
-          // eslint-disable-next-line @next/next/no-img-element -- 유튜브가 주는 썸네일 그대로(ADR 0013)
-          <img
-            src={youtubeImages(youthId, false).thumbnail}
-            alt=""
-            className="h-14 w-24 rounded object-cover"
-          />
-        ) : null;
       default:
         return null;
     }
@@ -674,7 +542,7 @@ export const HomePageForm = ({
         <Card
           id="home-panel"
           style={{ order: SECTIONS.findIndex(s => s.id === sel) * 2 + 1 }}
-          className="lg:sticky lg:top-20 lg:col-start-2 lg:row-span-11 lg:row-start-1"
+          className="lg:sticky lg:top-20 lg:col-start-2 lg:row-span-10 lg:row-start-1"
         >
           <CardHeader>
             <CardTitle ref={panelTitle} tabIndex={-1} className="outline-none">

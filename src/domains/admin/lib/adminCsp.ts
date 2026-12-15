@@ -18,7 +18,7 @@ export const buildAdminCsp = ({
   const supabase = supabaseUrl ? ` ${new URL(supabaseUrl).origin}` : '';
   return [
     `default-src 'self'`,
-    // 유튜브 플레이어 API(iframe_api · 그 위젯 스크립트) — 미리보기 틀이 홈 히어로 영상 · LP 턴테이블을 틀 때만
+    // 유튜브 플레이어 API(iframe_api · 그 위젯 스크립트) — 미리보기 틀이 홈 히어로 영상을 틀 때만
     `script-src 'self' 'unsafe-inline'${framable ? ' https://www.youtube.com' : ''}${isDev ? ` 'unsafe-eval'` : ''}`,
     `style-src 'self' 'unsafe-inline'`,
     // 유튜브 썸네일 — 주일광고 · 성복의 뜰 등록 · 상세가 보인다

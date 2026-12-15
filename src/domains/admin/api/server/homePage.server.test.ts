@@ -23,12 +23,6 @@ const ROW = {
   motto_text: '새 사람을 입고\n묵은 땅을 기경하라',
   motto_accent: '묵은 땅',
   motto_verse: null,
-  youth_video_id: 'HYruCseVKZo',
-  youth_eyebrow: '● 청년 예배',
-  youth_title: '청년 예배',
-  youth_channel_label: null,
-  youth_channel_href: null,
-  youth_when: '매주 토요일',
   created_at: 'c',
   created_by: null,
   updated_at: 'u',
@@ -44,9 +38,6 @@ describe('loadAdminHomePage — 홈 화면 한 줄(관리자 화면이 고치는
       mottoEyebrow: '2026년 표어',
       mottoAccent: '묵은 땅',
       mottoVerse: null,
-      youthVideoId: 'HYruCseVKZo',
-      youthChannelLabel: null,
-      youthWhen: '매주 토요일',
       updatedAt: 'u',
     });
     expect(page?.strip).toEqual([

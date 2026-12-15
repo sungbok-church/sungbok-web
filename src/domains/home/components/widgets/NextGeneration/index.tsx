@@ -9,10 +9,11 @@ import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { EYEBROW, type NextGenerationCovers, ORDERED, STAGE_OF, TITLE } from './data';
 import {
   bandField,
+  DUSK_H,
   nebula,
   phaseGroups,
   q,
-  SKY_BG,
+  SKY_WITH_DUSK,
   type Star,
   starField,
   TWINKLE_PHASES,
@@ -22,7 +23,7 @@ import { useMagnetic } from './useMagnetic';
 /**
  * 다음세대 — O 심도(5겹 시차) + 밤하늘(은하수·반짝임) + 자기장 + 커서 추종 카드. 배경 별 항상 또렷(blur 없음).
  * 호버 카드에 바로가기 CTA 상시 표시, 클릭=즉시 페이지 이동. 커서↔활성 별 자기장 선.
- * 섹션을 sticky 트랙(200vh)으로 핀해 풀스크린 밤하늘에 충분히 머문다. (LP 어둠 #0b0b0d 연속)
+ * 위 밝은 구역에서 해 질 녘 띠로 저물어 풀스크린 밤하늘 → 여명으로 다시 밝아진다.
  */
 // 동틈 상단에 걸쳐 마저 지는 잔별 (무대 별이 사라진 뒤 경계 너머로 이어짐)
 const DAWN_STARS = starField(40, 91, 0.5, 1.6);
@@ -195,7 +196,7 @@ export const NextGeneration = ({ covers = {} }: { covers?: NextGenerationCovers 
     <section
       ref={sectionRef}
       className={`relative w-full overflow-hidden ${inView ? '' : 'ng-paused'}`}
-      style={{ background: SKY_BG }}
+      style={{ background: SKY_WITH_DUSK }}
     >
       <style>{`
         @keyframes ng-twinkle { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
@@ -210,6 +211,9 @@ export const NextGeneration = ({ covers = {} }: { covers?: NextGenerationCovers 
           .ng-twinkle, .ng-sparkle { animation: none; }
         }
       `}</style>
+
+      {/* ⓪ 해 질 녘 — 위 구역의 흰 바탕에서 밤으로(배경 SKY_WITH_DUSK 가 칠한다) */}
+      <div aria-hidden style={{ height: DUSK_H }} />
 
       {/* ① 밤하늘 무대 — 별 인터랙션. 단일 배경 위에 얹혀 sticky 없이 자연 스크롤. */}
       <div

@@ -7,7 +7,7 @@
 
 - **어느 화면을 누가 만들어도 같은 사이트로 보이게.** 색·글자 크기·그림자·모션은 이름(토큰)으로 고른다.
 - **shadcn 부품은 base-nova 원본(Base UI) 그대로.** 파일 머리에 «shadcn/ui … 원본» 주석이 있는 부품은 원본이고, 다른 점은 그 주석에 적는다. `design:lint` 는 원본을 검사하지 않는다([ADR 0018](../decisions/0018-ui-primitives-base-ui.md)).
-- **부품은 의미 토큰, 연출은 B1 토큰.** `src/shared/components/ui/*`는 `bg-primary`·`border-input` 같은 의미 토큰을 쓰고, 공개 사이트의 연출 위젯(히어로·사진 띠·부채·턴테이블·쇼케이스)은 B1 토큰을 쓴다.
+- **부품은 의미 토큰, 연출은 B1 토큰.** `src/shared/components/ui/*`는 `bg-primary`·`border-input` 같은 의미 토큰을 쓰고, 공개 사이트의 연출 위젯(히어로·사진 띠·부채·쇼케이스)은 B1 토큰을 쓴다.
 - **연출 위젯은 토큰만 지키고 형태는 자유.** 부품 틀에 끼워 맞추지 않는다. 토큰이 안 맞는 연출 고유 값은 같은 줄에 `/* design-lint-ignore: 사유 */`.
 - **관리자 화면은 shadcn admin 기준을 따르고 색만 이 사이트 것으로.** 배치·글자 크기·터치 영역·좁은 화면 기준(`md`)·모션은 shadcn 원본 그대로 쓴다([ADR 0016](../decisions/0016-admin-ui-follows-shadcn.md)). 아래 반응형 표의 터치 영역·최소 글씨는 공개 사이트 기준이다.
 

@@ -24,12 +24,6 @@ const valid = {
 };
 
 describe('homeHeroSaveSchema', () => {
-  it('LP(청년 예배 영상)는 받지 않는다 — 홈 화면(homePageInput)이 맡는다(2026-12-07)', () => {
-    const r = homeHeroSaveSchema.parse({ ...valid, youthVideo: 'https://youtu.be/HYruCseVKZo' });
-    expect(r).not.toHaveProperty('youthVideoId');
-    expect(r).not.toHaveProperty('youthVideo');
-  });
-
   it('사진 — 대표 사진 한 장(영상 칸은 비운다)', () => {
     expect(
       homeHeroSaveSchema.parse({ ...valid, video: 'https://youtu.be/K-_StsRioZE' })

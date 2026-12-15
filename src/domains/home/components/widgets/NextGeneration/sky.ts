@@ -93,9 +93,20 @@ export const phaseGroups = <T>(
     items.flatMap((it, i) => (i % n === k ? [[it, i] as [T, number]] : []))
   );
 
-// 단일 하늘 — 위 밤(LP 어둠 #0b0b0d 연속) → 무대 아래에서 여명으로 풀려 흰(#f6fafe)까지 한 그라데이션으로 완결.
+// 해 질 녘 — 위 광고 영상의 흰 바탕(#f6fafe = --color-b1-bg)에서 밤(#0b0b0d)으로 저문다. 아래 여명(SKY_BG)의 색을 거꾸로 밟아
+// 들어올 때와 나갈 때가 한 하늘로 읽히게. 별 무대 위에 따로 놓는 띠라 무대는 처음부터 어둡다(2026-12-15 — 홈 LP 를 빼며).
+const DUSK_BG =
+  'linear-gradient(180deg,var(--color-b1-bg) 0%,#e7c2a6 14%,#b07e84 30%,#6b4763 46%,#33233f 64%,#171225 82%,#0b0b0d 100%)';
+/** 해 질 녘 띠의 높이 — 섹션 맨 위에 이만큼 빈 자리를 두면 SKY_WITH_DUSK 가 그 자리를 칠한다 */
+export const DUSK_H = 'max(50vh, 360px)';
+
+// 단일 하늘 — 위 밤(해 질 녘 띠의 끝 #0b0b0d 연속) → 무대 아래에서 여명으로 풀려 흰(#f6fafe)까지 한 그라데이션으로 완결.
 // E 오로라 시안의 검증된 여명 아크(보라→로즈→복숭아→흰, 청록 없음)를 채용해 이음새를 한 호흡으로.
 // 끝색 #f6fafe = globals --color-b1-bg 와 동일 → 다음 교회소식(흰)과 경계 없이 이어진다.
-// 섹션과, 넓은 화면에서 섹션을 받기 전에 그리는 빈 자리(HomeDesktopStages)가 같이 쓴다.
-export const SKY_BG =
+const SKY_BG =
   'linear-gradient(180deg,#0b0b0d 0%,#0c0b11 26%,#171225 46%,#33233f 62%,#6b4763 74%,#b07e84 84%,#e7c2a6 92%,#f6fafe 100%)';
+
+/** 섹션 배경 — 위 DUSK_H 는 해 질 녘, 그 아래 전부는 SKY_BG 한 장(무대 · 여명의 색 자리가 띠를 더하기 전과 같다).
+ * 섹션과, 넓은 화면에서 섹션을 받기 전에 그리는 빈 자리(HomeDesktopStages)가 같이 쓴다. 바탕은 밤색 — 50vh 가 소수로 떨어져
+ * 두 장 사이가 반 픽셀 벌어져도 뒤의 흰 바탕이 실선으로 비치지 않게. */
+export const SKY_WITH_DUSK = `${DUSK_BG} top / 100% ${DUSK_H} no-repeat, ${SKY_BG} 0 ${DUSK_H} / 100% calc(100% - ${DUSK_H}) no-repeat #0b0b0d`;
