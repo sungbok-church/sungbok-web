@@ -24,7 +24,7 @@ describe('panelSession — 이 페이지가 관리자 화면을 보였는가', (
 
   it.each([
     [true, '', true], // 되살아났는데 로그인 쿠키가 없다(로그아웃 · 8시간) — 새로 받는다
-    [true, 'sb-127-auth-token=abc', false], // 로그인한 채 공개 페이지에서 «뒤로» — 쓰던 화면 그대로
+    [true, 'admin_signed_in=1', false], // 로그인한 채 공개 페이지에서 «뒤로» — 쓰던 화면 그대로
     [false, '', false], // 새로 받은 페이지
   ])('되살아남(persisted %s) · 쿠키 «%s» → 새로 받기 %s', async (persisted, cookie, expected) => {
     const { reloadOnRestore } = await load();

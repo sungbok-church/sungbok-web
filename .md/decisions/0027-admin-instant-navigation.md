@@ -85,3 +85,7 @@
 
 - ADR 0024 8번(관리자는 요청마다 · nonce CSP 유지)을 대체한다 — 채택되면 0024 상태에 «8번은 0027 이 대체» 를 적는다.
 - 위험: `instant` 검사 · `partialPrefetching` 은 Next 16 의 새 기능이라 판이 바뀌며 동작이 달라질 수 있다. 화면 ~40개를 손본다(단계마다 배포 · 측정).
+
+## 보충(2026-12-16, 로그인 쿠키 httpOnly)
+
+인라인 스크립트를 허용한 대가로 남았던 «끼어든 스크립트가 로그인 쿠키(토큰)를 읽어 간다» 는 로그인 쿠키를 httpOnly 로 만들어 막았다([authCookie.ts](../../src/shared/api/supabase/authCookie.ts), [admin.md](../domains/admin.md) «로그인 쿠키는 스크립트가 읽지 못한다»). 글자가 스크립트로 끼어드는 것 자체는 React 의 글자 처리와 `react/no-danger` 가 막고, CSP 는 바깥 스크립트 파일과 바깥으로의 연결(빼내기)을 막는다.

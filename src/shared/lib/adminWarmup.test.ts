@@ -9,21 +9,22 @@ import {
   shouldWarmAdmin,
 } from './adminWarmup';
 
-describe('hasAdminSessionCookie — 이 브라우저에 관리자 로그인 쿠키가 있는가', () => {
-  it('Supabase 로그인 쿠키(나눠 담은 .0 · .1 포함)를 알아본다', () => {
-    expect(hasAdminSessionCookie('sb-abcd-auth-token=base64-xyz')).toBe(true);
-    expect(hasAdminSessionCookie('theme=light; sb-abcd-auth-token.0=base64-x; a=1')).toBe(true);
+describe('hasAdminSessionCookie — 이 브라우저가 관리자로 로그인해 있는가', () => {
+  // 로그인 쿠키(sb-…-auth-token)는 httpOnly 라 화면에서 보이지 않는다 — 함께 켜고 끄는 «로그인 중» 표시를 본다(authCookie)
+  it('«로그인 중» 표시가 있으면 그렇다', () => {
+    expect(hasAdminSessionCookie('admin_signed_in=1')).toBe(true);
+    expect(hasAdminSessionCookie('theme=light; admin_signed_in=1; a=1')).toBe(true);
   });
 
-  it('로그인 쿠키가 없으면 아니다(다른 sb- 쿠키 · 이름에 섞인 글자는 치지 않는다)', () => {
+  it('표시가 없으면 아니다(이름에 섞인 글자 · 예전 로그인 쿠키 이름은 치지 않는다)', () => {
     expect(hasAdminSessionCookie('')).toBe(false);
     expect(hasAdminSessionCookie('theme=light; sidebar_state=true')).toBe(false);
-    expect(hasAdminSessionCookie('sb-abcd-auth-token-code-verifier=x')).toBe(false);
-    expect(hasAdminSessionCookie('xsb-abcd-auth-token=x')).toBe(false);
+    expect(hasAdminSessionCookie('xadmin_signed_in=1')).toBe(false);
+    expect(hasAdminSessionCookie('sb-abcd-auth-token=base64-xyz')).toBe(false);
   });
 
-  it('비운 쿠키(로그아웃 뒤 값만 지운 것)는 치지 않는다', () => {
-    expect(hasAdminSessionCookie('sb-abcd-auth-token=; theme=light')).toBe(false);
+  it('비운 표시(로그아웃 뒤 값만 지운 것)는 치지 않는다', () => {
+    expect(hasAdminSessionCookie('admin_signed_in=; theme=light')).toBe(false);
   });
 });
 

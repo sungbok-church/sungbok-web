@@ -67,6 +67,12 @@ describe('updateSession', () => {
     expect(opts.cookies.getAll()).toEqual([{ name: 'sb-x-auth-token', value: 'old' }]);
   });
 
+  it('로그인 쿠키는 스크립트가 읽지 못하게 만든다(httpOnly)', async () => {
+    await updateSession(request());
+    const opts = vi.mocked(createServerClient).mock.calls[0][2];
+    expect(opts.cookieOptions).toMatchObject({ httpOnly: true });
+  });
+
   it('갱신된 쿠키와 캐시 금지 헤더를 응답에 싣는다', async () => {
     auth.getClaims.mockImplementation(async () => {
       const opts = vi.mocked(createServerClient).mock.calls[0][2];
@@ -80,6 +86,8 @@ describe('updateSession', () => {
     });
     const { response } = await updateSession(request());
     expect(response.cookies.get('sb-x-auth-token')?.value).toBe('new');
+    // 화면이 읽는 «로그인 중» 표시(토큰 없음)도 같이 싣는다 — authCookie
+    expect(response.cookies.get('admin_signed_in')?.value).toBe('1');
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');
   });
 
@@ -96,6 +104,7 @@ describe('updateSession', () => {
     const after = await signOut();
     expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
     expect(after.cookies.get('sb-x-auth-token')?.value).toBe('');
+    expect(after.cookies.get('admin_signed_in')?.value).toBe('');
   });
 
   it('signOut 이 실패해도 던지지 않는다', async () => {
