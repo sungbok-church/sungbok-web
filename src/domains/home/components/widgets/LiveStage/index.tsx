@@ -10,7 +10,7 @@
 import { ArrowUpRight, Volume2, VolumeX } from 'lucide-react';
 import { YoutubeIcon } from '@/shared/components/brand/YoutubeIcon';
 import { Photo } from '@/shared/components/features/Photo';
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 
 import channelLogo from '@/assets/icons/sungbok-channel-logo.webp';
@@ -18,11 +18,8 @@ import { liveServiceName, watchHref, type HomeVideo } from '@/domains/home/api/h
 import { useHomeVideoFeed } from '@/domains/home/api/useHomeVideoFeed';
 import { Section } from '@/domains/home/components/features/Section';
 import { LABELS } from '@/domains/home/data/homeVideo';
+import { useMutedPlayer } from '@/domains/home/hooks/useMutedPlayer';
 import { Reveal } from '@/shared/components/features/Reveal';
-import { getAudioOwner, useAudioFocus } from '@/shared/lib/audioFocus';
-import { createPlayer, type YTPlayer } from '@/shared/lib/youtubePlayer';
-import { useNearViewport } from '@/shared/lib/hooks/useNearViewport';
-import { usePageLoaded } from '@/shared/lib/hooks/usePageLoaded';
 import { useIsClient } from '@/shared/lib/hooks/useIsClient';
 
 import { SermonFeature, SermonSkeleton } from './SermonFeature';
@@ -110,63 +107,15 @@ const LiveAlert = ({ service }: { service: string }) => {
  * useAudioFocus 가 소리 주인을 내려놓는다(다시 떴을 때 누르지 않았는데 소리가 켜지지 않게).
  */
 const LiveFeature = ({ video }: { video: HomeVideo }) => {
-  const stageRef = useRef<HTMLDivElement>(null);
-  // 라이브 플레이어(플레이어 코드 약 1MB)는 무대 한 화면 앞에서 멈춘 채로 미리 만들고, 재생(영상 데이터)은 무대가
-  // 실제로 화면에 들어왔을 때 시작한다 — 도착하면 바로 움직이고, 화면 밖에서 영상을 받지는 않는다.
-  // 미리 만들기는 페이지 첫 로딩이 끝난 뒤에만(새로고침 직후 첫 화면과 회선을 다투지 않게). 화면 안이면 바로 만든다.
-  const seen = useNearViewport(stageRef, '0px');
-  const near = useNearViewport(stageRef, '100% 0px');
-  const pageLoaded = usePageLoaded();
-  const warm = seen || (near && pageLoaded);
-  const seenRef = useRef(false);
-
-  // 라이브 플레이어 — 라이브 무대는 모든 크기에서 16:9 라 iframe 이 무대를 그대로 채운다(잘리지 않음).
-  const playerRef = useRef<HTMLDivElement>(null);
-  const ytRef = useRef<YTPlayer | null>(null);
-  // 소리는 홈 전체에서 한 영상만 — 내가 소리 주인일 때만 소리가 난다(음소거 상태 = 주인 아님).
-  const audio = useAudioFocus('live');
-  const muted = !audio.active;
-  useEffect(() => {
-    if (!warm || !playerRef.current) return;
-    // 모션 줄이기 — 자동재생을 끄고 플레이어의 네이티브 컨트롤로 사용자가 직접 재생한다
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const destroy = createPlayer(playerRef.current, video.id, {
-      autoplay: false,
-      controls: reduced,
-      onReady: p => {
-        ytRef.current = p;
-        p.getIframe().title = video.title;
-        // 이미 화면에 들어와 있으면 준비되는 즉시 재생(아직이면 아래 seen 효과가 건다). 무음으로 재생을 건 뒤에
-        // 소리를 켠다 — 플레이어는 늘 음소거로 만들어지므로 소리를 켠 상태(준비 전 클릭·영상 교체 후 재생성)면 다시 켠다.
-        if (!reduced && seenRef.current) p.playVideo();
-        if (getAudioOwner() === 'live') p.unMute();
-      },
-    });
-    return () => {
-      ytRef.current = null;
-      destroy();
-    };
-  }, [warm, video.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  // 무대가 화면에 들어왔다 — 미리 만들어 둔 플레이어가 준비돼 있으면 지금 재생한다
-  useEffect(() => {
-    seenRef.current = seen;
-    if (seen && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      ytRef.current?.playVideo();
-    }
-  }, [seen]);
-  // 다른 영상이 소리를 가져가면 플레이어를 음소거한다(외부 시스템 동기화).
-  useEffect(() => {
-    if (!audio.active) ytRef.current?.mute();
-  }, [audio.active]);
-  const toggleMute = () => {
-    if (muted) {
-      audio.claim();
-      ytRef.current?.unMute();
-    } else {
-      audio.release();
-      ytRef.current?.mute();
-    }
-  };
+  // 플레이어 · 재생 · 소리는 설교 · 광고와 같은 규칙(useMutedPlayer) — 라이브만 화면 밖에서도 멈추지 않고 영상을 직접 조작할 수 있다.
+  // 라이브 무대는 모든 크기에서 16:9 라 iframe 이 무대를 그대로 채운다(잘리지 않음)
+  const { stageRef, screenRef, soundOn, toggleSound } = useMutedPlayer({
+    videoId: video.id,
+    audioId: 'live',
+    title: video.title,
+    live: true,
+  });
+  const muted = !soundOn;
 
   return (
     <Section>
@@ -185,7 +134,7 @@ const LiveFeature = ({ video }: { video: HomeVideo }) => {
           >
             <div className="bg-b1-text relative aspect-video w-full overflow-hidden rounded-2xl lg:rounded-3xl">
               <div
-                ref={playerRef}
+                ref={screenRef}
                 className="absolute inset-0 [&_iframe]:h-full [&_iframe]:w-full"
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-black/45 via-transparent to-transparent" />
@@ -198,7 +147,7 @@ const LiveFeature = ({ video }: { video: HomeVideo }) => {
                   1024px 미만은 아이콘 단추 하나(44px), 넓은 화면은 글자 단추 */}
               <button
                 type="button"
-                onClick={toggleMute}
+                onClick={toggleSound}
                 aria-label={muted ? LABELS.unmute : LABELS.mute}
                 className="text-caption absolute top-2.5 right-2.5 flex h-11 w-11 items-center justify-center gap-2 rounded-full border border-white/25 bg-black/60 font-medium text-white backdrop-blur-md transition-colors hover:bg-black/70 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none lg:top-6 lg:right-6 lg:w-auto lg:px-4"
               >
