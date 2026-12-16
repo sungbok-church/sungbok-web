@@ -53,12 +53,12 @@ const player = {
 };
 
 // 실제 화면처럼 영상 칸(ref)이 붙은 뒤에 화면 조건(state)이 반영되게 — 첫 렌더는 화면에서 먼 상태로 그린다
-const mount = (videoId = 'a', onEnded = vi.fn()) => {
+const mount = (videoId = 'a', onEnded = vi.fn(), live = false) => {
   const want = { ...state };
   Object.assign(state, { seen: false, near: false, inView: false });
   const hook = renderHook(
     (p: { videoId: string }) =>
-      useMutedPlayer({ videoId: p.videoId, audioId: 'x', title: 't', onEnded }),
+      useMutedPlayer({ videoId: p.videoId, audioId: 'x', title: 't', onEnded, live }),
     { initialProps: { videoId } }
   );
   hook.result.current.screenRef.current = document.createElement('div');
@@ -87,7 +87,7 @@ afterEach(() => {
   time = 0;
 });
 
-describe('useMutedPlayer — 소리 없이 재생하는 홈 영상(최신 설교 · 주일 광고)', () => {
+describe('useMutedPlayer — 홈 영상(라이브 · 최신 설교 · 주일 광고)', () => {
   it('한 화면 앞이어도 첫 로딩이 끝나기 전엔 만들지 않고, 화면에 들어오면 바로 만든다', () => {
     const { rerender } = mount();
     state.near = true;
@@ -210,5 +210,33 @@ describe('useMutedPlayer — 소리 없이 재생하는 홈 영상(최신 설교
     rerender({ videoId: 'b' });
     expect(order(player.mute)).toBeLessThan(order(player.loadVideoById));
     expect(order(player.loadVideoById)).toBeLessThan(order(player.unMute));
+  });
+
+  describe('live — 라이브 무대(같은 규칙에 두 가지만 다르다)', () => {
+    it('한 번 화면에 들어오면 화면 밖에서도 멈추지 않는다 — 소리를 켠 채 스크롤해도 예배가 끊기지 않게', () => {
+      Object.assign(state, { seen: true, inView: true });
+      const { rerender } = mount('a', vi.fn(), true);
+      act(() => opts.onReady(player));
+      expect(player.playVideo).toHaveBeenCalled();
+      player.pauseVideo.mockClear();
+      state.inView = false;
+      rerender({ videoId: 'a' });
+      expect(player.pauseVideo).not.toHaveBeenCalled();
+    });
+
+    it('화면 가운데가 아니어도 화면에 들어오면 재생한다', () => {
+      Object.assign(state, { seen: true, inView: false });
+      mount('a', vi.fn(), true);
+      act(() => opts.onReady(player));
+      expect(player.playVideo).toHaveBeenCalled();
+    });
+
+    it('영상은 직접 조작할 수 있게 둔다(키보드 포커스를 빼지 않는다)', () => {
+      Object.assign(state, { seen: true, inView: true });
+      mount('a', vi.fn(), true);
+      const frame = document.createElement('iframe');
+      act(() => opts.onReady({ ...player, getIframe: () => frame }));
+      expect(frame.tabIndex).not.toBe(-1);
+    });
   });
 });

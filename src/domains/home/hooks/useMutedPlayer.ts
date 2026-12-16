@@ -1,5 +1,5 @@
 'use client';
-// 홈의 소리 없이 재생하는 영상(최신 설교 · 주일 광고)의 플레이어 생명주기 — 두 구역이 같은 규칙이라 한 곳에 둔다(2026-12-15).
+// 홈 영상(라이브 · 최신 설교 · 주일 광고)의 플레이어 생명주기 — 세 영상이 같은 규칙이라 한 곳에 둔다(2026-12-15 · 라이브 2026-12-16).
 //   · 만들기: 화면에 들어오면 바로, 한 화면 앞이면 첫 로딩이 끝난 뒤에(첫 화면과 회선을 다투지 않게). 멈춘 채 만든다.
 //   · 재생: 화면에 충분히 들어오면(위아래 25% 를 뺀 가운데에 걸치면) 재생, 벗어나면 멈춘다(useInViewport — 한 번 지나간 뒤에도
 //     화면 밖에서 계속 받지 않게 · 두 구역 사이를 지날 때 위아래 영상이 같이 돌지 않게).
@@ -9,6 +9,8 @@
 //   · 썸네일: 재생 시간이 REVEAL_AFTER_S 흐른 뒤 걷는다(afterPlayed — 시작 때 유튜브가 띄우는 원래 제목 막대가 지나가게).
 //   · 동작 줄이기: 조작 막대를 붙이고 저절로 재생 · 넘김을 하지 않는다. 준비되면 바로 걷는다.
 //   · 소리: 홈 단일 소리 규칙(audioFocus) — 다른 영상이 소리를 가져가면 음소거, 켜 둔 채 다시 만들면 다시 켠다.
+//   · live(라이브 무대)만 두 가지가 다르다 — 한 번 화면에 들어오면 화면 밖에서도 멈추지 않고(소리를 켠 채 스크롤해도 예배가
+//     끊기지 않게), 영상을 직접 조작할 수 있게 둔다(키보드 포커스를 빼지 않는다).
 import { useEffect, useRef, useState } from 'react';
 
 import { getAudioOwner, useAudioFocus } from '@/shared/lib/audioFocus';
@@ -28,6 +30,7 @@ export const useMutedPlayer = ({
   audioId,
   title,
   onEnded,
+  live = false,
 }: {
   videoId: string;
   /** 홈 단일 소리 주인 id */
@@ -36,6 +39,8 @@ export const useMutedPlayer = ({
   title: string;
   /** 끝났을 때(동작 줄이기면 부르지 않는다) */
   onEnded?: (player: YTPlayer) => void;
+  /** 라이브 무대 — 화면 밖에서도 계속 재생, 영상을 직접 조작할 수 있게 */
+  live?: boolean;
 }) => {
   const stageRef = useRef<HTMLDivElement>(null);
   const screenRef = useRef<HTMLDivElement>(null);
@@ -47,7 +52,8 @@ export const useMutedPlayer = ({
   const videoIdRef = useRef(videoId);
   const titleRef = useRef(title);
   const onEndedRef = useRef(onEnded);
-  const inViewRef = useRef(false);
+  /** 지금 재생해야 하는 자리인가 */
+  const wantRef = useRef(false);
   const pausedRef = useRef(false);
 
   const inView = useInViewport(stageRef, '-25% 0px');
@@ -55,6 +61,8 @@ export const useMutedPlayer = ({
   const near = useNearViewport(stageRef, '100% 0px');
   const pageLoaded = usePageLoaded();
   const warm = seen || (near && pageLoaded);
+  // 재생할 자리 — 라이브는 한 번 들어오면 계속(seen 은 들어오면 유지), 나머지는 화면 가운데에 걸칠 때만
+  const want = live ? seen : inView;
   const still = usePrefersReducedMotion();
   const [ready, setReady] = useState(false);
   const [moving, setMoving] = useState(false);
@@ -100,9 +108,9 @@ export const useMutedPlayer = ({
         const frame = p.getIframe();
         frame.title = titleRef.current;
         // 보기만 하는 영상 — 키보드 포커스는 화면의 단추로(동작 줄이기면 조작 막대를 쓰니 그대로)
-        if (!still) frame.tabIndex = -1;
+        if (!still && !live) frame.tabIndex = -1;
         setReady(true);
-        if (!still && inViewRef.current && !pausedRef.current) p.playVideo();
+        if (!still && wantRef.current && !pausedRef.current) p.playVideo();
         if (getAudioOwner() === audioId) p.unMute();
       },
     });
@@ -115,7 +123,7 @@ export const useMutedPlayer = ({
       setMoving(false);
       destroy();
     };
-  }, [warm, still, audioId]);
+  }, [warm, still, audioId, live]);
 
   // 고른 영상으로 — 준비된 뒤에만(준비 전에 바뀌었으면 ready 가 바뀔 때 맞춘다)
   useEffect(() => {
@@ -129,17 +137,17 @@ export const useMutedPlayer = ({
     pausedRef.current = false;
     setPaused(false);
     p.getIframe().title = titleRef.current;
-    if (still || !inViewRef.current) p.cueVideoById(videoId);
+    if (still || !wantRef.current) p.cueVideoById(videoId);
     else start(p, videoId);
   }, [videoId, ready, still]); // eslint-disable-line react-hooks/exhaustive-deps -- start 는 렌더마다 새로 만들지만 하는 일은 같다
 
   useEffect(() => {
-    inViewRef.current = inView;
+    wantRef.current = want;
     const p = ytRef.current;
     if (still || !p) return;
-    if (!inView) p.pauseVideo();
+    if (!want) p.pauseVideo();
     else if (!pausedRef.current) start(p);
-  }, [inView, still]); // eslint-disable-line react-hooks/exhaustive-deps -- start 는 렌더마다 새로 만들지만 하는 일은 같다
+  }, [want, still]); // eslint-disable-line react-hooks/exhaustive-deps -- start 는 렌더마다 새로 만들지만 하는 일은 같다
 
   useEffect(() => {
     if (!audio.active) ytRef.current?.mute();

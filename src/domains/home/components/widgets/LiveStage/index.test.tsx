@@ -49,6 +49,19 @@ afterEach(() => {
   state.feed = null;
 });
 
+it('라이브 무대는 live 규칙 — 화면 가운데가 아니어도 들어오면 재생하고, 영상을 직접 조작할 수 있게 둔다', () => {
+  // 이 파일은 화면 가운데 관찰(useInViewport)을 진짜로 쓰고 관찰자 대역은 들어왔다고 알리지 않는다 — 설교 · 광고라면 재생하지 않는다
+  createPlayer.mockReturnValue(destroy);
+  state.near = true;
+  render(<LiveStage />);
+  const opts = createPlayer.mock.calls[0][2] as { onReady: (p: unknown) => void };
+  const frame = document.createElement('iframe');
+  const p = { playVideo: vi.fn(), unMute: vi.fn(), getIframe: () => frame };
+  opts.onReady(p);
+  expect(p.playVideo).toHaveBeenCalled();
+  expect(frame.tabIndex).not.toBe(-1);
+});
+
 it('라이브 정보는 처음부터 표시하되 화면에서 먼 동안은 iframe을 만들지 않는다', () => {
   createPlayer.mockReturnValue(destroy);
   const { rerender, unmount } = render(<LiveStage />);
