@@ -5,3 +5,9 @@ allowBuilds:
   '@tailwindcss/oxide': true
   sharp: true
   unrs-resolver: true
+# 나온 지 하루가 안 된 판은 받지 않는 pnpm 11 기본 규칙(minimumReleaseAge)에서 Next 공식 패키지만 뺀다 — Next 보안 수정은
+# 공개 당일 올려야 해서(2026-12-15 보안 릴리스). 판마다 예외를 적고 지우는 대신 이름으로 둔다. 나머지 패키지는 그대로 하루를 기다린다.
+minimumReleaseAgeExclude:
+  - next
+  - '@next/*'
+  - eslint-config-next
