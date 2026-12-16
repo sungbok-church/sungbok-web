@@ -1,5 +1,5 @@
 // 관리자 서버를 미리 깨우기(Vercel Hobby 는 몇 분 요청이 없으면 함수를 내린다).
-// 공개 홈페이지는 CDN 이 미리 만든 파일로 답해 서버를 깨우지 않으므로, 관리자 로그인 쿠키가 있는 브라우저가 공개 페이지를 열면
+// 공개 홈페이지는 CDN 이 미리 만든 파일로 답해 서버를 깨우지 않으므로, 관리자로 로그인해 있는 브라우저(로그인 표시 admin_signed_in)가 공개 페이지를 열면
 // 관리자 첫 화면을 한 번 그려 둔다(AdminWarmup). 주소줄로 /admin 에 들어올 때 기다리지 않게.
 //   · 첫 화면을 그대로 그리는 까닭(운영 실측 2026-11-24): 쉬던 서버에 바로 /admin 3.9초, 로그인 화면만 깨워 둔 뒤 2.3초.
 //     공개 페이지 · 관리자 화면은 같은 함수지만, 관리자 화면이 처음 하는 일(화면 코드 불러오기 · 로그인 확인 공개키 받기 ·
@@ -9,6 +9,8 @@
 //     규칙이 더 엄해지는 것뿐이라 권한이 늘지 않는다.
 //   · 넘겨 보내기는 따라가지 않는다(redirect: 'manual') — 꺼진 계정이면 첫 화면이 로그아웃 주소로 보내는데, 그것까지 열면
 //     공개 페이지에서 로그아웃이 일어난다. 그 일은 사람이 관리자 화면을 열었을 때 한다.
+
+import { SESSION_MARK_COOKIE } from '@/shared/api/supabase/authCookie';
 
 /** 깨울 때 그리는 주소 — 관리자 첫 화면 */
 export const ADMIN_WARM_PATH = '/admin';
@@ -22,11 +24,12 @@ export const ADMIN_WARM_INTERVAL_MS = 3 * 60 * 1000;
 /** 마지막으로 깨운 시각을 적어 두는 칸(localStorage — 탭이 여럿이어도 한 번) */
 export const ADMIN_WARM_STORAGE_KEY = 'admin_warm_at';
 
-// @supabase/ssr 의 로그인 쿠키: sb-<프로젝트>-auth-token, 길면 .0 · .1 로 나눠 담는다. 값이 빈 것은 지운 쿠키다.
-const SESSION_COOKIE = /(?:^|;\s*)sb-[^=;\s]+-auth-token(?:\.\d+)?=[^;\s]/;
+// 로그인 쿠키(sb-…-auth-token)는 httpOnly 라 화면에서 보이지 않는다 — 서버가 그것과 함께 켜고 끄는 «로그인 중» 표시를 본다
+// (shared/api/supabase/authCookie). 값이 빈 것은 지운 쿠키다.
+const SESSION_MARK = new RegExp(`(?:^|;\\s*)${SESSION_MARK_COOKIE}=[^;\\s]`);
 
-/** 이 브라우저에 관리자 로그인 쿠키가 있는가(값은 보지 않는다 — 로그인이 살아 있는지는 서버가 판단한다) */
-export const hasAdminSessionCookie = (cookie: string): boolean => SESSION_COOKIE.test(cookie);
+/** 이 브라우저가 관리자로 로그인해 있는가(로그인이 살아 있는지는 서버가 판단한다) */
+export const hasAdminSessionCookie = (cookie: string): boolean => SESSION_MARK.test(cookie);
 
 /** 마지막으로 깨운 시각(lastAt)에 비춰 지금 다시 부를지 */
 export const shouldWarmAdmin = (lastAt: number | null, now: number): boolean =>

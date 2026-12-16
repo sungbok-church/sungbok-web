@@ -3,6 +3,7 @@ import 'server-only';
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
+import { authCookieOptions, withSessionMark } from './authCookie';
 import type { Database } from './database.types';
 import { readSupabaseEnv } from './env';
 
@@ -31,9 +32,11 @@ export const updateSession = async (request: NextRequest): Promise<ProxySession>
   try {
     // 클라이언트 만들기도 try 안에 둔다 — 주소 값이 잘못되면 여기서 던지는데, 그때 /admin 전체가 500 이 되면 안 된다.
     const supabase = createServerClient<Database>(env.url, env.publishableKey, {
+      cookieOptions: authCookieOptions(),
       cookies: {
         getAll: () => request.cookies.getAll(),
-        setAll: (cookiesToSet, headers) => {
+        setAll: (supabaseCookies, headers) => {
+          const cookiesToSet = withSessionMark(supabaseCookies);
           // 갱신된 토큰을 이 요청을 이어 받는 서버 컴포넌트도 보게 요청 쿠키에 먼저 넣고, 응답을 다시 만든다.
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
           response = forward();

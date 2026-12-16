@@ -38,6 +38,23 @@ describe('createSupabaseServerClient', () => {
     expect(opts.cookies.getAll()).toEqual([{ name: 'a', value: '1' }]);
   });
 
+  it('로그인 쿠키는 스크립트가 읽지 못하게 만든다(httpOnly)', async () => {
+    await createSupabaseServerClient();
+    const opts = vi.mocked(createServerClient).mock.calls[0][2];
+    expect(opts.cookieOptions).toMatchObject({ httpOnly: true });
+  });
+
+  it('로그인 쿠키를 쓰면(로그인) «로그인 중» 표시도 같이 쓴다 — authCookie', async () => {
+    await createSupabaseServerClient();
+    const opts = vi.mocked(createServerClient).mock.calls[0][2];
+    opts.cookies.setAll?.([{ name: 'sb-x-auth-token', value: 't', options: { maxAge: 9 } }], {});
+    expect(cookieStore.set).toHaveBeenCalledWith(
+      'admin_signed_in',
+      '1',
+      expect.objectContaining({ httpOnly: false, maxAge: 9 })
+    );
+  });
+
   it('갱신된 쿠키를 쿠키 저장소에 쓴다', async () => {
     await createSupabaseServerClient();
     const opts = vi.mocked(createServerClient).mock.calls[0][2];
