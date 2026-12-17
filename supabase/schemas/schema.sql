@@ -619,6 +619,23 @@ create table public.training_page (
   updated_by       uuid
 );
 
+-- 연혁 — 한 줄뿐(singleton, 2026-12-17). 교회 벽 «성복의 역사적 발자취» 의 구성 그대로 쪽 목록 — pages [{ photo: 묶음 안 파일 경로
+-- | null, legacy: 레포 사진 이름 | null, era: 시대(«1979 — 2000» — 머리에 작게, 비면 안 보임), alt, years: [{ year, joined: 앞 해와 한 단, entries: [{ date, text, note }] }] }], 순서 그대로.
+-- 사진은 한 묶음(photos_list_id)에 모으고 쪽마다 그 안의 경로를 적는다. 올린 사진이 없으면 legacy(벽을 찍은 레포 사진), 그것도 없으면
+-- 사진 없이. 항목 모양 · 글자 수는 화면 입력(aboutListsInput)이 지키고 여기는 크기만 — 입력 한도까지 채운 크기 위로
+-- (aboutListsInput.test 가 «가장 긴 입력 ≤ 이 한도» 를 잠근다).
+create table public.history_page (
+  id               uuid primary key default private.uuid_v7(),
+  singleton        boolean not null default true unique check (singleton),
+  photos_list_id   uuid unique references public.file_lists (id),
+  pages            jsonb not null check (jsonb_typeof(pages) = 'array' and jsonb_array_length(pages) between 1 and 12
+                                        and octet_length(pages::text) <= 1000000),
+  created_at       timestamptz not null default now(),
+  created_by       uuid,
+  updated_at       timestamptz not null default now(),
+  updated_by       uuid
+);
+
 -- 다음세대 부서 — 8줄 고정(가져오기 스크립트가 만든다. 화면에서 추가 · 삭제하지 않는다).
 -- 부서 이름은 코드에 남는다(설계 6.13). 예배 요일 · 시간 · 장소는 예배 시간표(worship_services)의 그 부서 줄.
 create table public.departments (
@@ -838,6 +855,9 @@ create view private.file_list_owners as
   union all
   select photos_list_id, 'staff_page', id, true, null, null::uuid
     from public.staff_page where photos_list_id is not null
+  union all
+  select photos_list_id, 'history_page', id, true, null, null::uuid
+    from public.history_page where photos_list_id is not null
   union all
   select photos_list_id, 'departments', id, true, slug, null::uuid
     from public.departments
@@ -1688,9 +1708,10 @@ begin
     when 'church_location' then 'location'
     when 'staff_page'      then 'staff'
     when 'training_page'   then 'training'
+    when 'history_page'    then 'history'
   end;
   key_col := case
-    when p_table in ('site_brand', 'home_page', 'newcomer_guide', 'church_location', 'staff_page', 'training_page') then null
+    when p_table in ('site_brand', 'home_page', 'newcomer_guide', 'church_location', 'staff_page', 'training_page', 'history_page') then null
     when p_table = 'departments' then 'slug'
     when p_table = 'pastors' then 'role'
     else 'id'
@@ -1885,6 +1906,7 @@ begin
     when 'pastors'           then 'pastors'
     when 'staff_page'        then 'staff'
     when 'training_page'     then 'training'
+    when 'history_page'      then 'history'
     when 'departments'       then 'departments'
     when 'department_staff'  then 'departments'
     when 'worship_services'  then 'worship'
@@ -2774,6 +2796,7 @@ create trigger stamp before insert or update on public.church_location   for eac
 create trigger stamp before insert or update on public.pastors           for each row execute function private.stamp();
 create trigger stamp before insert or update on public.staff_page        for each row execute function private.stamp();
 create trigger stamp before insert or update on public.training_page     for each row execute function private.stamp();
+create trigger stamp before insert or update on public.history_page      for each row execute function private.stamp();
 create trigger stamp before insert or update on public.departments       for each row execute function private.stamp();
 create trigger stamp before insert or update on public.department_staff  for each row execute function private.stamp();
 create trigger stamp before insert or update on public.worship_services  for each row execute function private.stamp();
@@ -2810,6 +2833,8 @@ create trigger guard_lists before insert or update on public.pastors
   for each row execute function private.guard_list_menu('pastors', 'photo_list_id', 'sign_list_id');
 create trigger guard_lists before insert or update on public.staff_page
   for each row execute function private.guard_list_menu('staff', 'photos_list_id');
+create trigger guard_lists before insert or update on public.history_page
+  for each row execute function private.guard_list_menu('history', 'photos_list_id');
 create trigger guard_lists before insert or update on public.departments
   for each row execute function private.guard_list_menu('departments', 'photos_list_id');
 create trigger guard_lists before insert or update on public.department_staff
@@ -2876,6 +2901,8 @@ create trigger audit after insert or update or delete on public.staff_page
   for each row execute function private.audit_row();
 create trigger audit after insert or update or delete on public.training_page
   for each row execute function private.audit_row();
+create trigger audit after insert or update or delete on public.history_page
+  for each row execute function private.audit_row();
 create trigger audit after insert or update or delete on public.departments
   for each row execute function private.audit_row();
 create trigger audit after insert or update or delete on public.department_staff
@@ -2915,6 +2942,7 @@ alter table public.church_location     enable row level security;
 alter table public.pastors             enable row level security;
 alter table public.staff_page          enable row level security;
 alter table public.training_page       enable row level security;
+alter table public.history_page        enable row level security;
 alter table public.departments         enable row level security;
 alter table public.department_staff    enable row level security;
 alter table public.worship_services    enable row level security;
@@ -3197,6 +3225,10 @@ create policy training_page_select on public.training_page for select to anon, a
 create policy training_page_update on public.training_page for update to authenticated
   using ((select private.has_permission('training', 'UPDATE')))
   with check ((select private.has_permission('training', 'UPDATE')));
+create policy history_page_select on public.history_page for select to anon, authenticated using (true);
+create policy history_page_update on public.history_page for update to authenticated
+  using ((select private.has_permission('history', 'UPDATE')))
+  with check ((select private.has_permission('history', 'UPDATE')));
 create policy site_brand_select on public.site_brand for select to anon, authenticated using (true);
 create policy site_brand_update on public.site_brand for update to authenticated
   using ((select private.has_permission('brand', 'UPDATE')))
@@ -3324,7 +3356,8 @@ grant select on public.menus, public.category_groups, public.categories, public.
                 public.file_lists, public.files,
                 public.bulletins, public.news_videos, public.albums, public.resources, public.resource_videos,
                 public.home_hero, public.site_brand, public.home_page, public.newcomer_guide, public.church_location,
-                public.pastors, public.staff_page, public.training_page, public.departments, public.department_staff,
+                public.pastors, public.staff_page, public.training_page, public.history_page, public.departments,
+                public.department_staff,
                 public.worship_services, public.youtube_videos, public.video_categories, public.video_playlists
   to anon;
 -- 유튜브 영상은 로그인한 사람도 같은 공개 사본을 읽는다(관리자 미리보기 · 로그인한 채 보는 공개 화면)
@@ -3362,6 +3395,7 @@ grant select, update (address, address_detail, phone, phone_hours, fax, email, p
 grant select, update (name, photo_list_id, sign_list_id, salutation, headline, greeting) on public.pastors to authenticated;
 grant select, update (photos_list_id, members) on public.staff_page to authenticated;
 grant select, update (stages) on public.training_page to authenticated;
+grant select, update (photos_list_id, pages) on public.history_page to authenticated;
 -- 부서 slug 는 바꾸지 못한다(주소 · 부서 범위의 기준).
 grant select, update (ages, tagline, intro, extra, photos_list_id) on public.departments to authenticated;
 grant select, insert, update, delete on public.department_staff to authenticated;

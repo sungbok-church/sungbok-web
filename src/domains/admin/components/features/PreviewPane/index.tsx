@@ -40,7 +40,8 @@ export const PreviewPane = ({
   const width: PreviewWidth =
     picked ?? (boxWidth === 0 || boxWidth >= 640 ? 'pc' : boxWidth >= 480 ? 'tablet' : 'phone');
   const px = previewPx(width);
-  const scale = Math.min(1, boxWidth / px);
+  // 틀의 바깥 폭 = 안쪽 폭 + 양쪽 테두리 1px(box-content) — 줄일 때 테두리가 칸 밖으로 잘리지 않게
+  const scale = Math.min(1, boxWidth / (px + 2));
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
@@ -56,7 +57,8 @@ export const PreviewPane = ({
             target={target}
             spot={spot}
             scale={scale}
-            className="bg-background absolute top-0 left-1/2 origin-top border-x"
+            // 폭은 테두리 안쪽(box-content) — 테두리까지 1280 이면 안쪽이 1278 이라 1280 · 768 에서 바뀌는 모양이 안 보였다(2026-12-17)
+            className="bg-background absolute top-0 left-1/2 box-content origin-top border-x"
             style={{
               width: px,
               height: `${100 / scale}%`,

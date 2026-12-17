@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
-import { loadAdminStaff, loadAdminTraining } from './aboutLists.server';
+import { loadAdminHistory, loadAdminStaff, loadAdminTraining } from './aboutLists.server';
 
 const file = {
   path: 'staff/L/a.webp',
@@ -126,5 +126,55 @@ describe('loadAdminTraining', () => {
       },
     ]);
     expect(await loadAdminTraining(client(null))).toBeNull();
+  });
+});
+
+describe('loadAdminHistory', () => {
+  const hfile = { ...file, path: 'history/L/a.webp' };
+
+  it('쪽을 폼의 줄로 — 연도는 글자, 내용은 «날짜 내용» 여러 줄 글, 사진은 묶음 안의 그 파일, 줄마다 key', async () => {
+    const got = await loadAdminHistory(
+      client({
+        id: 'r',
+        ...META,
+        pages: [
+          {
+            photo: 'history/L/a.webp',
+            legacy: null,
+            era: '1979 — 2000',
+            alt: '설명',
+            years: [
+              {
+                year: 1979,
+                joined: false,
+                entries: [{ date: '4.8', text: '창립', note: '창립자' }],
+              },
+              { year: 1980, joined: true, entries: [{ date: '4.12', text: '1주년' }] },
+            ],
+          },
+          { photo: null, legacy: 'wall-2', alt: '', years: [] },
+        ],
+        photos: { files: [hfile] },
+      })
+    );
+    expect(got?.updatedAt).toBe('u');
+    expect(got?.pages).toEqual([
+      {
+        key: 'page-0',
+        photo: [expect.objectContaining({ path: 'history/L/a.webp' })],
+        legacy: null,
+        era: '1979 — 2000',
+        alt: '설명',
+        years: [
+          { key: 'year-0-0', year: '1979', joined: false, content: '4.8 창립\n- 창립자' },
+          { key: 'year-0-1', year: '1980', joined: true, content: '4.12 1주년' },
+        ],
+      },
+      { key: 'page-1', photo: [], legacy: 'wall-2', era: '', alt: '', years: [] },
+    ]);
+  });
+
+  it('줄이 없으면 null', async () => {
+    expect(await loadAdminHistory(client(null))).toBeNull();
   });
 });

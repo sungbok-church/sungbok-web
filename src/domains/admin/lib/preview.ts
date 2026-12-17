@@ -61,12 +61,15 @@ export const PREVIEW_TARGETS = [
   'stage-2',
   'stage-3',
 ] as const;
-export type PreviewTarget = (typeof PREVIEW_TARGETS)[number] | `staff-${string}`;
+export type PreviewTarget =
+  (typeof PREVIEW_TARGETS)[number] | `staff-${string}` | `history-${number}`;
 /** 섬기는 이들의 직분 자리 — id 모양(uuid · 기본값의 코드 값)만(선택자에 그대로 들어간다) */
 const STAFF_TARGET = /^staff-[A-Za-z0-9_-]{1,64}$/;
+/** 연혁의 쪽 자리 — 쪽 번호(1 ~ 12, 공개 화면의 data-preview-target «history-<쪽>») */
+const HISTORY_TARGET = /^history-(?:[1-9]|1[0-2])$/;
 const isPreviewTarget = (v: unknown): v is PreviewTarget =>
   (PREVIEW_TARGETS as readonly unknown[]).includes(v) ||
-  (typeof v === 'string' && STAFF_TARGET.test(v));
+  (typeof v === 'string' && (STAFF_TARGET.test(v) || HISTORY_TARGET.test(v)));
 
 /** 미리보기 폭 — 실제 기기처럼 배치가 바뀌게 틀의 폭을 바꾼다 */
 export const PREVIEW_WIDTHS = [
@@ -184,6 +187,19 @@ export type TrainingPreviewValues = {
 };
 
 /**
+ * 연혁 — 폼의 쪽 그대로(사진은 한 장 또는 null — 없으면 벽 사진 legacy, 연도는 글자, 내용은 여러 줄 글 — 틀이 맞는 줄만 그린다)
+ */
+export type HistoryPreviewValues = {
+  pages: {
+    photo: FileItem | null;
+    legacy: string | null;
+    era: string;
+    alt: string;
+    years: { year: string; joined: boolean; content: string }[];
+  }[];
+};
+
+/**
  * 예배 영상(설교 목록) — 분류 이름(page)과 저장 전 카테고리, 넣었지만 아직 받지 않은 재생목록의 영상(extra). 받아 둔 영상은
  * 틀이 읽는다(많아서 보내지 않는다)
  */
@@ -202,6 +218,7 @@ export type PreviewPayload =
   | { menu: 'pastors'; values: PastorPreviewValues }
   | { menu: 'staff'; values: StaffPreviewValues }
   | { menu: 'training'; values: TrainingPreviewValues }
+  | { menu: 'history'; values: HistoryPreviewValues }
   | { menu: 'departments'; values: DepartmentPreviewValues }
   | { menu: 'resources'; values: ResourcePreviewValues }
   | { menu: 'bulletin'; values: BulletinPreviewValues }
@@ -223,6 +240,7 @@ const PREVIEW_MENUS: readonly string[] = [
   'pastors',
   'staff',
   'training',
+  'history',
   'worship-videos',
 ];
 

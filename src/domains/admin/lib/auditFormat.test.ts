@@ -384,3 +384,116 @@ describe('worshipRowLabel', () => {
     );
   });
 });
+
+describe('formatChanges — 연혁(history_page)', () => {
+  const page = (years: unknown[], over = {}) => ({
+    photo: null,
+    legacy: 'wall-1',
+    alt: '사진',
+    years,
+    ...over,
+  });
+  const yr = (year: number, entries: unknown[], joined = false) => ({ year, joined, entries });
+  const e = (date: string, text: string, note = '') => ({ date, text, note });
+
+  it('쪽 목록은 통째가 아니라 바뀐 해만 «N년: 앞 → 뒤» 로(날짜 내용 · 둘째 줄은 괄호)', () => {
+    const before = [
+      page([yr(1979, [e('4.8', '창립', '창립자')]), yr(1980, [e('4.12', '1주년')], true)]),
+    ];
+    const after = [
+      page([
+        yr(1979, [e('4.8', '창립', '창립자')]),
+        yr(1980, [e('4.12', '1주년'), e('9.9', '안수')], true),
+      ]),
+    ];
+    expect(
+      formatChanges({
+        table_name: 'history_page',
+        action: 'UPDATE',
+        changes: { pages: [before, after] },
+      })
+    ).toEqual([{ field: '1980년', before: '4.12 1주년', after: '4.12 1주년 · 9.9 안수' }]);
+  });
+
+  it('해를 더하거나 빼면 «(없음)», 쪽 나눔 · 사진 설명 · 사진이 바뀌면 그 줄도', () => {
+    const before = [page([yr(1979, [e('4.8', '창립', '창립자')])])];
+    const after = [
+      page([yr(1979, [e('4.8', '창립', '창립자')])], {
+        alt: '새 설명',
+        legacy: null,
+        photo: 'history/L/a.webp',
+      }),
+      page([yr(2024, [e('1.1', '새해')])]),
+    ];
+    expect(
+      formatChanges({
+        table_name: 'history_page',
+        action: 'UPDATE',
+        changes: { pages: [before, after] },
+      })
+    ).toEqual([
+      { field: '쪽 나눔', before: '1979', after: '1979 | 2024' },
+      { field: '1번째 쪽 사진', before: '벽 사진', after: '올린 사진' },
+      { field: '1번째 쪽 사진 설명', before: '사진', after: '새 설명' },
+      { field: '2번째 쪽 사진', before: '(없음)', after: '벽 사진' },
+      { field: '2024년', before: '(없음)', after: '1.1 새해' },
+    ]);
+  });
+
+  it('«앞 해와 한 단» 만 바꿔도 쪽 나눔 줄이 나온다(한 단은 «+» 로)', () => {
+    const one = (joined: boolean) => [
+      page([yr(1979, [e('4.8', '창립')]), yr(1980, [e('4.12', '1주년')], joined)]),
+    ];
+    expect(
+      formatChanges({
+        table_name: 'history_page',
+        action: 'UPDATE',
+        changes: { pages: [one(true), one(false)] },
+      })
+    ).toEqual([{ field: '쪽 나눔', before: '1979+1980', after: '1979 1980' }]);
+  });
+
+  it('같은 해가 두 번 있어도 그 해의 줄을 모두 이어 비교한다(뒤의 것이 앞의 것을 덮지 않게)', () => {
+    const two = (text: string) => [page([yr(1990, [e('1.1', '가')]), yr(1990, [e('2.2', text)])])];
+    expect(
+      formatChanges({
+        table_name: 'history_page',
+        action: 'UPDATE',
+        changes: { pages: [two('나'), two('다')] },
+      })
+    ).toEqual([{ field: '1990년', before: '1.1 가 · 2.2 나', after: '1.1 가 · 2.2 다' }]);
+  });
+
+  it('사진 없는 쪽을 더해도 «(없음) → (없음)» 줄은 없다', () => {
+    const before = [page([yr(1979, [e('4.8', '창립')])], { legacy: null })];
+    const after = [...before, page([yr(2024, [e('1.1', '새해')])], { legacy: null })];
+    expect(
+      formatChanges({
+        table_name: 'history_page',
+        action: 'UPDATE',
+        changes: { pages: [before, after] },
+      }).map(l => l.field)
+    ).toEqual(['쪽 나눔', '2024년']);
+  });
+
+  it('쪽의 시대가 바뀌면 그 줄도', () => {
+    const one = (era: string) => [page([yr(1979, [e('4.8', '창립')])], { era })];
+    expect(
+      formatChanges({
+        table_name: 'history_page',
+        action: 'UPDATE',
+        changes: { pages: [one('1979 — 2000'), one('1979 — 1999')] },
+      })
+    ).toEqual([{ field: '1번째 쪽 시대', before: '1979 — 2000', after: '1979 — 1999' }]);
+  });
+
+  it('처음 만들 때는 쪽 · 해 수만', () => {
+    expect(
+      formatChanges({
+        table_name: 'history_page',
+        action: 'INSERT',
+        changes: { pages: [page([yr(1979, [e('4.8', '창립')]), yr(1980, [e('1.1', 'x')], true)])] },
+      })
+    ).toEqual([{ field: '쪽', before: '', after: '1쪽 · 2개 해' }]);
+  });
+});

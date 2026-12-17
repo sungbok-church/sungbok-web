@@ -10,6 +10,37 @@ const findSpot = (name: string) =>
     ...document.querySelectorAll(`[data-preview-spot="${name}"], [data-preview-target="${name}"]`),
   ].find(el => el.getClientRects().length > 0) ?? null;
 
+/**
+ * 옆으로 넘기는 줄(연혁의 가로 연표) 안의 자리를 그 줄 안에서 보이게 — 가장 가까운 가로 스크롤 조상의 scrollLeft 만 옮긴다
+ * (scrollIntoView 는 같은 출처 iframe 밖 관리자 화면까지 움직일 수 있다). 줄의 보이는 칸 밖일 때만(창 폭이 아니라 줄 기준 — 줄은
+ * 틀의 여백 안에 있다). 그 자리가 snap 자리가 아니면(태블릿의 둘째 단) 앞쪽의 snap 자리로 — 브라우저가 반대쪽으로 붙이지 않게.
+ * 붙어 있는(sticky) 자리(연혁의 사진)는 그 부모(쪽)의 시작으로. align 이면 보여도 그 자리를 줄 시작에 맞춘다(탭을 고른 쪽).
+ * 가로 줄 안이 아니면 아무것도 안 한다
+ */
+export const revealInRow = (el: Element, align = false) => {
+  let row: HTMLElement | null = el.parentElement;
+  while (row) {
+    const o = getComputedStyle(row).overflowX;
+    if ((o === 'auto' || o === 'scroll') && row.scrollWidth > row.clientWidth) break;
+    row = row.parentElement;
+  }
+  if (!row) return;
+  const box = row.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  if (!align && r.left >= box.left - 1 && r.left < box.right - 1) return;
+  // 그 자리이거나 앞 형제 중 snap 이 걸린 첫 것. 형제 모두 snap 이 없으면(쪽 묶음 · 사진) 그 자리 그대로
+  const snaps = (n: Element) => getComputedStyle(n).scrollSnapAlign.trim() !== 'none';
+  const sticky = getComputedStyle(el).position === 'sticky' && el.parentElement;
+  let at: Element = sticky || el;
+  if (!sticky && !snaps(el))
+    for (let cur = el.previousElementSibling; cur; cur = cur.previousElementSibling)
+      if (snaps(cur)) {
+        at = cur;
+        break;
+      }
+  row.scrollLeft += at.getBoundingClientRect().left - box.left;
+};
+
 /** 테두리가 글자에 붙지 않게 둘레 여유(화면에서) — 선에 걸친 이름표 반쪽이 자리 첫 줄을 덮지 않을 만큼 */
 const PAD = 10;
 /** 이름표가 틀 위 끝에서 띄우는 거리(화면에서) — 이름표 높이의 반쯤 */
@@ -77,8 +108,19 @@ export const PreviewMark = ({
       place();
       if (performance.now() < until) follow = requestAnimationFrame(step);
     });
-    window.addEventListener('scroll', later, { passive: true });
-    window.addEventListener('resize', later);
+    // 안쪽 스크롤(연혁의 가로 줄)도 — 요소의 scroll 은 window 까지 올라오지 않아 잡는 단계(capture)로 받는다
+    document.addEventListener('scroll', later, { capture: true, passive: true });
+    // 폭이 바뀌면(PC · 태블릿 · 휴대폰) 고르던 자리가 가로 줄 밖에 남지 않게 — 같은 resize 의 쪽 정렬(PreviewFrame)이 끝난 다음 장면에
+    let refit = 0;
+    const onResize = () => {
+      later();
+      cancelAnimationFrame(refit);
+      refit = requestAnimationFrame(() => {
+        const el = findSpot(spot.name);
+        if (el) revealInRow(el);
+      });
+    };
+    window.addEventListener('resize', onResize);
     const ro = new ResizeObserver(later);
     ro.observe(document.body);
     const el = findSpot(spot.name);
@@ -86,8 +128,9 @@ export const PreviewMark = ({
     return () => {
       cancelAnimationFrame(raf);
       cancelAnimationFrame(follow);
-      window.removeEventListener('scroll', later);
-      window.removeEventListener('resize', later);
+      document.removeEventListener('scroll', later, { capture: true });
+      window.removeEventListener('resize', onResize);
+      cancelAnimationFrame(refit);
       ro.disconnect();
     };
   }, [spot.name, scale]);
@@ -98,6 +141,8 @@ export const PreviewMark = ({
     const el = findSpot(spot.name);
     revealWaiting.current = !el;
     if (!el) return;
+    // 옆으로 넘기는 줄 안의 자리(연혁의 단)가 줄 밖이면 먼저 그 줄을 넘긴다(가로만 — 세로는 아래에서)
+    revealInRow(el);
     const r = el.getBoundingClientRect();
     const h = window.innerHeight;
     // 충분히 보이면 그대로 — 다 보이거나(작은 자리), 틀 높이의 40% 넘게 보이면(큰 자리). 화면 끝에 딱 맞은 자리(부서 첫 화면의

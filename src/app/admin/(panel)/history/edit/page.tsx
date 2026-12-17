@@ -1,0 +1,39 @@
+import { MissingItem } from '@/domains/admin/components/features/MissingItem';
+import { requirePermission } from '@/domains/admin/api/server/adminContext.server';
+import { loadAdminHistory } from '@/domains/admin/api/server/aboutLists.server';
+import { Deferred } from '@/domains/admin/components/features/Deferred';
+import { ScreenHeader } from '@/domains/admin/components/features/AdminSession';
+import { FormScreenSkeleton } from '@/domains/admin/components/features/ScreenSkeleton';
+import { HistoryForm } from '@/domains/admin/components/widgets/HistoryForm';
+import { can } from '@/domains/admin/lib/adminNav';
+import { createSupabaseServerClient } from '@/shared/api/supabase/serverClient.server';
+import { redirect } from 'next/navigation';
+
+// 폼은 원래 값이 있어야 그릴 수 있어 화면 전체가 서버에서 오는 대로(Deferred — ADR 0027), 오기 전에는 폼 뼈대
+export const instant = true;
+
+// 연혁 고치기(2026-12-17) — 보기 화면의 [수정] 으로 온다. 저장하면 바로 공개되고 보기 화면으로. 조회만이면 보기 화면으로.
+export default function Page() {
+  return <Deferred content={screen()} fallback={<FormScreenSkeleton />} />;
+}
+
+const screen = async () => {
+  const supabase = await createSupabaseServerClient();
+  const [ctx, page] = await Promise.all([
+    requirePermission('history', 'READ'),
+    loadAdminHistory(supabase),
+  ]);
+  if (!can(ctx.permissions, 'history', 'UPDATE')) redirect('/admin/history');
+  if (!page) return <MissingItem back={{ href: '/admin', label: '대시보드로' }} />;
+  return (
+    <>
+      <ScreenHeader menuKey="history" fallback="연혁" />
+      <HistoryForm
+        key={page.updatedAt}
+        userId={ctx.user.id}
+        updatedAt={page.updatedAt}
+        initial={page.pages}
+      />
+    </>
+  );
+};

@@ -6,3 +6,5 @@ export const PASTORS_TAG = 'pastors';
 export const STAFF_TAG = 'staff';
 /** 양육·훈련 */
 export const TRAINING_TAG = 'training';
+/** 연혁 */
+export const HISTORY_TAG = 'history';

@@ -1,6 +1,6 @@
 'use client';
 
-import { PreviewMark } from './PreviewMark';
+import { PreviewMark, revealInRow } from './PreviewMark';
 import {
   PREVIEW_MARK,
   PREVIEW_READY,
@@ -26,6 +26,7 @@ const VIEWS: Views = {
   'home-hero': () => import('./views/home-hero'),
   staff: () => import('./views/staff'),
   training: () => import('./views/training'),
+  history: () => import('./views/history'),
   pastors: () => import('./views/pastors'),
   location: () => import('./views/location'),
   'newcomer-guide': () => import('./views/newcomer-guide'),
@@ -123,6 +124,11 @@ export const PreviewFrame = ({ menu }: { menu: PreviewMenu }) => {
       if (!el || el.getClientRects().length === 0) return;
       const pageY = (r: DOMRect, edge: 'top' | 'bottom') => r[edge] + window.scrollY;
       if (target === 'photos') window.scrollTo({ top: pageY(el.getBoundingClientRect(), 'top') });
+      // 연혁의 쪽은 옆으로 넘기는 줄 안 — 그 쪽의 시작으로 넘기고(가로), 세로는 연혁 머리가 보이게 맨 위로
+      else if (target.startsWith('history-')) {
+        revealInRow(el, true);
+        window.scrollTo({ top: 0 });
+      }
       // 새가족 안내의 등록 절차 · 과정, 섬기는 이들의 직분, 양육·훈련의 코스는 그 시작으로(머리가 틀 끝에 붙지 않게 조금 위 여유)
       else if (
         target === 'steps' ||
