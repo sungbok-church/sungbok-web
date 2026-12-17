@@ -3,9 +3,9 @@
 begin;
 select * from no_plan();
 
-select is((select jsonb_array_length(pages) from public.history_page), 6, '연혁 쪽 여섯(벽 사진 여섯 장)');
+select is((select jsonb_array_length(pages) from public.history_page), 7, '연혁 쪽 일곱(벽 사진 여섯 장 + 2024 · 2025)');
 select is((select pages -> 0 ->> 'legacy' from public.history_page), 'wall-1', '처음 사진은 레포 사진 이름(legacy)');
-select is((select pages -> 3 ->> 'era' from public.history_page), '2001 — 2023', '쪽마다 시대(벽 사진 위의 구분)');
+select is((select pages -> 3 ->> 'era' from public.history_page), '2001 — 2025', '쪽마다 시대(벽 사진 위의 구분)');
 select is((select pages -> 0 -> 'years' -> 0 ->> 'year' from public.history_page), '1979', '첫 해는 1979(창립)');
 select throws_ok($$insert into public.history_page (pages) values ('[{}]')$$, '23505', null, '연혁은 한 줄');
 select throws_ok($$update public.history_page set pages = '{}'$$, '23514', null, '쪽은 줄 목록(배열)');
@@ -55,7 +55,7 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-7000-8000-00000000b711","role":"authenticated"}', true);
 update public.history_page set pages = '[{"photo": null, "legacy": null, "alt": "", "years": []}]';
 reset role;
-select is((select jsonb_array_length(pages) from public.history_page), 6, '연혁 권한이 없으면 고쳐지지 않는다(RLS — 0줄)');
+select is((select jsonb_array_length(pages) from public.history_page), 7, '연혁 권한이 없으면 고쳐지지 않는다(RLS — 0줄)');
 
 select set_config('request.jwt.claims', '', true);
 insert into public.group_permissions (group_id, menu_id, action)

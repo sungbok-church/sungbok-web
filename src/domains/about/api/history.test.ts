@@ -134,19 +134,36 @@ describe('historyRange', () => {
 });
 
 describe('HISTORY_DEFAULTS', () => {
-  it('벽 그대로 쪽 여섯, 1979 에서 시작해 2023 으로 끝나고 모든 쪽에 사진이 있다 — 시대는 벽처럼 둘', () => {
+  it('교회 한글 파일 기준 — 1979 ~ 2025 마흔일곱 해(2001 포함), 쪽 일곱 · 시대 둘, 벽 사진은 여섯 쪽(2024 · 2025 쪽은 사진 없음)', () => {
     expect(HISTORY_DEFAULTS.map(p => p.era)).toEqual([
       '1979 — 2000',
       '1979 — 2000',
       '1979 — 2000',
-      '2001 — 2023',
-      '2001 — 2023',
-      '2001 — 2023',
+      '2001 — 2025',
+      '2001 — 2025',
+      '2001 — 2025',
+      '2001 — 2025',
     ]);
-    expect(HISTORY_DEFAULTS).toHaveLength(6);
-    expect(HISTORY_DEFAULTS[0].years[0].year).toBe(1979);
-    expect(HISTORY_DEFAULTS.at(-1)!.years.at(-1)!.year).toBe(2023);
-    expect(HISTORY_DEFAULTS.every(p => p.photo)).toBe(true);
+    const years = HISTORY_DEFAULTS.flatMap(p => p.years.map(y => y.year));
+    expect(years).toHaveLength(47);
+    expect(years[0]).toBe(1979);
+    expect(years.at(-1)).toBe(2025);
+    expect(years).toContain(2001);
+    expect(HISTORY_DEFAULTS.map(p => !!p.photo)).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+    ]);
+  });
+
+  it('오타는 고쳤다(파크스탄 · 안수집시 · 유년뷰 · 제36년)', () => {
+    const text = JSON.stringify(HISTORY_DEFAULTS);
+    for (const typo of ['파크스탄', '안수집시', '유년뷰', '제36년 '])
+      expect(text).not.toContain(typo);
   });
 
   it('쪽마다 단은 다섯 개까지(PC 한 화면에 들어가는 수)', () => {
