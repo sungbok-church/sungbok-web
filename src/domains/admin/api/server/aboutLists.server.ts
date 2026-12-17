@@ -6,8 +6,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { FileItem } from '../../lib/input/fileInput';
 import { toFileItems } from '../../lib/fileItems';
+import { entriesToText } from '../../lib/historyText';
 
-// 섬기는 이들 · 양육·훈련 읽기(관리자, 2026-12-07) — 한 줄씩(singleton, reference.sql 이 만든다). 고치기만 한다. 폼의 줄로
+// 섬기는 이들 · 양육·훈련 · 연혁(2026-12-17) 읽기(관리자, 2026-12-07) — 한 줄씩(singleton, reference.sql 이 만든다). 고치기만 한다. 폼의 줄로
 // 바꾼다(줄마다 key — 화면에서 줄을 가르는 값, 저장하지 않는다). 모양이 틀린 줄은 뺀다(공개 화면과 같은 규칙).
 // 섬기는 이들의 직분은 공통코드 STAFF_ROLE(2026-12-08) — 탭은 켜진 직분(코드 순서)과, 꺼졌어도 명단이 가리키는 직분.
 
@@ -28,6 +29,19 @@ export type StaffMemberRow = {
 
 export type CourseRow = { key: string; name: string; weeks: string; description: string };
 export type StageRow = { key: string; title: string; courses: CourseRow[] };
+
+/** 연혁 한 해 — 연도는 글자, 내용은 «날짜 내용» 여러 줄 글(둘째 줄은 «-», historyText) */
+export type HistoryYearRow = { key: string; year: string; joined: boolean; content: string };
+export type HistoryPageRow = {
+  key: string;
+  photo: FileItem[];
+  /** 벽을 찍은 레포 사진 이름(올린 사진이 없을 때 쓰인다) */
+  legacy: string | null;
+  /** 시대(«1979 — 2000») — 비면 안 보인다 */
+  era: string;
+  alt: string;
+  years: HistoryYearRow[];
+};
 
 type Meta = {
   id: string;
@@ -118,4 +132,42 @@ export const loadAdminTraining = async (
     })
   );
   return { ...meta(data), stages };
+};
+
+export const loadAdminHistory = async (
+  client: SupabaseClient<Database>
+): Promise<(Meta & { pages: HistoryPageRow[] }) | null> => {
+  const { data } = await client
+    .from('history_page')
+    .select(
+      'id, pages, created_at, created_by, updated_at, updated_by, photos:file_lists(files(path, kind, width, height, bytes, original_name, alt, sort, variants))'
+    )
+    .maybeSingle();
+  if (!data) return null;
+  const files = toFileItems(data.photos?.files ?? []);
+  const pages = (Array.isArray(data.pages) ? (data.pages as unknown[]).filter(obj) : []).map(
+    (p, i) => {
+      const photo = files.find(f => f.path === p.photo);
+      return {
+        key: `page-${i}`,
+        photo: photo ? [photo] : [],
+        legacy: typeof p.legacy === 'string' ? p.legacy : null,
+        era: text(p.era),
+        alt: text(p.alt),
+        years: (Array.isArray(p.years) ? (p.years as unknown[]).filter(obj) : []).map((y, j) => ({
+          key: `year-${i}-${j}`,
+          year: Number.isInteger(y.year) ? String(y.year) : '',
+          joined: y.joined === true,
+          content: entriesToText(
+            (Array.isArray(y.entries) ? (y.entries as unknown[]).filter(obj) : []).map(e => ({
+              date: text(e.date),
+              text: text(e.text),
+              note: text(e.note),
+            }))
+          ),
+        })),
+      };
+    }
+  );
+  return { ...meta(data), pages };
 };

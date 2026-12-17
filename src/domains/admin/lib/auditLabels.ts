@@ -23,6 +23,7 @@ export const TABLE_LABELS: Record<string, string> = {
   pastors: '원로 · 담임목사',
   staff_page: '섬기는 이들',
   training_page: '양육·훈련',
+  history_page: '연혁',
   departments: '다음세대 부서',
   department_staff: '부서 담당자',
   newcomers: '새가족',
@@ -38,6 +39,7 @@ export const TABLE_FIELD_LABELS: Record<string, Record<string, string>> = {
   worship_services: { note: '안내' },
   staff_page: { members: '명단', photos_list_id: '사진' },
   training_page: { stages: '코스' },
+  history_page: { pages: '쪽', photos_list_id: '사진' },
   pastors: {
     name: '이름',
     photo_list_id: '사진',

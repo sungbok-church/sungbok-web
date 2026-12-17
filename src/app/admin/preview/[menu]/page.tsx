@@ -26,6 +26,7 @@ const MENUS = {
   pastors: { section: true },
   staff: { section: true },
   training: { section: true },
+  history: { section: true },
   'worship-videos': { section: true },
 } as const;
 

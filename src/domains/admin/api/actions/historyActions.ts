@@ -35,6 +35,7 @@ const ROW_HISTORY: Record<string, readonly string[]> = {
   pastors: ['pastors'],
   staff_page: ['staff'],
   training_page: ['training'],
+  history_page: ['history'],
   // 예배 영상의 분류 하나 — 분류 줄(이름 · 메뉴 관리)과 딸린 카테고리 · 재생목록 연결(예배 영상). 어느 쪽 권한으로 열어도
   // 줄마다 DB(can_read_history)가 그 메뉴의 권한으로 거른다
   menus: ['worship-videos', 'menus'],
@@ -70,6 +71,7 @@ const inputSchema = z.union([
       'pastors',
       'staff_page',
       'training_page',
+      'history_page',
       'menus',
     ]),
     rowId: z.uuid(),

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { saveStaff, saveTraining } from './aboutListsActions';
+import { saveHistory, saveStaff, saveTraining } from './aboutListsActions';
 
 const LIST = '0190a0b0-0000-7000-8000-000000000001';
 const ROW = '0190a0b0-0000-7000-8000-0000000000a1';
@@ -52,7 +52,7 @@ const img = {
 };
 
 beforeEach(() => {
-  m.allowed = new Set(['staff', 'training']);
+  m.allowed = new Set(['staff', 'training', 'history']);
   m.row = { id: ROW, photos_list_id: 'L-old' };
   m.codes = [{ id: PASTOR }];
   m.keep.mockResolvedValue({ ok: true, data: { listId: 'L-new' } });
@@ -138,6 +138,90 @@ describe('saveTraining', () => {
     m.updateTag.mockClear();
     m.versioned.mockResolvedValue({ ok: false, error: { code: 'CONFLICT', message: '충돌' } });
     await saveTraining(input);
+    expect(m.updateTag).not.toHaveBeenCalled();
+  });
+});
+
+describe('saveHistory', () => {
+  const himg = { ...img, path: `history/${LIST}/0190a0b0-0000-7000-8000-000000000003.webp` };
+  const input = {
+    pages: [
+      {
+        key: 'p',
+        photo: [himg],
+        legacy: 'wall-1',
+        era: '1979 — 2000',
+        alt: '설명',
+        years: [{ key: 'y', year: '1979', joined: false, content: '4.8 창립\n- 창립자' }],
+      },
+      {
+        key: 'q',
+        photo: [],
+        legacy: 'wall-2',
+        era: '1979 — 2000',
+        alt: '',
+        years: [{ key: 'z', year: '1989', joined: false, content: '4.1 10주년' }],
+      },
+    ],
+    updatedAt: 't1',
+  };
+
+  it('사진을 한 묶음으로, 쪽은 경로 · 줄 목록으로 적어 저장하고 태그를 지운다', async () => {
+    expect(await saveHistory(input)).toMatchObject({ ok: true });
+    expect(m.keep).toHaveBeenCalledWith(
+      expect.anything(),
+      'history',
+      [expect.objectContaining({ path: himg.path })],
+      'L-old'
+    );
+    expect(m.versioned).toHaveBeenCalledWith(expect.anything(), 'history_page', ROW, 't1', {
+      photos_list_id: 'L-new',
+      pages: [
+        {
+          photo: himg.path,
+          legacy: null,
+          era: '1979 — 2000',
+          alt: '설명',
+          years: [
+            { year: 1979, joined: false, entries: [{ date: '4.8', text: '창립', note: '창립자' }] },
+          ],
+        },
+        {
+          photo: null,
+          legacy: 'wall-2',
+          era: '1979 — 2000',
+          alt: '',
+          years: [
+            { year: 1989, joined: false, entries: [{ date: '4.1', text: '10주년', note: '' }] },
+          ],
+        },
+      ],
+    });
+    expect(m.updateTag).toHaveBeenCalledWith('history');
+    expect(m.revalidatePath).toHaveBeenCalledWith('/admin/history');
+  });
+
+  it('올린 사진이 없으면 묶음 없이, 내용의 틀린 줄은 그 칸 오류로 막는다, 권한이 없으면 막는다', async () => {
+    await saveHistory({ ...input, pages: [{ ...input.pages[0], photo: [] }] });
+    expect(m.keep).not.toHaveBeenCalled();
+    expect(m.versioned.mock.calls[0][4]).toMatchObject({ photos_list_id: null });
+    const bad = await saveHistory({
+      ...input,
+      pages: [
+        { ...input.pages[0], years: [{ key: 'y', year: '1979', joined: false, content: '창립' }] },
+      ],
+    });
+    expect(bad).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+    m.allowed = new Set(['staff']);
+    expect(await saveHistory(input)).toMatchObject({ error: { code: 'NO_PERMISSION' } });
+  });
+
+  it('줄이 없으면 NOT_FOUND, 저장에 실패하면 태그를 지우지 않는다', async () => {
+    m.row = null;
+    expect(await saveHistory(input)).toMatchObject({ error: { code: 'NOT_FOUND' } });
+    m.row = { id: ROW, photos_list_id: null };
+    m.versioned.mockResolvedValue({ ok: false, error: { code: 'CONFLICT', message: 'x' } });
+    await saveHistory(input);
     expect(m.updateTag).not.toHaveBeenCalled();
   });
 });

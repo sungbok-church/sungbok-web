@@ -91,6 +91,17 @@ describe('readPreviewMessage — 고치는 자리로 미리보기를 옮기기(�
     ).toBeNull();
   });
 
+  it('연혁의 자리는 쪽 번호마다(«history-1» ~ «history-12») — 모양이 틀린 이름은 받지 않는다', () => {
+    for (const target of ['history-1', 'history-12'])
+      expect(
+        readPreviewMessage({ origin: ORIGIN, data: { type: PREVIEW_SCROLL, target } }, ORIGIN)
+      ).toEqual({ type: PREVIEW_SCROLL, target });
+    for (const target of ['history-', 'history-0', 'history-123', 'history-1"]'])
+      expect(
+        readPreviewMessage({ origin: ORIGIN, data: { type: PREVIEW_SCROLL, target } }, ORIGIN)
+      ).toBeNull();
+  });
+
   it('섬기는 이들의 자리는 직분(공통코드) id 마다 — 모양이 틀린 이름은 받지 않는다', () => {
     for (const target of ['staff-', 'staff-"]', `staff-${'a'.repeat(65)}`, 'staff-a b'])
       expect(

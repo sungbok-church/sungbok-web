@@ -72,6 +72,7 @@ export const SETTINGS_EDIT_SCREENS: ReadonlySet<string> = new Set([
   'location',
   'staff',
   'training',
+  'history',
 ]);
 
 /** 상세 · 수정을 받을 때 쓰는 없는 글의 주소(어느 글도 이 id 를 갖지 않는다 — uuid v7 은 시각으로 시작한다) */

@@ -47,9 +47,10 @@ export const PreviewDialog = ({
         {/* 가운데 두기는 mx-auto — justify-center 면 틀이 칸보다 넓을 때(휴대폰에서 PC 폭) 왼쪽이 스크롤 밖으로 잘린다 */}
         <div className="bg-muted flex min-h-0 flex-1 overflow-auto">
           {open && payload && (
+            // 폭은 테두리 안쪽(box-content) — 그래야 틀 안이 정확히 1280 · 768 · 375(2026-12-17)
             <PreviewIframe
               payload={payload}
-              className="bg-background mx-auto h-full shrink-0 border-x"
+              className="bg-background mx-auto box-content h-full shrink-0 border-x"
               style={{ width: px }}
             />
           )}

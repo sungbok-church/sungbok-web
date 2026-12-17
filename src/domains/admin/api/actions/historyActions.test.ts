@@ -122,6 +122,8 @@ describe('loadHistory', () => {
     expect(m.permission).toHaveBeenCalledWith('staff', 'HISTORY');
     expect(await loadHistory({ table: 'training_page', rowId: ID })).toMatchObject({ ok: true });
     expect(m.permission).toHaveBeenCalledWith('training', 'HISTORY');
+    expect(await loadHistory({ table: 'history_page', rowId: ID })).toMatchObject({ ok: true });
+    expect(m.permission).toHaveBeenCalledWith('history', 'HISTORY');
   });
 
   it('주보 한 호의 이력은 «주보» 메뉴의 이력조회 권한', async () => {

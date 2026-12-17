@@ -280,6 +280,26 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"history_page": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"id": string,"pages": NonNullable<Json>,"photos_list_id": string | null,"singleton": boolean,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"pages": NonNullable<Json>,"photos_list_id"?: string | null,"singleton"?: boolean,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"pages"?: NonNullable<Json>,"photos_list_id"?: string | null,"singleton"?: boolean,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "history_page_photos_list_id_fkey"
+      columns: ["photos_list_id"]
+isOneToOne: true
+      referencedRelation: "file_lists"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"home_hero": {
                   Row: {
                     "created_at": string,"created_by": string | null,"id": string,"is_default": boolean,"kind": Database["public"]['Enums']["hero_media_kind"],"name": string,"photo_list_id": string,"show_from": string | null,"show_until": string | null,"updated_at": string,"updated_by": string | null,"youtube_video_id": string | null

@@ -132,6 +132,79 @@ const show = (value: unknown, field = '', names: NameLookup = {}): string => {
   return VALUE_LABELS[field]?.[text] ?? text;
 };
 
+/**
+ * 연혁(history_page)의 쪽 목록 — 한 줄을 고쳐도 통째(수백 줄)가 앞뒤로 나오지 않게, 바뀐 것만: 쪽 나눔(해를 쪽마다 «|» 로) · 쪽마다
+ * 사진 · 사진 설명 · 해마다 내용(«날짜 내용(둘째 줄)» 을 « · » 로). 처음 만들 때는 쪽 · 해 수만(2026-12-17)
+ */
+type HistoryRaw = {
+  photo?: unknown;
+  legacy?: unknown;
+  era?: unknown;
+  alt?: unknown;
+  years?: unknown;
+};
+const asList = (v: unknown): Record<string, unknown>[] =>
+  Array.isArray(v)
+    ? v.filter((o): o is Record<string, unknown> => !!o && typeof o === 'object')
+    : [];
+const historyYears = (pages: unknown) =>
+  asList(pages).flatMap(p => asList((p as HistoryRaw).years));
+/** 쪽 나눔 — 쪽 사이 « | », 단 사이 « », 한 단의 두 해는 «+»(앞 해와 한 단만 바꿔도 앞뒤가 다르게) */
+const historyLayout = (pages: unknown) =>
+  asList(pages)
+    .map(p =>
+      asList((p as HistoryRaw).years)
+        .map((y, i) => `${i > 0 ? (y.joined === true ? '+' : ' ') : ''}${String(y.year)}`)
+        .join('')
+    )
+    .join(' | ');
+/** 해 → 그 해의 줄(같은 해가 둘이면 이어서 — 뒤의 것이 앞의 것을 덮지 않게) */
+const historyByYear = (pages: unknown) => {
+  const by = new Map<number, Record<string, unknown>[]>();
+  for (const y of historyYears(pages))
+    by.set(Number(y.year), [...(by.get(Number(y.year)) ?? []), ...asList(y.entries)]);
+  return by;
+};
+const historyEntries = (entries: Record<string, unknown>[] | undefined) =>
+  entries
+    ? entries
+        .map(e => `${e.date ?? ''} ${e.text ?? ''}${e.note ? `(${e.note})` : ''}`.trim())
+        .join(' · ')
+    : '(없음)';
+const historyPhoto = (p: Record<string, unknown> | undefined) =>
+  !p
+    ? '(없음)'
+    : typeof p.photo === 'string'
+      ? '올린 사진'
+      : typeof p.legacy === 'string'
+        ? '벽 사진'
+        : '(없음)';
+
+const historyPageChanges = (before: unknown, after: unknown): ChangeLine[] => {
+  const lines: ChangeLine[] = [];
+  const [lb, la] = [historyLayout(before), historyLayout(after)];
+  if (lb !== la) lines.push({ field: '쪽 나눔', before: lb, after: la });
+  const [pb, pa] = [asList(before), asList(after)];
+  for (let i = 0; i < Math.max(pb.length, pa.length); i++) {
+    const [b, a] = [historyPhoto(pb[i]), historyPhoto(pa[i])];
+    if (b !== a || (pb[i]?.photo ?? null) !== (pa[i]?.photo ?? null))
+      lines.push({ field: `${i + 1}번째 쪽 사진`, before: b, after: a });
+    const [eb, ea] = [String(pb[i]?.era ?? ''), String(pa[i]?.era ?? '')];
+    if (pb[i] && pa[i] && eb !== ea)
+      lines.push({ field: `${i + 1}번째 쪽 시대`, before: eb, after: ea });
+    const [tb, ta] = [String(pb[i]?.alt ?? ''), String(pa[i]?.alt ?? '')];
+    if (pb[i] && pa[i] && tb !== ta)
+      lines.push({ field: `${i + 1}번째 쪽 사진 설명`, before: tb, after: ta });
+  }
+  const yb = historyByYear(before);
+  const ya = historyByYear(after);
+  for (const year of [...new Set([...yb.keys(), ...ya.keys()])].sort((x, y) => x - y)) {
+    const [b, a] = [historyEntries(yb.get(year)), historyEntries(ya.get(year))];
+    if (b !== a) lines.push({ field: `${year}년`, before: b, after: a });
+  }
+  return lines;
+};
+
 export const formatChanges = (
   { table_name, action, changes }: AuditRow,
   names: NameLookup = {}
@@ -148,7 +221,15 @@ export const formatChanges = (
     const count = (changes as { count?: unknown } | null)?.count;
     return [{ field: '엑셀로 받기', before: '', after: `${show(count)}건` }];
   }
-  return entries.map(([field, value]) => {
+  return entries.flatMap(([field, value]): ChangeLine | ChangeLine[] => {
+    if (table_name === 'history_page' && field === 'pages') {
+      if (action === 'UPDATE' && Array.isArray(value) && value.length === 2)
+        return historyPageChanges(value[0], value[1]);
+      const count = `${asList(value).length}쪽 · ${historyYears(value).length}개 해`;
+      return action === 'DELETE'
+        ? { field: fieldLabel(table_name, field), before: count, after: '' }
+        : { field: fieldLabel(table_name, field), before: '', after: count };
+    }
     const name = fieldLabel(table_name, field);
     const hidden = value === null && masked.has(field);
     if (hidden && action === 'UPDATE') return { field: name, before: HIDDEN, after: HIDDEN };

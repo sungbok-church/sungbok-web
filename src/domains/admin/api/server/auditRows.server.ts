@@ -244,7 +244,8 @@ export type ActorTable =
   | 'newcomer_guide'
   | 'church_location'
   | 'staff_page'
-  | 'training_page';
+  | 'training_page'
+  | 'history_page';
 
 /**
  * 글 한 건(또는 한 줄뿐인 설정)의 등록 · 수정한 사람 이름 — DB 함수 row_actor_names 가 그 줄의 사람 칸을 읽어 이름을 준다. 본문과

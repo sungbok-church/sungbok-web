@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
-import { staffFrom, trainingFrom } from './aboutListsLoad.server';
+import { historyFrom, staffFrom, trainingFrom } from './aboutListsLoad.server';
+import { HISTORY_DEFAULTS } from './historyDefaults';
 import { STAFF_DEFAULTS } from './staff';
 import { TRAINING_DEFAULTS } from './training';
 
@@ -51,5 +52,38 @@ describe('staffFrom · trainingFrom', () => {
     expect(staffFrom({ data: { members: [], photos: null }, error: null }, ROLES, BASE)).toEqual(
       []
     );
+  });
+});
+
+describe('historyFrom', () => {
+  it('읽은 줄을 화면 값으로 — 사진은 묶음의 파일에서', () => {
+    const got = historyFrom(
+      {
+        data: {
+          pages: [
+            {
+              photo: 'history/L/a.webp',
+              legacy: null,
+              alt: '설명',
+              years: [{ year: 2024, joined: false, entries: [{ date: '1.1', text: '새해' }] }],
+            },
+          ],
+          photos: {
+            files: [
+              { path: 'history/L/a.webp', kind: 'IMAGE', width: 10, height: 5, variants: null },
+            ],
+          },
+        },
+        error: null,
+      },
+      BASE
+    );
+    expect(got[0].years[0].year).toBe(2024);
+    expect(got[0].photo).toMatchObject({ width: 10, height: 5 });
+  });
+
+  it('줄이 없으면(옮기기 전) 기본값, 오류는 던진다', () => {
+    expect(historyFrom({ data: null, error: null }, BASE)).toEqual(HISTORY_DEFAULTS);
+    expect(() => historyFrom({ data: null, error: { message: 'boom' } }, BASE)).toThrow('boom');
   });
 });
