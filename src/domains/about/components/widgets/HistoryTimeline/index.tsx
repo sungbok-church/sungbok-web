@@ -8,13 +8,15 @@
 // - 사진은 넘기는 줄 안, 쪽마다 그 쪽 단들 위 — 쪽 안에서는 왼쪽에 붙어(sticky) 글보다 천천히 같이 옮겨 가고(벽을 따라 걷는 느낌),
 //   다음 쪽으로 가면 다음 사진이 오른쪽에서 밀고 들어온다(겹쳐 바꾸기 ❌ — 깜박인다).
 // - 구간 숫자는 갈 자리가 정해지는 순간 바뀐 자리만 위/아래로 굴러 맞춰진다(Roll). 쪽 목록의 파란 바탕은 넘기는 만큼 같이 미끄러진다.
-// - 화살표는 브라우저 smooth 대신 직접 미끄러진다 — 연달아 누르면 지금 자리에서 다음 칸으로 이어 간다(브라우저는 매번 멈췄다 다시 출발해
-//   «모였다가 쫙» 간다). 그동안 snap 은 잠시 끈다.
+// - 화살표는 motion 의 스프링으로 미끄러진다(0.6초 · 튕김 없음 — 2026-12-17 사용자가 비교해 고름) — 연달아 누르면 지금 속도를 이어
+//   다음 칸으로 간다(브라우저 smooth 는 매번 멈췄다 다시 출발해 «모였다가 쫙» 간다). 그동안 snap 은 잠시 끈다.
 // - 머리(구간 · 화살표)는 붙지 않는다. 세로 휠을 가로로 바꾸지 않는다.
 // 내용은 관리자 «교회소개 › 연혁»(DB history_page — about/api/history). 관리자 미리보기: 쪽마다 data-preview-target «history-<쪽>»,
 // 사진 «history-<쪽>-photo» · 단 «history-<쪽>-col-<단>» 에 data-preview-spot.
 import { Photo } from '@/shared/components/features/Photo';
 import { getSmoothScroller } from '@/shared/lib/smoothScroll';
+// 컴포넌트의 animate(숫자 굴리기를 할지) 와 겹치지 않게 animateTo 로
+import { animate as animateTo, motionValue, type MotionValue } from 'motion';
 import { cn } from '@/shared/lib/utils';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 
@@ -72,6 +74,37 @@ const Roll = ({ text, dir, animate }: { text: string; dir: 1 | -1; animate: bool
 
 type View = { from: number; to: number };
 
+/**
+ * 화살표로 넘길 때의 미끄러짐 — motion(framer-motion)의 스프링(2026-12-17 사용자: 직접 계산 · 브라우저 기본 · Lenis · Embla · motion
+ * 을 비교 페이지에서 눌러 보고 motion 으로). 0.6초 · 튕김 없음, 스크롤 위치를 motionValue 로 옮겨 연타하면 지금 속도를 이어받는다.
+ * 손으로 밀어 자리가 바뀌었으면(연타가 아니면) 지금 자리에서 출발. 다 가면 done 을 부르고, 돌려준 함수는 멈추기
+ */
+const valueOf = new WeakMap<HTMLElement, MotionValue<number>>();
+const slide = (
+  el: HTMLElement,
+  left: number,
+  { moving, done }: { moving: boolean; done: () => void }
+) => {
+  let v = valueOf.get(el);
+  if (!v) {
+    v = motionValue(el.scrollLeft);
+    v.on('change', x => {
+      el.scrollLeft = x;
+    });
+    valueOf.set(el, v);
+  }
+  if (!moving) v.jump(el.scrollLeft);
+  const controls = animateTo(v, left, {
+    type: 'spring',
+    visualDuration: 0.6,
+    bounce: 0,
+    // 1px 안이면 섰다고 본다 — 기본(0.5px)이면 끝에서 1px 미만으로 0.3초쯤 더 끌며 scroll · done 이 늦다
+    restDelta: 1,
+    onComplete: done,
+  });
+  return () => controls.stop();
+};
+
 /** pages — 페이지가 읽어 넘긴다(관리자 미리보기는 고치는 중인 값). 빈 목록이면 그리지 않는다 */
 export const HistoryTimeline = ({ pages }: { pages: HistoryPage[] }) => {
   // 단 목록(쪽을 이어서) — 쪽 번호 · 쪽의 첫 단인지 · 그 쪽의 단 수
@@ -93,7 +126,8 @@ export const HistoryTimeline = ({ pages }: { pages: HistoryPage[] }) => {
   const bar = useRef<HTMLDivElement>(null);
   // 넘기는 중 화살표를 또 누르면 가던 자리(목표 scrollLeft)에서 이어 간다
   const pending = useRef<number | null>(null);
-  const tween = useRef(0);
+  // 지금 미끄러지는 것의 멈추기(없으면 null)
+  const sliding = useRef<(() => void) | null>(null);
   // 갈(다 넘어간 뒤의) 보이는 첫 단 · 마지막 단 — 구간 글자 · 화살표 끝 표시는 이것만 본다(넘기는 중 중간값으로 깜박이지 않게)
   const [view, setView] = useState<View>({ from: 0, to: 0 });
   const viewRef = useRef<View>(view);
@@ -189,7 +223,7 @@ export const HistoryTimeline = ({ pages }: { pages: HistoryPage[] }) => {
     let raf = 0;
     let idle = 0;
     const settle = (roll = true) => {
-      if (tween.current) return; // 직접 미끄러지는 중의 scrollend 는 무시 — 끝나면 tween 이 부른다
+      if (sliding.current) return; // 미끄러지는 중의 scrollend 는 무시 — 끝나면 done 이 부른다
       pending.current = null;
       land(viewNow(), roll);
     };
@@ -210,9 +244,9 @@ export const HistoryTimeline = ({ pages }: { pages: HistoryPage[] }) => {
     // (탭만 하고 끌지 않으면 scroll 이 없어 settle 이 안 불린다 — 숫자는 목표 쪽, 줄은 두 자리 사이에 남던 것)
     const grab = (e?: PointerEvent) => {
       // 마우스로는 줄을 끌어 넘길 수 없다 — 미끄러지는 중 글을 눌렀다고 끊지 않는다
-      if (!tween.current || e?.pointerType === 'mouse') return;
-      cancelAnimationFrame(tween.current);
-      tween.current = 0;
+      if (!sliding.current || e?.pointerType === 'mouse') return;
+      sliding.current();
+      sliding.current = null;
       pending.current = null;
       el.style.scrollSnapType = '';
       clearTimeout(idle);
@@ -245,11 +279,11 @@ export const HistoryTimeline = ({ pages }: { pages: HistoryPage[] }) => {
       window.removeEventListener('resize', onResize);
       cancelAnimationFrame(liveOn);
       // 미끄러지는 중에 값이 바뀌면(미리보기) snap 이 꺼진 채 남지 않게
-      if (tween.current) {
-        cancelAnimationFrame(tween.current);
+      if (sliding.current) {
+        sliding.current();
         el.style.scrollSnapType = '';
       }
-      tween.current = 0;
+      sliding.current = null;
       if (raf) cancelAnimationFrame(raf);
       clearTimeout(idle);
     };
@@ -274,28 +308,30 @@ export const HistoryTimeline = ({ pages }: { pages: HistoryPage[] }) => {
       pending.current = left;
       land(viewAt(left));
       const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (tween.current) cancelAnimationFrame(tween.current);
+      // 미끄러지는 중에 또 눌렀는가(연타) — 엔진이 곡선을 고른다
+      const moving = sliding.current !== null;
+      sliding.current?.();
+      sliding.current = null;
       if (reduce) {
-        tween.current = 0;
         el.style.scrollSnapType = '';
         el.scrollLeft = left;
       } else {
-        // 지금 자리 → 목표, 450ms ease-out(처음 빠르고 끝에 사뿐히). 중간에 또 오면 그 자리에서 새로 시작
-        const from = el.scrollLeft;
-        const t0 = performance.now();
+        // 미끄러지는 동안 snap 은 끈다(매 장면 자리를 snap 이 되돌리지 않게)
         el.style.scrollSnapType = 'none';
-        const frame = (now: number) => {
-          const t = Math.min(1, (now - t0) / 450);
-          el.scrollLeft = from + (left - from) * (1 - Math.pow(1 - t, 3));
-          if (t < 1) tween.current = requestAnimationFrame(frame);
-          else {
-            tween.current = 0;
+        // 멈추기를 먼저 걸어 둔다 — done 이 곧바로 불려도(이미 그 자리) 정상 끝으로 처리되게
+        let cancel = () => {};
+        const stop = () => cancel();
+        sliding.current = stop;
+        cancel = slide(el, left, {
+          moving,
+          done: () => {
+            if (sliding.current !== stop) return; // 앞의 미끄러짐이 늦게 끝난 것
+            sliding.current = null;
             el.style.scrollSnapType = '';
             pending.current = null;
             land(viewAt(el.scrollLeft));
-          }
-        };
-        tween.current = requestAnimationFrame(frame);
+          },
+        });
       }
       // 긴 단을 읽다 내려와 있으면 연혁 머리(구간 · 화살표)로 올려 준다. 부드러운 스크롤(Lenis)이 붙어 있으면 그것으로 — 브라우저
       // 스크롤이 Lenis 의 다음 장면에 덮이지 않게(헤더 보정은 html 의 scroll-padding 하나로)
