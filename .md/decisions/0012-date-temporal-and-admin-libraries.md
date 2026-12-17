@@ -30,7 +30,7 @@
 
 **관리자 대비 라이브러리**
 - 채택: **zod**(유튜브 응답·관리자 폼·API 입력 검증을 스키마 하나로) — 2026-11-12 바로 설치해 유튜브 응답 검증에 적용(아래 «결과»). 관리자 작업을 시작할 때 설치: **react-hook-form** + `@hookform/resolvers`(zod 연결), **@tanstack/react-table**(목록 정렬·필터·페이지 — 이미 쓰는 react-query 와 같은 계열).
-- 보류: **motion** — 기존 효과가 CSS·rAF 로 돌고 «동작 줄이기» 처리가 맞춰져 있다. 끌어서 순서 바꾸기·레이아웃 전환처럼 CSS 로 어려운 요구가 생기면 다시 본다. **react-youtube** — `src/shared/lib/youtubePlayer.ts` 를 감싸는 얇은 래퍼라 얻는 게 없고 유지보수가 뜸하다. 
+- 보류: **motion** — 기존 효과가 CSS·rAF 로 돌고 «동작 줄이기» 처리가 맞춰져 있다. 끌어서 순서 바꾸기·레이아웃 전환처럼 CSS 로 어려운 요구가 생기면 다시 본다. → **보충(2026-12-17): 연혁 가로 연표의 화살표 넘기기에 motion 을 들인다.** 사용자가 비교 페이지에서 직접 계산(rAF 곡선) · 브라우저 기본(`scrollTo` smooth — 연타하면 매번 다시 출발) · Lenis(가로 줄 인스턴스) · Embla Carousel · motion 을 크롬에서 눌러 보고 motion 을 골랐다(스프링 0.6초 · 튕김 없음 · 연타하면 속도를 이어받음 — 스크롤 위치를 `motionValue` 로 옮김). 연혁 페이지(와 관리자 «연혁» 미리보기 조각)에만 들어가 그 페이지만 JS +32KB gz, 다른 페이지는 그대로. «동작 줄이기» 면 motion 을 거치지 않고 바로 옮긴다. 다른 효과는 지금처럼 CSS·rAF. **react-youtube** — `src/shared/lib/youtubePlayer.ts` 를 감싸는 얇은 래퍼라 얻는 게 없고 유지보수가 뜸하다. 
 - 탈락: **react-intersection-observer** — 비슷한 훅 3개(`useNearViewport`·`useScrollFadeIn`·`Landing` 내부 옵저버)를 모을 수 있으나 정리 효과뿐이다. 각 30~40줄에 하이드레이션 처리까지 맞게 돼 있어 그대로 둔다.
 - 같은 날 정리: 개별 `@radix-ui/react-*` 4개를 통합 패키지 `radix-ui` 로 합침, 쓰지 않던 `useIsScrolled` 와 `lodash-es` 제거.
 
