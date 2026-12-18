@@ -2,7 +2,7 @@
 // 처음에는 교회 벽 «성복의 역사적 발자취» 를 찍은 사진에서 옮겼었다(그 사진은 쪽마다 레포 사진 legacy 로 그대로). DB history_page 의
 // 처음 값(reference.sql)과 같고, DB 를 한 번도 읽지 못했을 때(장애 대비 · 빌드)만 쓴다. 모양은 DB 의 jsonb 그대로(history.ts 의
 // historyPages 가 읽는다). 쪽 = 사진 한 장 + 그 밑 연도(joined = 앞 해와 한 단). 한 쪽에 단 5개 · 해 10개까지라 2001 이 들어가며 4 · 5쪽
-// 경계를 옮기고(2001–2009 · 2010–2017), 2024 · 2025 는 사진 없는 7쪽. 서버(aboutListsLoad.server)만 가져온다 — 공개 부품은
+// 경계를 옮기고(2001–2009 · 2010–2017), 2024 · 2025 는 7쪽(벽의 2001 ~ 2023 긴 사진을 넷으로 나눠 4 ~ 7쪽). 서버(aboutListsLoad.server)만 가져온다 — 공개 부품은
 // history.ts 만 쓴다(이 큰 값이 클라이언트 번들에 실리지 않게). 순수 데이터.
 
 import { type HistoryPage, historyPages } from './history';
@@ -663,7 +663,7 @@ export const HISTORY_DEFAULT_PAGES = [
     photo: null,
     legacy: 'wall-4',
     era: '2001 — 2025',
-    alt: '성복교회 건물 · 교육관 공사 · 김장 나눔',
+    alt: '옛 교회 · 성복교회 건물 · 임직식 · 찬양대',
     years: [
       {
         year: 2001,
@@ -1045,7 +1045,7 @@ export const HISTORY_DEFAULT_PAGES = [
     photo: null,
     legacy: 'wall-5',
     era: '2001 — 2025',
-    alt: '김장 나눔 · 예배 · 임직식',
+    alt: '성복교회 건물 · 김장 나눔 · 예배',
     years: [
       {
         year: 2010,
@@ -1426,7 +1426,7 @@ export const HISTORY_DEFAULT_PAGES = [
     photo: null,
     legacy: 'wall-6',
     era: '2001 — 2025',
-    alt: '임직식 · 강단 리모델링 · 지역 봉사',
+    alt: '김장 나눔 · 말씀 집회 · 임직식',
     years: [
       {
         year: 2018,
@@ -1818,9 +1818,9 @@ export const HISTORY_DEFAULT_PAGES = [
   },
   {
     photo: null,
-    legacy: null,
+    legacy: 'wall-7',
     era: '2001 — 2025',
-    alt: '',
+    alt: '말씀 집회 · 임직식 · 교회 행사 · 지역 봉사',
     years: [
       {
         year: 2024,

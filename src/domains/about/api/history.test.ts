@@ -134,7 +134,7 @@ describe('historyRange', () => {
 });
 
 describe('HISTORY_DEFAULTS', () => {
-  it('교회 한글 파일 기준 — 1979 ~ 2025 마흔일곱 해(2001 포함), 쪽 일곱 · 시대 둘, 벽 사진은 여섯 쪽(2024 · 2025 쪽은 사진 없음)', () => {
+  it('교회 한글 파일 기준 — 1979 ~ 2025 마흔일곱 해(2001 포함), 쪽 일곱 · 시대 둘, 벽 사진은 일곱 쪽 모두(2001 ~ 2023 긴 사진을 넷으로)', () => {
     expect(HISTORY_DEFAULTS.map(p => p.era)).toEqual([
       '1979 — 2000',
       '1979 — 2000',
@@ -149,15 +149,7 @@ describe('HISTORY_DEFAULTS', () => {
     expect(years[0]).toBe(1979);
     expect(years.at(-1)).toBe(2025);
     expect(years).toContain(2001);
-    expect(HISTORY_DEFAULTS.map(p => !!p.photo)).toEqual([
-      true,
-      true,
-      true,
-      true,
-      true,
-      true,
-      false,
-    ]);
+    expect(HISTORY_DEFAULTS.every(p => !!p.photo && !!p.alt)).toBe(true);
   });
 
   it('오타는 고쳤다(파크스탄 · 안수집시 · 유년뷰 · 제36년)', () => {
