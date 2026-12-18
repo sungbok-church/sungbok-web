@@ -2,7 +2,20 @@ import type { NextConfig } from 'next';
 import { legacySiteRedirects } from './src/shared/config/legacySite';
 import { buildRedirects } from './src/shared/config/siteNav';
 
+// 모든 화면에 싣는 기본 보안 헤더(2026-12-18). 관리자는 proxy 가 CSP(frame-ancestors 포함 — adminCsp)를 따로 싣는다 —
+// 두 헤더가 함께 있으면 브라우저는 CSP 의 frame-ancestors 를 따른다(관리자 화면은 그대로 'none', 미리보기 틀만 'self').
+// · X-Frame-Options: 다른 사이트가 이 사이트를 틀(iframe) 안에 몰래 띄워 누르게 하는 것(clickjacking)을 막는다. 같은 사이트는 된다(관리자 미리보기 틀).
+// · X-Content-Type-Options: 브라우저가 파일 종류를 짐작해 글을 스크립트로 실행하지 않게.
+// · Referrer-Policy: 다른 사이트로 갈 때 주소 전체가 아니라 사이트 주소만 넘긴다(브라우저 기본값을 명시 — 지도 · 유튜브 틀은 사이트 주소로 확인한다).
+const SECURITY_HEADERS = [
+  { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+];
+
 const nextConfig: NextConfig = {
+  // 응답에 «X-Powered-By: Next.js» 를 싣지 않는다 — 쓰는 도구를 밖에 알릴 까닭이 없다
+  poweredByHeader: false,
   // next/image 변환기(/_next/image)는 쓰지 않는다 — 레포 사진은 미리 만든 크기 파일(<Photo>),
   // 유튜브 썸네일은 유튜브의 크기별 주소(<YoutubeThumb>)로 받는다(ADR 0013). 외부 주소 허용 목록도 두지 않는다.
   output: 'standalone',
@@ -20,6 +33,7 @@ const nextConfig: NextConfig = {
   // public 파일은 기본으로 매번 다시 묻게(max-age=0) 나가므로 /_next/static 과 같은 1년 캐시를 준다.
   async headers() {
     return [
+      { source: '/:path*', headers: SECURITY_HEADERS },
       {
         source: '/sized/:path*',
         headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
